@@ -1,0 +1,193 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { ArrowUpRight, CalendarDays, Info, MapPin } from 'lucide-react'
+import { getPublishedCommunities, type DirectoryCommunity } from '@/lib/directory'
+import { DIRECTORY_CATEGORIES, getCategoryLabel, formatJoinPlatform } from '@/lib/directory-constants'
+import {
+  CLUB_SCHEDULE_META,
+  ROTATING_CLUBS,
+  formatSessionTime,
+  getUpcomingSessions,
+} from '@/lib/weekly-sessions'
+import { SiteHeader } from '@/components/directory/SiteHeader'
+import { SiteFooter } from '@/components/directory/SiteFooter'
+
+export const revalidate = 900
+
+export const metadata: Metadata = {
+  title: 'This Week in Singapore',
+  description:
+    'Free and social run clubs, racquet socials and outdoor workouts happening in Singapore over the next 7 days.',
+}
+
+const DAY_LABELS: Record<string, string> = {
+  sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday',
+}
+
+function dayHeading(date: string, weekday: string, index: number) {
+  const [, m, d] = date.split('-').map(Number)
+  const month = new Date(Date.UTC(2000, m - 1, 1)).toLocaleString('en-SG', { month: 'short', timeZone: 'UTC' })
+  const label = index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : DAY_LABELS[weekday]
+  return { label, sub: `${index <= 1 ? DAY_LABELS[weekday].slice(0, 3) + ' · ' : ''}${d} ${month}` }
+}
+
+export default async function ThisWeekPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>
+}) {
+  const { category } = await searchParams
+  const communities = await getPublishedCommunities()
+  const bySlug = new Map<string, DirectoryCommunity>(communities.map((c) => [c.slug, c]))
+  const activeCategory = DIRECTORY_CATEGORIES.some((c) => c.slug === category) ? category : undefined
+
+  const days = getUpcomingSessions().map((day) => ({
+    ...day,
+    sessions: day.sessions.filter((s) => {
+      const club = bySlug.get(s.slug)
+      return club && (!activeCategory || club.category === activeCategory)
+    }),
+  }))
+  const total = days.reduce((n, d) => n + d.sessions.length, 0)
+  const rotating = ROTATING_CLUBS.filter((r) => {
+    const club = bySlug.get(r.slug)
+    return club && (!activeCategory || club.category === activeCategory)
+  })
+  const confirmedOn = CLUB_SCHEDULE_META.default.confirmedOn
+
+  return (
+    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
+      <SiteHeader />
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-8 sm:px-6">
+        <p className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">Next 7 days</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">This week in Singapore</h1>
+        <p className="mt-3 text-base leading-7 text-[#404040]">
+          {total} sessions you can just show up to (or book), from clubs with a fixed weekly time and place.
+        </p>
+
+        <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+          <Link
+            href="/this-week"
+            className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${!activeCategory ? 'bg-[#0A0A0A] text-white' : 'bg-[#F6F6F5] text-[#0A0A0A] hover:bg-[#EDEDEC]'}`}
+          >
+            All
+          </Link>
+          {DIRECTORY_CATEGORIES.map((c) => (
+            <Link
+              key={c.slug}
+              href={`/this-week?category=${c.slug}`}
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${activeCategory === c.slug ? 'bg-[#0A0A0A] text-white' : 'bg-[#F6F6F5] text-[#0A0A0A] hover:bg-[#EDEDEC]'}`}
+            >
+              {c.label}
+            </Link>
+          ))}
+        </div>
+
+        <div className="mt-5 flex gap-2.5 rounded-2xl border border-black/10 bg-[#F6F6F5] p-4 text-sm leading-6 text-[#404040]">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0A0A0A]" />
+          <p>
+            Schedules last confirmed {new Date(confirmedOn).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}. Clubs
+            sometimes cancel for races, rain or holidays, so check the club&apos;s channel before heading out.
+          </p>
+        </div>
+
+        <div className="mt-8 space-y-10">
+          {days.map((day, i) => {
+            const h = dayHeading(day.date, day.weekday, i)
+            return (
+              <section key={day.date} aria-labelledby={`d-${day.date}`}>
+                <div className="flex items-baseline justify-between border-b border-black/10 pb-2">
+                  <h2 id={`d-${day.date}`} className="text-lg font-semibold tracking-[-0.02em]">
+                    {h.label} <span className="ml-1 font-mono text-xs font-normal text-[#737373]">{h.sub}</span>
+                  </h2>
+                  {day.holiday && (
+                    <span className="rounded-full bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-white">
+                      {day.holiday} · plans may change
+                    </span>
+                  )}
+                </div>
+                {day.sessions.length === 0 ? (
+                  <p className="py-4 text-sm text-[#737373]">No fixed sessions. Try a club from the list below.</p>
+                ) : (
+                  <ul className="divide-y divide-black/5">
+                    {day.sessions.map((s) => {
+                      const club = bySlug.get(s.slug)!
+                      return (
+                        <li key={`${s.slug}-${s.start}`} className="grid grid-cols-[84px_1fr] gap-3 py-4 sm:grid-cols-[96px_1fr_auto] sm:items-center">
+                          <div className="font-mono text-sm font-semibold">
+                            {s.approxTime ? '~' : ''}
+                            {formatSessionTime(s.start, s.end)}
+                          </div>
+                          <div className="min-w-0">
+                            <Link href={`/communities/${club.slug}`} className="font-semibold hover:underline">
+                              {club.name}
+                            </Link>
+                            <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-[#737373]">
+                              {getCategoryLabel(club.category)}
+                            </span>
+                            <p className="mt-0.5 text-sm text-[#404040]">{s.title}</p>
+                            <p className="mt-1 flex items-start gap-1 text-sm text-[#525252]">
+                              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                              <span>
+                                {s.place}
+                                {s.note ? ` · ${s.note}` : ''}
+                              </span>
+                            </p>
+                          </div>
+                          <a
+                            href={club.primaryJoinUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="col-start-2 inline-flex w-fit items-center gap-1 rounded-full border border-black/15 px-3.5 py-2 text-sm font-medium hover:border-[#0A0A0A] hover:bg-[#F6F6F5] sm:col-start-3"
+                          >
+                            {formatJoinPlatform(club.joinPlatform)}
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </section>
+            )
+          })}
+        </div>
+
+        {rotating.length > 0 && (
+          <section className="mt-14">
+            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-[-0.02em]">
+              <CalendarDays className="h-5 w-5" />
+              Also on, but the time or place changes
+            </h2>
+            <p className="mt-1 text-sm text-[#525252]">These clubs post details each week. Tap through for the latest.</p>
+            <ul className="mt-4 divide-y divide-black/5 rounded-2xl border border-black/10">
+              {rotating.map((r) => {
+                const club = bySlug.get(r.slug)!
+                return (
+                  <li key={r.slug} className="flex items-center justify-between gap-3 p-4">
+                    <div className="min-w-0">
+                      <Link href={`/communities/${club.slug}`} className="font-semibold hover:underline">
+                        {club.name}
+                      </Link>
+                      <p className="mt-0.5 text-sm text-[#525252]">{r.reason}</p>
+                    </div>
+                    <a
+                      href={club.primaryJoinUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/15 px-3.5 py-2 text-sm font-medium hover:border-[#0A0A0A] hover:bg-[#F6F6F5]"
+                    >
+                      {formatJoinPlatform(club.joinPlatform)}
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
+      </main>
+      <SiteFooter />
+    </div>
+  )
+}

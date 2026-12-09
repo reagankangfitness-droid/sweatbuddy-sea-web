@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bookmark, Plus } from 'lucide-react'
+import { Bookmark, CalendarDays, Plus } from 'lucide-react'
 import { useSavedCommunities } from '@/lib/saved-communities'
 
 export function SiteHeader() {
@@ -27,7 +27,7 @@ export function SiteHeader() {
         <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Primary navigation">
           <Link
             href="/"
-            className={`hidden rounded-full px-3.5 py-2 text-sm font-medium transition-colors sm:inline-flex ${
+            className={`hidden rounded-full px-3 py-2 text-sm sm:px-3.5 font-medium transition-colors sm:inline-flex ${
               pathname === '/'
                 ? 'bg-[#F6F6F5] text-[#0A0A0A]'
                 : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
@@ -37,15 +37,28 @@ export function SiteHeader() {
           </Link>
 
           <Link
+            href="/this-week"
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm sm:px-3.5 font-medium transition-colors ${
+              pathname === '/this-week'
+                ? 'bg-[#0A0A0A] text-white'
+                : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
+            }`}
+          >
+            <CalendarDays className="hidden h-4 w-4 sm:block" />
+            <span className="whitespace-nowrap">This week</span>
+          </Link>
+
+          <Link
             href="/saved"
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
+            aria-label="Saved communities"
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm sm:px-3.5 font-medium transition-colors ${
               pathname === '/saved'
                 ? 'bg-[#0A0A0A] text-white'
                 : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
             }`}
           >
             <Bookmark className="h-4 w-4" />
-            <span>Saved</span>
+            <span className="hidden sm:inline">Saved</span>
             {hydrated && savedCount > 0 && (
               <span
                 className={`ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
@@ -61,7 +74,8 @@ export function SiteHeader() {
 
           <Link
             href="/submit"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors ${
+            aria-label="Suggest a club"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-sm sm:px-3.5 font-medium transition-colors ${
               pathname === '/submit'
                 ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
                 : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F6F6F5]'
@@ -69,7 +83,6 @@ export function SiteHeader() {
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Suggest a club</span>
-            <span className="sm:hidden">Suggest</span>
           </Link>
         </nav>
       </div>

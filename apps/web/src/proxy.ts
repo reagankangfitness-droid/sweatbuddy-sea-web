@@ -11,7 +11,6 @@ const LEGACY_DIRECTORY_REDIRECTS: Record<string, string> = {
   '/cities': '/',
   '/bangkok': '/',
   '/events': '/',
-  '/this-week': '/',
   '/buddy': '/',
   '/crews': '/',
   '/new-to-singapore': '/',

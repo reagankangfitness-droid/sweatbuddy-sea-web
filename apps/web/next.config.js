@@ -104,7 +104,6 @@ const nextConfig = {
       { source: '/cities/:slug', destination: '/', permanent: true },
       { source: '/events', destination: '/', permanent: true },
       { source: '/events/:path*', destination: '/', permanent: true },
-      { source: '/this-week', destination: '/', permanent: true },
       { source: '/buddy', destination: '/', permanent: true },
       { source: '/crews', destination: '/', permanent: true },
       { source: '/communities/saved', destination: '/saved', permanent: true },

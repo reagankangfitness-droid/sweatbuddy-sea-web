@@ -30,9 +30,9 @@ export default async function SubmitPage({
           Suggest or update a community
         </h1>
         <p className="mt-2 text-sm leading-6 text-[#525252]">
-          Know an active Singapore run club, calisthenics crew, yoga group, cycling pack, hiking
-          club, or social sports community? Send their official link and we&apos;ll verify and add
-          them.
+          Know an independent or outdoor Singapore run club, racquet sports group, social fitness
+          collective, or outdoor mat Pilates community? Send their official link and we&apos;ll
+          verify and add them.
         </p>
 
         <div className="mt-8">

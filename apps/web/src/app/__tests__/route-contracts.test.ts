@@ -54,35 +54,35 @@ const SAMPLE_COMMUNITIES: DirectoryCommunity[] = [
   },
   {
     id: '2',
-    slug: 'five45-cycling-club',
-    name: 'FIVE45 Cycling Club',
-    description: 'Dawn road cycling peloton on the East Coast.',
-    category: 'cycling',
+    slug: 'padel-singapore',
+    name: 'Padel SG Social Club',
+    description: 'Independent social padel Americanos and open matches.',
+    category: 'racquet-sports',
     region: 'east',
     usualArea: 'East Coast',
-    meetingPoint: 'Changi Coast Road',
-    usualSchedule: 'Sat & Sun 5:45 AM',
+    meetingPoint: 'Central & Dempsey courts',
+    usualSchedule: 'Sat & Sun 8:00 AM',
     scheduleDays: ['sat', 'sun'],
     scheduleTimeOfDay: ['weekend'],
-    paceOrLevel: 'Intermediate',
+    paceOrLevel: 'Beginner to intermediate',
     priceType: 'paid',
-    priceDetails: 'Membership required',
+    priceDetails: 'Court share per session',
     beginnerFriendly: false,
     soloFriendly: true,
-    bestFor: 'Experienced riders',
-    whatToExpect: 'Fast peloton',
-    vibeTags: ['cycling'],
+    bestFor: 'Solo padel players',
+    whatToExpect: 'Rotating Americano doubles',
+    vibeTags: ['padel'],
     joinPlatform: 'website',
-    primaryJoinUrl: 'https://five45.cc/',
-    websiteUrl: 'https://five45.cc/',
+    primaryJoinUrl: 'https://padel.sg/',
+    websiteUrl: 'https://padel.sg/',
     instagramHandle: null,
     stravaUrl: null,
     telegramUrl: null,
     whatsappUrl: null,
-    sourceUrl: 'https://five45.cc/',
+    sourceUrl: 'https://padel.sg/',
     sourceLabel: 'Official website',
     lastVerifiedAt: '2026-12-08T00:00:00.000Z',
-    coverImage: '/banner/athletics.jpg',
+    coverImage: '/images/community-bonds.jpg',
     latitude: 1.3118,
     longitude: 103.9442,
     isActive: true,
@@ -128,10 +128,10 @@ describe('SweatBuddies v2 directory contracts', () => {
     expect(filterCommunities(SAMPLE_COMMUNITIES, { region: 'east' })).toHaveLength(1)
     expect(filterCommunities(SAMPLE_COMMUNITIES, { when: 'evening' })).toHaveLength(1)
     expect(filterCommunities(SAMPLE_COMMUNITIES, { beginner: true, free: true })).toHaveLength(1)
-    expect(filterCommunities(SAMPLE_COMMUNITIES, { q: 'peloton' })[0]?.slug).toBe(
-      'five45-cycling-club',
+    expect(filterCommunities(SAMPLE_COMMUNITIES, { q: 'americano' })[0]?.slug).toBe(
+      'padel-singapore',
     )
-    expect(filterCommunities(SAMPLE_COMMUNITIES, { category: 'hiking' })).toHaveLength(0)
+    expect(filterCommunities(SAMPLE_COMMUNITIES, { category: 'pilates' })).toHaveLength(0)
   })
 
   it('validates signed admin session tokens and rejects tampered tokens', () => {

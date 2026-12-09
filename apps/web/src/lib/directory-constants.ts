@@ -10,44 +10,30 @@ export const DIRECTORY_CATEGORIES: DirectoryCategory[] = [
   {
     slug: 'running',
     label: 'Running',
-    shortLabel: 'Run clubs',
-    description: 'Road crews, track nights, trail packs, and social 5K runs.',
+    shortLabel: 'Running',
+    description: 'Independent run clubs, parkruns, trail packs, and social 5K crews.',
     fallbackImage: '/banner/run-club.jpg',
   },
   {
-    slug: 'calisthenics',
-    label: 'Calisthenics',
-    shortLabel: 'Calisthenics',
-    description: 'Bodyweight strength, bar parks, and outdoor movement crews.',
-    fallbackImage: '/images/hosts/caliversity.jpg',
-  },
-  {
-    slug: 'yoga-pilates',
-    label: 'Yoga & Pilates',
-    shortLabel: 'Yoga & Pilates',
-    description: 'Park flows, sunset mat sessions, mobility, and breathwork.',
-    fallbackImage: '/banner/meditation.png',
-  },
-  {
-    slug: 'cycling',
-    label: 'Cycling',
-    shortLabel: 'Cycling',
-    description: 'Dawn pelotons, coastal loops, and no-drop social rides.',
-    fallbackImage: '/banner/athletics.jpg',
-  },
-  {
-    slug: 'hiking',
-    label: 'Hiking',
-    shortLabel: 'Hiking',
-    description: 'Nature reserves, rail corridor treks, and island endurance walks.',
-    fallbackImage: '/images/hero-2.jpg',
-  },
-  {
-    slug: 'social-sports',
-    label: 'Social Sports',
-    shortLabel: 'Social sports',
-    description: 'Pickleball, padel, beach volleyball, ultimate frisbee, and open games.',
+    slug: 'racquet-sports',
+    label: 'Racquet Sports',
+    shortLabel: 'Racquet sports',
+    description: 'Community-run pickleball, padel mixers, social badminton, and open tennis.',
     fallbackImage: '/images/community-bonds.jpg',
+  },
+  {
+    slug: 'social-fitness',
+    label: 'Social Fitness',
+    shortLabel: 'Social fitness',
+    description: 'Independent outdoor workouts, calisthenics, cold-plunge & sweat collectives.',
+    fallbackImage: '/images/connect-people.webp',
+  },
+  {
+    slug: 'pilates',
+    label: 'Pilates',
+    shortLabel: 'Pilates',
+    description: 'Independent and outdoor park mat Pilates, mobility, and community socials.',
+    fallbackImage: '/images/hero-2.jpg',
   },
 ]
 
@@ -59,12 +45,24 @@ export function normalizeCategorySlug(raw: string | null | undefined): string {
   const value = (raw ?? '').trim().toLowerCase()
   if (!value) return 'running'
   if (CATEGORY_BY_SLUG[value]) return value
-  if (value.includes('run') || value.includes('trail') || value.includes('track')) return 'running'
-  if (value.includes('calis') || value.includes('strength') || value.includes('bootcamp') || value.includes('hiit') || value.includes('hyrox')) return 'calisthenics'
-  if (value.includes('yoga') || value.includes('pilates') || value.includes('mobility') || value.includes('breath')) return 'yoga-pilates'
-  if (value.includes('cycl') || value.includes('bike') || value.includes('spin')) return 'cycling'
-  if (value.includes('hik') || value.includes('trek') || value.includes('walk')) return 'hiking'
-  return 'social-sports'
+  if (value.includes('run') || value.includes('trail') || value.includes('track') || value.includes('jog')) {
+    return 'running'
+  }
+  if (
+    value.includes('racquet') ||
+    value.includes('racket') ||
+    value.includes('pickle') ||
+    value.includes('padel') ||
+    value.includes('tennis') ||
+    value.includes('badminton') ||
+    value.includes('squash')
+  ) {
+    return 'racquet-sports'
+  }
+  if (value.includes('pilate') || value.includes('mat') || value.includes('sculpt') || value.includes('mobility')) {
+    return 'pilates'
+  }
+  return 'social-fitness'
 }
 
 export function getCategoryLabel(slug: string): string {
@@ -124,6 +122,7 @@ export const JOIN_PLATFORM_LABELS: Record<string, string> = {
   whatsapp: 'WhatsApp',
   strava: 'Strava',
   meetup: 'Meetup',
+  reclub: 'Reclub',
   heylo: 'Heylo',
   luma: 'Luma',
 }

@@ -20,9 +20,9 @@ const geistMono = Geist_Mono({
 })
 
 const BASE_URL = 'https://www.sweatbuddies.co'
-const SITE_TITLE = 'SweatBuddies — Singapore Fitness Community Directory'
+const SITE_TITLE = 'SweatBuddies — Independent & Outdoor Fitness Communities in Singapore'
 const SITE_DESCRIPTION =
-  'A curated, verified guide to Singapore run clubs, calisthenics crews, yoga groups, cycling clubs, hiking packs, and social sports communities.'
+  'A curated directory of independent and outdoor Singapore fitness communities: run clubs, racquet sports, social fitness collectives, and outdoor mat Pilates.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
@@ -34,11 +34,11 @@ export const metadata: Metadata = {
   keywords: [
     'Singapore fitness communities',
     'Singapore run clubs',
-    'Singapore calisthenics',
-    'Singapore yoga community',
-    'Singapore cycling clubs',
-    'Singapore hiking groups',
-    'Singapore pickleball',
+    'Singapore pickleball community',
+    'Singapore padel social',
+    'Singapore social fitness',
+    'Singapore outdoor pilates',
+    'independent fitness Singapore',
     'SweatBuddies',
   ],
   authors: [{ name: 'SweatBuddies' }],

@@ -339,7 +339,8 @@ export function DirectoryExplorer({
                 : 'Singapore Fitness Communities'}
             </h1>
             <p className="mt-1 text-sm text-[#525252]">
-              Verified schedules, meeting spots, and direct join links—no account required.
+              Independent &amp; outdoor groups only—verified schedules, meeting spots, and direct
+              join links.
             </p>
           </div>
         </div>

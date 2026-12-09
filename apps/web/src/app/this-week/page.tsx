@@ -62,8 +62,19 @@ export default async function ThisWeekPage({
     <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-8 sm:px-6">
-        <p className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">Next 7 days</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">This week in Singapore</h1>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">Next 7 days</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">This week in Singapore</h1>
+          </div>
+          <Link
+            href="/host/new"
+            className="inline-flex h-10 w-fit items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] hover:bg-[#F6F6F5]"
+          >
+            Host a session
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
         <p className="mt-3 text-base leading-7 text-[#404040]">
           {total} sessions you can just show up to (or book), from clubs with a fixed weekly time and place.
         </p>

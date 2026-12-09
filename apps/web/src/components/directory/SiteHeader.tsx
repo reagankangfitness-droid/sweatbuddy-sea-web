@@ -75,14 +75,27 @@ export function SiteHeader() {
           <Link
             href="/submit"
             aria-label="Suggest a club"
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-sm sm:px-3.5 font-medium transition-colors ${
+            className={`hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors md:inline-flex ${
               pathname === '/submit'
-                ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F6F6F5]'
+                ? 'bg-[#F6F6F5] text-[#0A0A0A]'
+                : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
+            }`}
+          >
+            <span>Suggest a club</span>
+          </Link>
+
+          <Link
+            href="/host"
+            aria-label="Host a session"
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors sm:h-10 sm:px-4 sm:text-sm ${
+              pathname.startsWith('/host')
+                ? 'bg-[#262626] text-white'
+                : 'bg-[#0A0A0A] text-white hover:bg-[#262626]'
             }`}
           >
             <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Suggest a club</span>
+            <span className="whitespace-nowrap sm:hidden">Host</span>
+            <span className="hidden whitespace-nowrap sm:inline">Host a session</span>
           </Link>
         </nav>
       </div>

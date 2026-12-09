@@ -170,10 +170,10 @@ export function DirectoryExplorer({
               <button
                 type="button"
                 onClick={() => setCategory(null)}
-                className={`inline-flex h-9 shrink-0 items-center rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                className={`inline-flex h-9 shrink-0 items-center rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-all ${
                   category === null
-                    ? 'bg-[#0A0A0A] text-[#CCFF00] shadow-[2px_2px_0_#CCFF00]'
-                    : 'bg-white text-[#0A0A0A] hover:bg-[#CCFF00]'
+                    ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                    : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
                 }`}
               >
                 All [{communities.length}]
@@ -186,14 +186,14 @@ export function DirectoryExplorer({
                     key={item.slug}
                     type="button"
                     onClick={() => setCategory(active ? null : item.slug)}
-                    className={`inline-flex h-9 shrink-0 items-center rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
+                    className={`inline-flex h-9 shrink-0 items-center rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-all ${
                       active
-                        ? 'bg-[#0A0A0A] text-[#CCFF00] shadow-[2px_2px_0_#CCFF00]'
-                        : 'bg-white text-[#0A0A0A] hover:bg-[#CCFF00]'
+                        ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                        : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
                     }`}
                   >
                     {item.shortLabel}
-                    <span className="ml-1.5 opacity-75">[{count}]</span>
+                    <span className="ml-1.5 opacity-80">[{count}]</span>
                   </button>
                 )
               })}
@@ -208,7 +208,7 @@ export function DirectoryExplorer({
                 onClick={() => setFiltersOpen((prev) => !prev)}
                 className={`inline-flex h-9 items-center gap-1.5 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider sm:hidden ${
                   activeFilterCount > 0 || filtersOpen
-                    ? 'bg-[#0A0A0A] text-[#CCFF00]'
+                    ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
                     : 'bg-white text-[#0A0A0A]'
                 }`}
               >
@@ -229,8 +229,8 @@ export function DirectoryExplorer({
                     onChange={(event) => setRegion(event.target.value || null)}
                     className={`h-8 appearance-none rounded-[2px] border border-[#0A0A0A] pl-3 pr-7 font-mono text-[11px] font-bold uppercase tracking-wider outline-none transition-colors ${
                       region
-                        ? 'bg-[#0A0A0A] text-[#CCFF00]'
-                        : 'bg-white text-[#0A0A0A] hover:bg-[#EBEAE4]'
+                        ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                        : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
                     }`}
                   >
                     <option value="">Area: All</option>
@@ -242,7 +242,7 @@ export function DirectoryExplorer({
                   </select>
                   <ChevronDown
                     className={`pointer-events-none absolute right-2 h-3.5 w-3.5 ${
-                      region ? 'text-[#CCFF00]' : 'text-[#0A0A0A]'
+                      region ? 'text-white' : 'text-[#0A0A0A]'
                     }`}
                   />
                 </div>
@@ -254,8 +254,8 @@ export function DirectoryExplorer({
                     onChange={(event) => setWhen(event.target.value || null)}
                     className={`h-8 appearance-none rounded-[2px] border border-[#0A0A0A] pl-3 pr-7 font-mono text-[11px] font-bold uppercase tracking-wider outline-none transition-colors ${
                       when
-                        ? 'bg-[#0A0A0A] text-[#CCFF00]'
-                        : 'bg-white text-[#0A0A0A] hover:bg-[#EBEAE4]'
+                        ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                        : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
                     }`}
                   >
                     <option value="">Time: Any</option>
@@ -267,7 +267,7 @@ export function DirectoryExplorer({
                   </select>
                   <ChevronDown
                     className={`pointer-events-none absolute right-2 h-3.5 w-3.5 ${
-                      when ? 'text-[#CCFF00]' : 'text-[#0A0A0A]'
+                      when ? 'text-white' : 'text-[#0A0A0A]'
                     }`}
                   />
                 </div>
@@ -491,10 +491,10 @@ function FilterPill({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`h-8 rounded-[2px] border border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
+      className={`h-8 rounded-[2px] border border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-all ${
         active
-          ? 'bg-[#CCFF00] text-[#0A0A0A] shadow-[2px_2px_0_#0A0A0A]'
-          : 'bg-white text-[#0A0A0A] hover:bg-[#EBEAE4]'
+          ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+          : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
       }`}
     >
       {active ? `[✓ ${children}]` : children}

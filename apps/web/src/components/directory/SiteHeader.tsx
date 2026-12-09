@@ -43,10 +43,10 @@ export function SiteHeader() {
         <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Primary navigation">
           <Link
             href="/"
-            className={`hidden h-9 items-center rounded-[2px] border px-3 font-mono text-xs font-bold uppercase tracking-wider transition-colors sm:inline-flex ${
+            className={`hidden h-9 items-center rounded-[2px] border-[1.5px] px-3 font-mono text-xs font-bold uppercase tracking-wider transition-all sm:inline-flex ${
               pathname === '/'
-                ? 'border-[#0A0A0A] bg-[#0A0A0A] text-[#CCFF00]'
-                : 'border-transparent text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F6F5F0]'
+                ? 'border-[#0A0A0A] bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                : 'border-transparent text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
             }`}
           >
             Directory
@@ -54,10 +54,10 @@ export function SiteHeader() {
 
           <Link
             href="/this-week"
-            className={`inline-flex h-9 items-center gap-1.5 rounded-[2px] border px-2.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors sm:px-3 sm:text-xs ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-[2px] border-[1.5px] px-2.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-all sm:px-3 sm:text-xs ${
               pathname === '/this-week'
-                ? 'border-[#0A0A0A] bg-[#0A0A0A] text-[#CCFF00]'
-                : 'border-transparent text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F6F5F0]'
+                ? 'border-[#0A0A0A] bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                : 'border-transparent text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
             }`}
           >
             <CalendarDays className="hidden h-3.5 w-3.5 sm:block" />
@@ -67,10 +67,10 @@ export function SiteHeader() {
           <Link
             href="/saved"
             aria-label="Saved communities"
-            className={`inline-flex h-9 items-center gap-1.5 rounded-[2px] border px-2.5 font-mono text-xs font-bold uppercase tracking-wider transition-colors sm:px-3 ${
+            className={`inline-flex h-9 items-center gap-1.5 rounded-[2px] border-[1.5px] px-2.5 font-mono text-xs font-bold uppercase tracking-wider transition-all sm:px-3 ${
               pathname === '/saved'
-                ? 'border-[#0A0A0A] bg-[#0A0A0A] text-[#CCFF00]'
-                : 'border-transparent text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F6F5F0]'
+                ? 'border-[#0A0A0A] bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                : 'border-transparent text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
             }`}
           >
             <Bookmark className="h-3.5 w-3.5" />
@@ -80,7 +80,7 @@ export function SiteHeader() {
                 className={`inline-flex min-w-5 items-center justify-center rounded-[2px] border border-[#0A0A0A] px-1 py-0.5 font-mono text-[10px] font-bold leading-none ${
                   pathname === '/saved'
                     ? 'bg-[#CCFF00] text-[#0A0A0A]'
-                    : 'bg-[#0A0A0A] text-[#CCFF00]'
+                    : 'bg-[#0038FF] text-white'
                 }`}
               >
                 {savedCount}
@@ -93,8 +93,8 @@ export function SiteHeader() {
             aria-label="Host a session"
             className={`zine-btn inline-flex h-9 items-center gap-1.5 px-3 font-mono text-[11px] font-bold uppercase tracking-wider sm:px-3.5 sm:text-xs ${
               pathname.startsWith('/host')
-                ? 'bg-[#0A0A0A] text-[#CCFF00]'
-                : 'bg-[#CCFF00] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#CCFF00]'
+                ? 'bg-[#0038FF] text-white'
+                : 'bg-[#CCFF00] text-[#0A0A0A] hover:bg-[#0038FF] hover:text-white'
             }`}
           >
             <Plus className="h-3.5 w-3.5 stroke-[2.5]" />

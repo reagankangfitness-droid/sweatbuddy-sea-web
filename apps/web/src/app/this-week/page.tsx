@@ -107,10 +107,10 @@ export default async function ThisWeekPage({
         <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
           <Link
             href="/this-week"
-            className={`shrink-0 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-colors ${
+            className={`shrink-0 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-all ${
               !activeCategory
-                ? 'bg-[#0A0A0A] text-[#CCFF00] shadow-[2px_2px_0_#CCFF00]'
-                : 'bg-white text-[#0A0A0A] hover:bg-[#CCFF00]'
+                ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
             }`}
           >
             All
@@ -119,10 +119,10 @@ export default async function ThisWeekPage({
             <Link
               key={c.slug}
               href={`/this-week?category=${c.slug}`}
-              className={`shrink-0 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`shrink-0 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider transition-all ${
                 activeCategory === c.slug
-                  ? 'bg-[#0A0A0A] text-[#CCFF00] shadow-[2px_2px_0_#CCFF00]'
-                  : 'bg-white text-[#0A0A0A] hover:bg-[#CCFF00]'
+                  ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                  : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
               }`}
             >
               {c.label}

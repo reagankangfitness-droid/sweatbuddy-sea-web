@@ -405,10 +405,10 @@ export function EventRosterClient({
             key={tab.key}
             type="button"
             onClick={() => setFilter(tab.key)}
-            className={`h-9 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
+            className={`h-9 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-all ${
               filter === tab.key
-                ? 'bg-[#0A0A0A] text-[#CCFF00] shadow-[2px_2px_0_#CCFF00]'
-                : 'bg-white text-[#0A0A0A] hover:bg-[#CCFF00]'
+                ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
+                : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
             }`}
           >
             {tab.label}

@@ -56,7 +56,6 @@ export function TicketQrCard({
   const [cancelling, setCancelling] = useState(false)
   const [claiming, setClaiming] = useState(false)
 
-  // If user just returned from Stripe/PayNow and webhook is still settling, poll gently
   useEffect(() => {
     if (status !== 'PENDING_PAYMENT' || polls >= 10) return
     const timer = window.setTimeout(() => {
@@ -66,7 +65,6 @@ export function TicketQrCard({
     return () => window.clearTimeout(timer)
   }, [status, polls, router])
 
-  // Live 1-second countdown while OFFERED
   useEffect(() => {
     if (status !== 'OFFERED' || !expiresAt) return
     const interval = window.setInterval(() => {
@@ -98,11 +96,11 @@ export function TicketQrCard({
         return
       }
       if (isWaitlisted) {
-        toast.success('Removed from waitlist')
+        toast.success('REMOVED FROM WAITLIST')
       } else if (data.promotedCount > 0) {
-        toast.success('Spot released — next person on the waitlist has been notified!')
+        toast.success('SPOT RELEASED — NEXT IN LINE NOTIFIED!')
       } else {
-        toast.success('Your spot has been released')
+        toast.success('SPOT RELEASED')
       }
       setConfirmCancel(false)
       router.refresh()
@@ -130,7 +128,7 @@ export function TicketQrCard({
         window.location.href = data.checkoutUrl
         return
       }
-      toast.success('Spot confirmed!')
+      toast.success('SPOT CONFIRMED!')
       router.refresh()
     } catch {
       toast.error('Network error while opening checkout.')
@@ -140,13 +138,14 @@ export function TicketQrCard({
   }
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-black/15 bg-white shadow-[0_12px_40px_rgba(10,10,10,0.08)]">
-      <div className="flex items-center justify-between border-b border-black/10 bg-[#0A0A0A] px-6 py-4 text-white">
-        <div className="flex items-center gap-2 text-xs font-semibold">
+    <div className="zine-box-lg overflow-hidden">
+      {/* Y2K Race Bib / Boarding Pass Top Bar */}
+      <div className="flex items-center justify-between border-b-2 border-[#0A0A0A] bg-[#0A0A0A] px-5 py-3.5 text-white">
+        <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider">
           {isConfirmed ? (
             <>
-              <CheckCircle2 className="h-4 w-4" />
-              <span>
+              <CheckCircle2 className="h-4 w-4 text-[#CCFF00]" />
+              <span className="text-[#CCFF00]">
                 {checkedInAt
                   ? 'Checked in'
                   : promotedFromWaitlist
@@ -156,37 +155,44 @@ export function TicketQrCard({
             </>
           ) : isOffered ? (
             <>
-              <Sparkles className="h-4 w-4" />
-              <span>
-                Spot held for you{remainingLabel ? ` · ${remainingLabel} left` : ''}
+              <Sparkles className="h-4 w-4 text-[#CCFF00]" />
+              <span className="text-[#CCFF00]">
+                Spot held{remainingLabel ? ` · ${remainingLabel}` : ''}
               </span>
             </>
           ) : isWaitlisted ? (
             <>
-              <Clock className="h-4 w-4" />
-              <span>
-                Waitlist {waitlistPosition ? `#${waitlistPosition}` : 'active'}
-              </span>
+              <Clock className="h-4 w-4 text-[#CCFF00]" />
+              <span>Waitlist {waitlistPosition ? `#${waitlistPosition}` : 'active'}</span>
             </>
           ) : isPending ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#CCFF00]" />
               <span>Confirming payment...</span>
             </>
           ) : (
             <>
-              <XCircle className="h-4 w-4" />
+              <XCircle className="h-4 w-4 text-white/70" />
               <span>{status === 'EXPIRED' ? 'Hold expired' : 'Spot released'}</span>
             </>
           )}
         </div>
-        <span className="font-mono text-xs font-bold tracking-wider">{ticketCode}</span>
+        <span className="rounded-[2px] bg-[#CCFF00] px-2 py-0.5 font-mono text-xs font-bold tracking-widest text-[#0A0A0A]">
+          {ticketCode}
+        </span>
       </div>
 
-      <div className="flex flex-col items-center px-6 py-8 text-center">
+      {/* Technical Coordinate Sub-strip */}
+      <div className="flex items-center justify-between border-b border-black/15 bg-[#EBEAE4] px-5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#404040]">
+        <span>SWEATBUDDIES // SG PASS</span>
+        <span>01°21&apos;N 103°49&apos;E</span>
+      </div>
+
+      {/* Main Pass Body */}
+      <div className="flex flex-col items-center px-6 py-7 text-center">
         {isConfirmed ? (
           <>
-            <div className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm">
+            <div className="relative rounded-[2px] border-2 border-[#0A0A0A] bg-white p-4 shadow-[4px_4px_0_#CCFF00,5px_5px_0_#0A0A0A]">
               <QRCodeSVG
                 value={qrValue}
                 size={196}
@@ -195,20 +201,23 @@ export function TicketQrCard({
                 fgColor="#0A0A0A"
               />
             </div>
-            <p className="mt-4 font-mono text-sm font-bold tracking-widest text-[#0A0A0A]">
+            <p className="mt-5 font-mono text-2xl font-bold tracking-[0.16em] text-[#0A0A0A]">
               {ticketCode}
             </p>
-            <p className="mt-1 text-sm text-[#525252]">
-              Show this QR code to the host at check-in ({attendeeName})
+            <p className="mt-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#525252]">
+              ATTENDEE: {attendeeName}
+            </p>
+            <p className="mt-1 text-xs text-[#525252]">
+              Show this bib pass to your host at door check-in
             </p>
           </>
         ) : isOffered ? (
           <div className="w-full py-2">
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full bg-[#F6F6F5] px-4 py-1.5 font-mono text-xs font-semibold text-[#0A0A0A]">
+            <div className="mx-auto inline-flex items-center gap-2 rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-[#CCFF00] px-3.5 py-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] shadow-[2px_2px_0_#0A0A0A]">
               <Clock className="h-3.5 w-3.5" />
-              {remainingLabel ? `Expires in ${remainingLabel}` : '15-minute exclusive hold'}
+              {remainingLabel ? `EXPIRES IN ${remainingLabel}` : '15-MINUTE EXCLUSIVE HOLD'}
             </div>
-            <h2 className="mt-4 text-xl font-semibold tracking-tight text-[#0A0A0A]">
+            <h2 className="mt-4 text-xl font-bold uppercase tracking-tight text-[#0A0A0A]">
               A spot just opened for you!
             </h2>
             <p className="mx-auto mt-2 max-w-xs text-sm text-[#525252]">
@@ -220,7 +229,7 @@ export function TicketQrCard({
               type="button"
               onClick={handleClaimOffer}
               disabled={claiming}
-              className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-85 disabled:opacity-50"
+              className="zine-btn mt-6 inline-flex h-12 w-full items-center justify-center gap-2 bg-[#CCFF00] px-5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#CCFF00] disabled:opacity-50"
             >
               <Lock className="h-4 w-4" />
               {claiming
@@ -232,29 +241,29 @@ export function TicketQrCard({
               type="button"
               onClick={handleReleaseSpot}
               disabled={cancelling}
-              className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-full border border-black/15 px-4 text-xs font-semibold text-[#525252] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-50"
+              className="zine-btn mt-3 inline-flex h-10 w-full items-center justify-center bg-white px-4 font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#EBEAE4] disabled:opacity-50"
             >
               {cancelling ? 'Passing spot...' : "Can't make it — pass to next person"}
             </button>
           </div>
         ) : isWaitlisted ? (
           <div className="w-full py-3">
-            <p className="font-mono text-4xl font-bold tracking-tight text-[#0A0A0A]">
+            <div className="mx-auto inline-block rounded-[2px] border-2 border-[#0A0A0A] bg-[#CCFF00] px-5 py-2 font-mono text-4xl font-bold tracking-tight text-[#0A0A0A] shadow-[4px_4px_0_#0A0A0A]">
               #{waitlistPosition ?? '—'}
-            </p>
-            <p className="mt-2 text-base font-semibold text-[#0A0A0A]">
+            </div>
+            <p className="mt-4 font-mono text-sm font-bold uppercase tracking-wider text-[#0A0A0A]">
               You&apos;re on the auto-waitlist
             </p>
             <p className="mx-auto mt-1.5 max-w-xs text-sm text-[#525252]">
               {priceCents > 0
                 ? "If a spot opens, we'll email you a private 15-minute link to claim and pay."
-                : "If anyone releases their spot, we'll confirm you automatically and email your QR ticket."}
+                : "If anyone releases their spot, we'll confirm you automatically and email your QR pass."}
             </p>
             <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
               <button
                 type="button"
                 onClick={() => router.refresh()}
-                className="inline-flex h-10 items-center justify-center rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:bg-[#262626]"
+                className="zine-btn inline-flex h-10 items-center justify-center bg-[#0A0A0A] px-5 font-mono text-xs font-bold uppercase tracking-wider text-[#CCFF00]"
               >
                 Refresh status
               </button>
@@ -262,7 +271,7 @@ export function TicketQrCard({
                 type="button"
                 onClick={handleReleaseSpot}
                 disabled={cancelling}
-                className="inline-flex h-10 items-center justify-center rounded-full border border-black/15 px-5 text-xs font-semibold text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-50"
+                className="zine-btn inline-flex h-10 items-center justify-center bg-white px-5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#EBEAE4] disabled:opacity-50"
               >
                 {cancelling ? 'Leaving...' : 'Leave waitlist'}
               </button>
@@ -271,7 +280,7 @@ export function TicketQrCard({
         ) : isPending ? (
           <div className="py-6">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#0A0A0A]" />
-            <p className="mt-4 text-base font-semibold text-[#0A0A0A]">
+            <p className="mt-4 font-mono text-sm font-bold uppercase text-[#0A0A0A]">
               Waiting for payment confirmation
             </p>
             <p className="mt-1.5 max-w-xs text-sm text-[#525252]">
@@ -281,14 +290,14 @@ export function TicketQrCard({
             <button
               type="button"
               onClick={() => router.refresh()}
-              className="mt-5 rounded-full border border-black/15 px-4 py-2 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
+              className="zine-btn mt-5 bg-white px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#CCFF00]"
             >
               Refresh status
             </button>
           </div>
         ) : (
           <div className="py-6">
-            <p className="text-base font-semibold text-[#0A0A0A]">
+            <p className="font-mono text-sm font-bold uppercase text-[#0A0A0A]">
               {status === 'CANCELLED' ? 'Your spot has been released' : 'This hold has expired'}
             </p>
             <p className="mt-1.5 max-w-xs text-sm text-[#525252]">
@@ -298,19 +307,22 @@ export function TicketQrCard({
             </p>
             <Link
               href={`/e/${slug}`}
-              className="mt-5 inline-flex h-10 items-center justify-center rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:bg-[#262626]"
+              className="zine-btn mt-5 inline-flex h-10 items-center justify-center bg-[#0A0A0A] px-5 font-mono text-xs font-bold uppercase tracking-wider text-[#CCFF00]"
             >
               Back to event page
             </Link>
           </div>
         )}
+      </div>
 
-        {isConfirmed && (
-          <div className="mt-6 w-full space-y-3 border-t border-black/10 pt-5">
+      {/* Perforated Receipt Tear Line + Ticket Actions */}
+      {isConfirmed && (
+        <div className="relative border-t-2 border-dashed border-[#0A0A0A] bg-[#F6F5F0] px-6 py-5">
+          <div className="space-y-3">
             <a
               href={`/api/events/${encodeURIComponent(slug)}/ics`}
               download={`${slug}.ics`}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-85"
+              className="zine-btn inline-flex h-11 w-full items-center justify-center gap-2 bg-[#CCFF00] px-5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#CCFF00]"
             >
               <CalendarPlus className="h-4 w-4" />
               Add to calendar (.ics)
@@ -321,14 +333,14 @@ export function TicketQrCard({
                 <button
                   type="button"
                   onClick={() => setConfirmCancel(true)}
-                  className="inline-flex h-10 w-full items-center justify-center rounded-full border border-black/15 px-4 text-xs font-semibold text-[#525252] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+                  className="zine-btn inline-flex h-10 w-full items-center justify-center bg-white px-4 font-mono text-[11px] font-bold uppercase tracking-wider text-[#525252] hover:text-[#0A0A0A]"
                 >
                   Can&apos;t make it? Release my spot
                 </button>
               ) : (
-                <div className="rounded-2xl border border-black/15 bg-[#F6F6F5] p-4 text-left">
-                  <p className="text-xs font-semibold text-[#0A0A0A]">
-                    Release your spot for the next person on the waitlist?
+                <div className="rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white p-4 text-left shadow-[2px_2px_0_#0A0A0A]">
+                  <p className="font-mono text-xs font-bold uppercase text-[#0A0A0A]">
+                    Release your spot to the waitlist?
                   </p>
                   {priceCents > 0 && (
                     <p className="mt-1 text-[11px] leading-relaxed text-[#525252]">
@@ -341,7 +353,7 @@ export function TicketQrCard({
                       type="button"
                       onClick={handleReleaseSpot}
                       disabled={cancelling}
-                      className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-[#0A0A0A] px-3 text-xs font-semibold text-white hover:bg-[#262626] disabled:opacity-50"
+                      className="zine-btn inline-flex h-9 flex-1 items-center justify-center bg-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider text-[#CCFF00] disabled:opacity-50"
                     >
                       {cancelling ? 'Releasing...' : 'Yes, release spot'}
                     </button>
@@ -349,7 +361,7 @@ export function TicketQrCard({
                       type="button"
                       onClick={() => setConfirmCancel(false)}
                       disabled={cancelling}
-                      className="inline-flex h-9 items-center justify-center rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A]"
+                      className="zine-btn inline-flex h-9 items-center justify-center bg-white px-4 font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
                     >
                       Keep spot
                     </button>
@@ -357,8 +369,8 @@ export function TicketQrCard({
                 </div>
               ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

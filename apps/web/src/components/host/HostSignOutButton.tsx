@@ -24,7 +24,7 @@ export function HostSignOutButton() {
       type="button"
       onClick={handleSignOut}
       disabled={loading}
-      className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 text-xs font-medium text-[#525252] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-50"
+      className="zine-btn inline-flex h-10 items-center gap-1.5 bg-white px-3.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#EBEAE4] disabled:opacity-50"
     >
       <LogOut className="h-3.5 w-3.5" />
       {loading ? 'Signing out...' : 'Sign out'}

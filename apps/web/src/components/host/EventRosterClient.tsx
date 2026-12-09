@@ -64,7 +64,6 @@ export function EventRosterClient({
   const [busyId, setBusyId] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
 
-  // Keep client roster synchronized when router.refresh() pulls fresh server data
   useEffect(() => {
     setRsvps(initialRsvps)
   }, [initialRsvps])
@@ -120,7 +119,6 @@ export function EventRosterClient({
       )
     })
 
-    // Inside Waitlist tab, sort offered first, then FIFO queue order (#1, #2, #3...)
     if (filter === 'waitlist') {
       return [...matches].sort((a, b) => {
         if (a.status === 'OFFERED' && b.status !== 'OFFERED') return -1
@@ -138,7 +136,7 @@ export function EventRosterClient({
     try {
       await navigator.clipboard.writeText(fullUrl)
       setCopied(true)
-      toast.success('Event link copied to clipboard')
+      toast.success('EVENT LINK COPIED')
       setTimeout(() => setCopied(false), 2000)
     } catch {
       toast.error('Could not copy automatically—copy the link shown.')
@@ -179,7 +177,7 @@ export function EventRosterClient({
         ),
       )
       toast.success(
-        nextCheckedIn ? `Checked in ${rsvp.name}` : `Removed check-in for ${rsvp.name}`,
+        nextCheckedIn ? `CHECKED IN // ${rsvp.name}` : `UNCHECKED // ${rsvp.name}`,
       )
     } catch (err) {
       setRsvps((prev) =>
@@ -214,11 +212,11 @@ export function EventRosterClient({
         const first = promoted[0]
         toast.success(
           first.status === 'CONFIRMED'
-            ? `Released ${rsvp.name} — auto-confirmed ${first.name} from waitlist!`
-            : `Released ${rsvp.name} — sent 15-min PayNow/Card offer to ${first.name}!`,
+            ? `RELEASED ${rsvp.name} → AUTO-CONFIRMED ${first.name}`
+            : `RELEASED ${rsvp.name} → 15M OFFER SENT TO ${first.name}`,
         )
       } else {
-        toast.success(`Released spot for ${rsvp.name}`)
+        toast.success(`RELEASED SPOT // ${rsvp.name}`)
       }
       router.refresh()
     } catch (err) {
@@ -246,8 +244,8 @@ export function EventRosterClient({
 
       toast.success(
         data.status === 'CONFIRMED'
-          ? `Confirmed ${rsvp.name} from waitlist (QR ticket emailed)`
-          : `Sent 15-min spot offer to ${rsvp.name}`,
+          ? `CONFIRMED // ${rsvp.name}`
+          : `15-MIN OFFER SENT // ${rsvp.name}`,
       )
       router.refresh()
     } catch (err) {
@@ -266,32 +264,30 @@ export function EventRosterClient({
   return (
     <div className="space-y-6">
       {justCreated && (
-        <div className="rounded-2xl border border-[#0A0A0A] bg-[#0A0A0A] px-5 py-4 text-white">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-white/70">
-            Event live
+        <div className="rounded-[2px] border-2 border-[#0A0A0A] bg-[#0A0A0A] px-5 py-4 text-white shadow-[4px_4px_0_#CCFF00]">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#CCFF00]">
+            ● SESSION LIVE
           </p>
           <p className="mt-1 text-sm font-medium">
-            Your standalone RSVP link is ready. Share it in WhatsApp, Telegram, or Instagram bio.
+            Your standalone RSVP link is ready. Drop it into WhatsApp, Telegram, or Instagram bio.
           </p>
         </div>
       )}
 
       {/* Shareable event link bar */}
-      <div className="rounded-2xl border border-black/10 bg-[#F6F6F5] p-4 sm:p-5">
+      <div className="zine-box bg-[#EBEAE4] p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-              Standalone RSVP link
+            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#525252]">
+              {'// STANDALONE RSVP LINK'}
             </p>
-            <p className="mt-1 truncate font-mono text-sm font-medium text-[#0A0A0A]">
-              {publicPath}
-            </p>
+            <p className="mt-1 truncate font-mono text-sm font-bold text-[#0A0A0A]">{publicPath}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleCopyLink}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#262626]"
+              className="zine-btn inline-flex h-10 items-center gap-1.5 bg-[#CCFF00] px-4 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#CCFF00]"
             >
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? 'Copied' : 'Copy link'}
@@ -299,7 +295,7 @@ export function EventRosterClient({
             <Link
               href={publicPath}
               target="_blank"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
+              className="zine-btn inline-flex h-10 items-center gap-1.5 bg-white px-4 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#CCFF00]"
             >
               Open page
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -310,52 +306,52 @@ export function EventRosterClient({
 
       {/* Summary stat grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-black/10 bg-white p-4">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+        <div className="zine-box p-4">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#525252]">
             Confirmed
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-[#0A0A0A]">
+          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[#0A0A0A]">
             {stats.confirmedCount}
             {capacity !== null && (
-              <span className="text-sm font-normal text-[#737373]"> / {capacity}</span>
+              <span className="text-sm font-normal text-[#737373]">/{capacity}</span>
             )}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-black/10 bg-white p-4">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+        <div className="zine-box p-4">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#525252]">
             Checked in
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-[#0A0A0A]">
+          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[#0A0A0A]">
             {stats.checkedInCount}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-black/10 bg-white p-4">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+        <div className="zine-box p-4">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#525252]">
             Auto-waitlist
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-[#0A0A0A]">
+          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[#0A0A0A]">
             {stats.waitlistCount}
             {stats.offeredCount > 0 && (
-              <span className="ml-1.5 font-mono text-xs font-normal text-[#525252]">
-                +{stats.offeredCount} offered
+              <span className="ml-1.5 text-xs font-bold text-[#0038FF]">
+                +{stats.offeredCount} OFF
               </span>
             )}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-black/10 bg-white p-4">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+        <div className="zine-box p-4">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#525252]">
             {priceCents > 0 ? 'Collected' : 'Spots left'}
           </p>
-          <p className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-[#0A0A0A]">
+          <p className="mt-1.5 font-mono text-2xl font-bold tracking-tight text-[#0A0A0A]">
             {priceCents > 0
               ? stats.collectedCents > 0
                 ? formatSgd(stats.collectedCents)
                 : 'S$0'
               : stats.spotsLeft === null
-                ? 'Open'
+                ? 'OPEN'
                 : stats.spotsLeft}
           </p>
         </div>
@@ -364,13 +360,13 @@ export function EventRosterClient({
       {/* Controls: Search, Export CSV, Refresh */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0A0A0A]" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, email, phone, or SB- ticket code..."
-            className="h-10 w-full rounded-full border border-black/15 bg-white pl-10 pr-4 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+            placeholder="SEARCH NAME, EMAIL, PHONE, OR SB- CODE..."
+            className="h-10 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white pl-10 pr-4 font-mono text-xs text-[#0A0A0A] placeholder:text-[#737373] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
           />
         </div>
 
@@ -378,7 +374,7 @@ export function EventRosterClient({
           <a
             href={`/api/host/events/${eventId}/export`}
             download={`${slug}-roster.csv`}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
+            className="zine-btn inline-flex h-10 items-center gap-1.5 bg-white px-4 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#CCFF00]"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -386,7 +382,7 @@ export function EventRosterClient({
           <button
             type="button"
             onClick={handleRefresh}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
+            className="zine-btn inline-flex h-10 items-center gap-1.5 bg-white px-4 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#CCFF00]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             Refresh
@@ -394,25 +390,25 @@ export function EventRosterClient({
         </div>
       </div>
 
-      {/* Filter pills */}
+      {/* Filter tabs */}
       <div className="flex flex-wrap gap-2">
         {(
           [
-            { key: 'all', label: `All (${rsvps.length})` },
-            { key: 'confirmed', label: `Confirmed (${stats.confirmedCount})` },
-            { key: 'checked_in', label: `Checked in (${stats.checkedInCount})` },
-            { key: 'waitlist', label: `Waitlist (${stats.waitlistTabCount})` },
-            { key: 'pending', label: `Pending (${stats.pendingCount})` },
+            { key: 'all', label: `All [${rsvps.length}]` },
+            { key: 'confirmed', label: `Confirmed [${stats.confirmedCount}]` },
+            { key: 'checked_in', label: `Checked in [${stats.checkedInCount}]` },
+            { key: 'waitlist', label: `Waitlist [${stats.waitlistTabCount}]` },
+            { key: 'pending', label: `Pending [${stats.pendingCount}]` },
           ] as const
         ).map((tab) => (
           <button
             key={tab.key}
             type="button"
             onClick={() => setFilter(tab.key)}
-            className={`h-9 rounded-full px-3.5 text-xs font-medium transition-colors ${
+            className={`h-9 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-colors ${
               filter === tab.key
-                ? 'bg-[#0A0A0A] text-white'
-                : 'border border-black/10 bg-white text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
+                ? 'bg-[#0A0A0A] text-[#CCFF00] shadow-[2px_2px_0_#CCFF00]'
+                : 'bg-white text-[#0A0A0A] hover:bg-[#CCFF00]'
             }`}
           >
             {tab.label}
@@ -422,18 +418,18 @@ export function EventRosterClient({
 
       {/* Roster list */}
       {filteredRsvps.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/15 bg-[#F6F6F5]/60 px-6 py-12 text-center">
-          <p className="text-sm font-medium text-[#0A0A0A]">
-            {rsvps.length === 0 ? 'No RSVPs yet' : 'No attendees match your filter'}
+        <div className="zine-box px-6 py-12 text-center">
+          <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A]">
+            {rsvps.length === 0 ? '[NO RSVPS YET]' : '[NO MATCHING ATTENDEES]'}
           </p>
-          <p className="mt-1 text-xs text-[#737373]">
+          <p className="mt-1.5 text-xs text-[#525252]">
             {rsvps.length === 0
               ? 'Share your event link above—attendees will appear here live as they sign up.'
               : 'Try clearing your search or switching tabs.'}
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-black/10 overflow-hidden rounded-2xl border border-black/10 bg-white">
+        <div className="zine-box divide-y divide-black/15 overflow-hidden">
           {filteredRsvps.map((rsvp) => {
             const isCheckedIn = Boolean(rsvp.checkedInAt)
             const isConfirmed = rsvp.status === 'CONFIRMED'
@@ -445,52 +441,52 @@ export function EventRosterClient({
             return (
               <div
                 key={rsvp.id}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                className="flex flex-col gap-3 p-4 transition-colors hover:bg-[#F6F5F0]/70 sm:flex-row sm:items-center sm:justify-between sm:px-5"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     {isWaitlisted && queuePos && (
-                      <span className="rounded-full bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                      <span className="rounded-[2px] border border-[#0A0A0A] bg-[#CCFF00] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0A0A0A]">
                         #{queuePos}
                       </span>
                     )}
-                    <p className="text-sm font-semibold text-[#0A0A0A]">{rsvp.name}</p>
-                    <span className="rounded-md bg-[#F6F6F5] px-2 py-0.5 font-mono text-[11px] font-medium text-[#404040]">
+                    <p className="text-sm font-bold text-[#0A0A0A]">{rsvp.name}</p>
+                    <span className="rounded-[2px] border border-black/20 bg-[#F6F5F0] px-2 py-0.5 font-mono text-[11px] font-bold text-[#0A0A0A]">
                       {rsvp.ticketCode}
                     </span>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                      className={`rounded-[2px] border border-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${
                         isConfirmed
-                          ? 'bg-[#0A0A0A] text-white'
+                          ? 'bg-[#0A0A0A] text-[#CCFF00]'
                           : isOffered
-                            ? 'border border-[#0A0A0A] bg-[#F6F6F5] text-[#0A0A0A]'
+                            ? 'bg-[#CCFF00] text-[#0A0A0A]'
                             : isWaitlisted || isPending
-                              ? 'border border-black/20 bg-[#F6F6F5] text-[#404040]'
-                              : 'border border-black/10 bg-white text-[#737373]'
+                              ? 'bg-[#EBEAE4] text-[#0A0A0A]'
+                              : 'border-black/20 bg-white text-[#737373]'
                       }`}
                     >
                       {isConfirmed
                         ? rsvp.amountCents > 0
-                          ? `Paid · ${formatSgd(rsvp.amountCents)}`
+                          ? `PAID · ${formatSgd(rsvp.amountCents)}`
                           : rsvp.promotedAt
-                            ? 'Confirmed · Waitlist'
-                            : 'Confirmed'
+                            ? 'CONFIRMED · WAITLIST'
+                            : 'CONFIRMED'
                         : isOffered
-                          ? 'Offered (15m hold)'
+                          ? 'OFFERED (15M)'
                           : isWaitlisted
-                            ? 'Waitlist'
+                            ? 'WAITLIST'
                             : isPending
-                              ? 'Pending pay'
-                              : rsvp.status.toLowerCase()}
+                              ? 'PENDING PAY'
+                              : rsvp.status}
                     </span>
                   </div>
 
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#525252]">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#525252]">
                     <span>{rsvp.email}</span>
-                    {rsvp.phone && <span>· {rsvp.phone}</span>}
-                    <span className="inline-flex items-center gap-1 text-[#737373]">
+                    {rsvp.phone && <span>{`// ${rsvp.phone}`}</span>}
+                    <span className="inline-flex items-center gap-1 text-[#0A0A0A]">
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      Waiver signed
+                      WAIVER OK
                     </span>
                   </div>
                 </div>
@@ -502,13 +498,13 @@ export function EventRosterClient({
                         type="button"
                         disabled={busyId === rsvp.id}
                         onClick={() => handleToggleCheckIn(rsvp)}
-                        className={`inline-flex h-10 min-w-[120px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors disabled:opacity-40 ${
+                        className={`zine-btn inline-flex h-10 min-w-[126px] items-center justify-center gap-1.5 px-4 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-40 ${
                           isCheckedIn
-                            ? 'border border-[#0A0A0A] bg-[#0A0A0A] text-white hover:bg-[#262626]'
-                            : 'border border-black/20 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+                            ? 'bg-[#CCFF00] text-[#0A0A0A]'
+                            : 'bg-white text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#CCFF00]'
                         }`}
                       >
-                        {isCheckedIn && <Check className="h-3.5 w-3.5" />}
+                        {isCheckedIn && <Check className="h-3.5 w-3.5 stroke-[2.5]" />}
                         {isCheckedIn ? 'Checked in' : 'Check in'}
                       </button>
 
@@ -518,7 +514,7 @@ export function EventRosterClient({
                           disabled={busyId === rsvp.id}
                           onClick={() => handleReleaseSpot(rsvp)}
                           title="Cancel spot and auto-promote next waitlisted attendee"
-                          className="inline-flex h-10 items-center gap-1 rounded-full border border-black/15 bg-white px-3.5 text-xs font-medium text-[#525252] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-40"
+                          className="zine-btn inline-flex h-10 items-center gap-1 bg-white px-3.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#525252] hover:bg-[#EBEAE4] hover:text-[#0A0A0A] disabled:opacity-40"
                         >
                           <UserMinus className="h-3.5 w-3.5" />
                           Release
@@ -533,7 +529,7 @@ export function EventRosterClient({
                         type="button"
                         disabled={busyId === rsvp.id}
                         onClick={() => handlePromote(rsvp)}
-                        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#262626] disabled:opacity-40"
+                        className="zine-btn inline-flex h-10 items-center gap-1.5 bg-[#CCFF00] px-4 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#CCFF00] disabled:opacity-40"
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         {priceCents > 0 ? 'Send offer' : 'Promote'}
@@ -542,7 +538,7 @@ export function EventRosterClient({
                         type="button"
                         disabled={busyId === rsvp.id}
                         onClick={() => handleReleaseSpot(rsvp)}
-                        className="inline-flex h-10 items-center rounded-full border border-black/15 bg-white px-3.5 text-xs font-medium text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-40"
+                        className="zine-btn inline-flex h-10 items-center bg-white px-3.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#525252] hover:text-[#0A0A0A] disabled:opacity-40"
                       >
                         Remove
                       </button>
@@ -554,7 +550,7 @@ export function EventRosterClient({
                       type="button"
                       disabled={busyId === rsvp.id}
                       onClick={() => handleReleaseSpot(rsvp)}
-                      className="inline-flex h-10 items-center gap-1 rounded-full border border-black/15 bg-white px-3.5 text-xs font-medium text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-40"
+                      className="zine-btn inline-flex h-10 items-center gap-1 bg-white px-3.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#EBEAE4] disabled:opacity-40"
                     >
                       <UserMinus className="h-3.5 w-3.5" />
                       Pass to next

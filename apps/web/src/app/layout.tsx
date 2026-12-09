@@ -78,7 +78,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#FFFFFF',
+  themeColor: '#F6F5F0',
   colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,
@@ -93,7 +93,7 @@ export default function RootLayout({ children }: PropsWithChildren) {
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-white font-sans text-[#0A0A0A] antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-[#F6F5F0] font-sans text-[#0A0A0A] antialiased`}
       >
         {children}
         <Toaster
@@ -101,11 +101,13 @@ export default function RootLayout({ children }: PropsWithChildren) {
           toastOptions={{
             style: {
               background: '#0A0A0A',
-              color: '#FFFFFF',
-              border: '1px solid rgba(255,255,255,0.12)',
-              borderRadius: '9999px',
-              fontSize: '13px',
-              fontWeight: 600,
+              color: '#CCFF00',
+              border: '1.5px solid #0A0A0A',
+              borderRadius: '2px',
+              boxShadow: '3px 3px 0 #CCFF00',
+              fontFamily: 'var(--font-geist-mono), ui-monospace, monospace',
+              fontSize: '12px',
+              fontWeight: 700,
             },
           }}
         />

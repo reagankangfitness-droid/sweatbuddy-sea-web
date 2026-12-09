@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default async function SavedPage() {
   const communities = await getPublishedCommunities()
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col text-[#0A0A0A]">
       <SiteHeader />
       <SavedCommunitiesView communities={communities} />
       <SiteFooter />

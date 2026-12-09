@@ -18,8 +18,9 @@ const LEGACY_DIRECTORY_REDIRECTS: Record<string, string> = {
   '/me': '/saved',
   '/my-bookings': '/saved',
   '/my-sessions': '/saved',
-  '/communities/nominate': '/submit',
-  '/communities/create': '/submit',
+  '/submit': '/host',
+  '/communities/nominate': '/host',
+  '/communities/create': '/host',
   '/for-organizers': '/host',
 }
 

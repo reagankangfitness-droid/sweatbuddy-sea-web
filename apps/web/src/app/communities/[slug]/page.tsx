@@ -292,10 +292,10 @@ export default async function CommunityDetailPage({ params }: PageProps) {
               <div className="mt-6 border-t border-black/10 pt-4 text-xs text-[#737373]">
                 Run this community?{' '}
                 <Link
-                  href={`/submit?mode=update&club=${encodeURIComponent(community.slug)}`}
+                  href="/host"
                   className="font-semibold text-[#0A0A0A] underline underline-offset-4"
                 >
-                  Request an update
+                  Host an RSVP session
                 </Link>
               </div>
             </div>
@@ -328,10 +328,10 @@ export default async function CommunityDetailPage({ params }: PageProps) {
           <p className="text-xs text-[#525252]">
             Run this community?{' '}
             <Link
-              href={`/submit?mode=update&club=${encodeURIComponent(community.slug)}`}
+              href="/host"
               className="font-semibold text-[#0A0A0A] underline underline-offset-4"
             >
-              Request an update
+              Host an RSVP session
             </Link>
           </p>
         </div>

@@ -100,7 +100,7 @@ describe('SweatBuddies v2 directory contracts', () => {
     expect(proxy).not.toContain('@clerk/nextjs')
     expect(proxy).toContain("'/explore': '/'")
     expect(proxy).toContain("'/communities/saved': '/saved'")
-    expect(proxy).toContain("'/communities/nominate': '/submit'")
+    expect(proxy).toContain("'/communities/nominate': '/host'")
   })
 
   it('uses OpenFreeMap Positron vector tiles with Daylight Editorial styling', () => {
@@ -114,7 +114,9 @@ describe('SweatBuddies v2 directory contracts', () => {
       'src/app/page.tsx',
       'src/app/communities/[slug]/page.tsx',
       'src/app/saved/page.tsx',
-      'src/app/submit/page.tsx',
+      'src/app/host/page.tsx',
+      'src/app/host/new/page.tsx',
+      'src/app/e/[slug]/page.tsx',
       'src/app/admin/page.tsx',
       'src/app/admin/login/page.tsx',
     ]

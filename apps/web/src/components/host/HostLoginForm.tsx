@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { ArrowRight, CheckCircle2, Mail } from 'lucide-react'
 
 interface HostLoginFormProps {
@@ -193,13 +192,6 @@ export function HostLoginForm({ next = '/host/new', expiredError = false }: Host
         {submitting ? 'Sending magic link...' : 'Send sign-in link'}
         {!submitting && <ArrowRight className="h-4 w-4" />}
       </button>
-
-      <p className="mt-4 text-center text-xs text-[#737373]">
-        Looking to list a recurring club in the directory instead?{' '}
-        <Link href="/submit" className="font-medium text-[#0A0A0A] underline underline-offset-4">
-          Submit a club
-        </Link>
-      </p>
     </form>
   )
 }

@@ -394,7 +394,7 @@ export function DirectoryExplorer({
                   No communities match these filters
                 </p>
                 <p className="mx-auto mt-2 max-w-sm text-sm text-[#525252]">
-                  Try broadening the area or time of day, or suggest a Singapore club we should add next.
+                  Try broadening the area or time of day, or host your own Singapore session.
                 </p>
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                   <button
@@ -405,10 +405,10 @@ export function DirectoryExplorer({
                     Reset filters
                   </button>
                   <Link
-                    href="/submit"
+                    href="/host"
                     className="rounded-full border border-black/15 bg-white px-5 py-2.5 text-sm font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
                   >
-                    Suggest a community
+                    Host a session
                   </Link>
                 </div>
               </div>

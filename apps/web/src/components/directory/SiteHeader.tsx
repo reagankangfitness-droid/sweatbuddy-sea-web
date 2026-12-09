@@ -73,18 +73,6 @@ export function SiteHeader() {
           </Link>
 
           <Link
-            href="/submit"
-            aria-label="Suggest a club"
-            className={`hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors md:inline-flex ${
-              pathname === '/submit'
-                ? 'bg-[#F6F6F5] text-[#0A0A0A]'
-                : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
-            }`}
-          >
-            <span>Suggest a club</span>
-          </Link>
-
-          <Link
             href="/host"
             aria-label="Host a session"
             className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors sm:h-10 sm:px-4 sm:text-sm ${

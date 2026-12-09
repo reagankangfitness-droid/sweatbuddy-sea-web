@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowUpRight,
+  CalendarDays,
   Check,
   CheckCircle2,
   Eye,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { DirectoryCommunity } from '@/lib/directory'
+import { SessionsPanel } from '@/components/admin/SessionsPanel'
 import {
   DAY_OPTIONS,
   DIRECTORY_CATEGORIES,
@@ -194,7 +196,7 @@ export function AdminWorkspace({
   initialReports: AdminReport[]
 }) {
   const router = useRouter()
-  const [tab, setTab] = useState<'communities' | 'import' | 'inbox'>('communities')
+  const [tab, setTab] = useState<'communities' | 'sessions' | 'import' | 'inbox'>('communities')
   const [communities, setCommunities] = useState(initialCommunities)
   const [nominations, setNominations] = useState(initialNominations)
   const [reports, setReports] = useState(initialReports)
@@ -424,6 +426,16 @@ export function AdminWorkspace({
             </button>
             <button
               type="button"
+              onClick={() => setTab('sessions')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                tab === 'sessions' ? 'bg-[#0A0A0A] text-white' : 'text-[#525252] hover:text-[#0A0A0A]'
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              This week
+            </button>
+            <button
+              type="button"
               onClick={() => setTab('import')}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
                 tab === 'import' ? 'bg-[#0A0A0A] text-white' : 'text-[#525252] hover:text-[#0A0A0A]'
@@ -464,6 +476,12 @@ export function AdminWorkspace({
             </button>
           )}
         </div>
+
+        {tab === 'sessions' && (
+          <SessionsPanel
+            communities={communities.filter((c) => c.isActive && c.moderationStatus === 'LIVE')}
+          />
+        )}
 
         {/* Tab 1: Communities */}
         {tab === 'communities' && (

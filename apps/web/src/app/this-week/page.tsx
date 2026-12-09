@@ -4,11 +4,13 @@ import { ArrowUpRight, CalendarDays, Info, MapPin } from 'lucide-react'
 import { getPublishedCommunities, type DirectoryCommunity } from '@/lib/directory'
 import { DIRECTORY_CATEGORIES, getCategoryLabel, formatJoinPlatform } from '@/lib/directory-constants'
 import {
-  CLUB_SCHEDULE_META,
   ROTATING_CLUBS,
+  SEED_CONFIRMED_ON,
   formatSessionTime,
   getUpcomingSessions,
+  oldestConfirmation,
 } from '@/lib/weekly-sessions'
+import { getLiveScheduleRows } from '@/lib/session-store'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 
@@ -37,11 +39,11 @@ export default async function ThisWeekPage({
   searchParams: Promise<{ category?: string }>
 }) {
   const { category } = await searchParams
-  const communities = await getPublishedCommunities()
+  const [communities, scheduleRows] = await Promise.all([getPublishedCommunities(), getLiveScheduleRows()])
   const bySlug = new Map<string, DirectoryCommunity>(communities.map((c) => [c.slug, c]))
   const activeCategory = DIRECTORY_CATEGORIES.some((c) => c.slug === category) ? category : undefined
 
-  const days = getUpcomingSessions().map((day) => ({
+  const days = getUpcomingSessions(scheduleRows).map((day) => ({
     ...day,
     sessions: day.sessions.filter((s) => {
       const club = bySlug.get(s.slug)
@@ -53,7 +55,7 @@ export default async function ThisWeekPage({
     const club = bySlug.get(r.slug)
     return club && (!activeCategory || club.category === activeCategory)
   })
-  const confirmedOn = CLUB_SCHEDULE_META.default.confirmedOn
+  const confirmedOn = oldestConfirmation(scheduleRows) ?? SEED_CONFIRMED_ON
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
@@ -113,7 +115,7 @@ export default async function ThisWeekPage({
                     {day.sessions.map((s) => {
                       const club = bySlug.get(s.slug)!
                       return (
-                        <li key={`${s.slug}-${s.start}`} className="grid grid-cols-[84px_1fr] gap-3 py-4 sm:grid-cols-[96px_1fr_auto] sm:items-center">
+                        <li key={`${s.id}-${s.date}`} className="grid grid-cols-[84px_1fr] gap-3 py-4 sm:grid-cols-[96px_1fr_auto] sm:items-center">
                           <div className="font-mono text-sm font-semibold">
                             {s.approxTime ? '~' : ''}
                             {formatSessionTime(s.start, s.end)}
@@ -125,7 +127,14 @@ export default async function ThisWeekPage({
                             <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-[#737373]">
                               {getCategoryLabel(club.category)}
                             </span>
-                            <p className="mt-0.5 text-sm text-[#404040]">{s.title}</p>
+                            <p className="mt-0.5 text-sm text-[#404040]">
+                              {s.kind === 'ONE_OFF' && (
+                                <span className="mr-1.5 rounded-full bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-white">
+                                  One-off
+                                </span>
+                              )}
+                              {s.title}
+                            </p>
                             <p className="mt-1 flex items-start gap-1 text-sm text-[#525252]">
                               <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                               <span>

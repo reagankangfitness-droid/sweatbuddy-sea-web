@@ -3973,3 +3973,33 @@ model DirectoryReport {
   @@index([communitySlug])
   @@map("directory_reports")
 }
+
+// Weekly schedule for the /this-week page.
+// kind: RECURRING (weekly slot) | ONE_OFF (single dated event) | CANCELLATION (hides one date of a RECURRING session)
+// status: LIVE | DRAFT (awaiting admin approval) | REJECTED | ARCHIVED
+model DirectorySession {
+  id            String    @id @default(cuid())
+  communitySlug String    @db.VarChar(160)
+  kind          String    @default("RECURRING") @db.VarChar(20)
+  status        String    @default("LIVE") @db.VarChar(20)
+  weekday       String?   @db.VarChar(3) // sun..sat, RECURRING only
+  eventDate     String?   @db.VarChar(10) // YYYY-MM-DD Singapore date, ONE_OFF / CANCELLATION
+  startTime     String?   @db.VarChar(5) // HH:MM 24h Singapore time
+  endTime       String?   @db.VarChar(5)
+  title         String    @default("") @db.VarChar(200)
+  place         String    @default("") @db.VarChar(300)
+  note          String?   @db.VarChar(300)
+  approxTime    Boolean   @default(false)
+  pausedUntil   String?   @db.VarChar(10) // YYYY-MM-DD, RECURRING hidden before this date
+  targetId      String?   @db.VarChar(40) // CANCELLATION: the RECURRING session; DRAFT edits: the LIVE session it replaces
+  sourceUrl     String?   @db.VarChar(500)
+  reason        String?   @db.Text // why the agent/admin proposed this
+  createdBy     String    @default("admin") @db.VarChar(20) // seed | admin | agent
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, kind])
+  @@index([communitySlug])
+  @@map("directory_sessions")
+}

@@ -1,0 +1,244 @@
+[
+  {
+    "slug": "running-department",
+    "day": "wed",
+    "start": "19:15",
+    "title": "CBD run (5K/10K)",
+    "place": "Raffles Place",
+    "note": "No sign-up needed"
+  },
+  {
+    "slug": "fast-and-free-running-club",
+    "day": "thu",
+    "start": "19:00",
+    "title": "Toasted Thursday intervals",
+    "place": "Gate 4, The Kallang",
+    "approxTime": true
+  },
+  {
+    "slug": "run-alone-running-club",
+    "day": "fri",
+    "start": "19:30",
+    "title": "Friday night run",
+    "place": "Red Dot Design Museum, Marina Bay"
+  },
+  {
+    "slug": "run-alone-running-club",
+    "day": "sat",
+    "start": "07:30",
+    "title": "Saturday coffee run",
+    "place": "Red Dot Design Museum, Marina Bay"
+  },
+  {
+    "slug": "east-coast-park-parkrun",
+    "day": "sat",
+    "start": "07:30",
+    "title": "Timed 5K",
+    "place": "East Coast Park, Car Park B1",
+    "note": "Bring your parkrun barcode"
+  },
+  {
+    "slug": "west-coast-park-parkrun",
+    "day": "sat",
+    "start": "07:30",
+    "title": "Timed 5K",
+    "place": "West Coast Park Amphitheatre",
+    "note": "Bring your parkrun barcode"
+  },
+  {
+    "slug": "bishan-parkrun",
+    "day": "sat",
+    "start": "07:30",
+    "title": "Timed 5K",
+    "place": "Bishan Park, shelter near the Dog Run Area",
+    "note": "Bring your parkrun barcode"
+  },
+  {
+    "slug": "mr25",
+    "day": "sun",
+    "start": "07:00",
+    "title": "Sunday long run (10.5K / 15K / 20K)",
+    "place": "MacRitchie Reservoir, outside the Amenities Centre"
+  },
+  {
+    "slug": "mr25",
+    "day": "tue",
+    "start": "18:30",
+    "title": "Track session",
+    "place": "Bukit Gombak Stadium"
+  },
+  {
+    "slug": "mr25",
+    "day": "thu",
+    "start": "18:30",
+    "title": "Track session",
+    "place": "Bukit Gombak Stadium"
+  },
+  {
+    "slug": "runninghour",
+    "day": "tue",
+    "start": "19:00",
+    "title": "Inclusive run with guides",
+    "place": "Gate 3, Singapore Sports Hub",
+    "note": "Register by 12pm the day before"
+  },
+  {
+    "slug": "singapore-frontrunners",
+    "day": "thu",
+    "start": "19:00",
+    "title": "Thursday run (4K / 7K)",
+    "place": "Stadium MRT Exit A",
+    "note": "Walkers welcome, no RSVP"
+  },
+  {
+    "slug": "singapore-pickleball-meetup-group",
+    "day": "mon",
+    "start": "19:00",
+    "end": "21:00",
+    "title": "Open play",
+    "place": "10 Tebing Lane, Punggol (sheltered)",
+    "note": "RSVP on Meetup, S$10–12"
+  },
+  {
+    "slug": "padel-game-match-social",
+    "day": "wed",
+    "start": "20:00",
+    "end": "22:00",
+    "title": "Night social",
+    "place": "Prime Padel rooftop, 392 Havelock Rd",
+    "note": "Book a slot on Reclub"
+  },
+  {
+    "slug": "padel-game-match-social",
+    "day": "thu",
+    "start": "20:00",
+    "end": "22:00",
+    "title": "Night social",
+    "place": "Prime Padel rooftop, 392 Havelock Rd",
+    "note": "Book a slot on Reclub"
+  },
+  {
+    "slug": "padel-game-match-social",
+    "day": "fri",
+    "start": "19:00",
+    "title": "Friday social",
+    "place": "Prime Padel rooftop, 392 Havelock Rd",
+    "note": "Book a slot on Reclub"
+  },
+  {
+    "slug": "padel-game-match-social",
+    "day": "sat",
+    "start": "11:00",
+    "title": "Saturday social",
+    "place": "TSA Expo",
+    "note": "Book a slot on Reclub"
+  },
+  {
+    "slug": "the-cage-padel-tribe",
+    "day": "sun",
+    "start": "16:00",
+    "end": "18:00",
+    "title": "Sunday evening social",
+    "place": "The Cage, 10A Harding Rd, Dempsey",
+    "note": "Book on Playtomic, S$38"
+  },
+  {
+    "slug": "the-cage-padel-tribe",
+    "day": "mon",
+    "start": "16:00",
+    "title": "Ladies social",
+    "place": "The Cage, 10A Harding Rd, Dempsey",
+    "note": "Book on Playtomic"
+  },
+  {
+    "slug": "badminton-serangoon",
+    "day": "tue",
+    "start": "19:30",
+    "end": "21:30",
+    "title": "Social doubles (high beginner – low intermediate)",
+    "place": "Braddell Heights CC",
+    "note": "RSVP on Meetup, S$10"
+  },
+  {
+    "slug": "badminton-serangoon",
+    "day": "fri",
+    "start": "19:30",
+    "end": "21:30",
+    "title": "Social doubles (mid – high intermediate)",
+    "place": "Braddell Heights CC",
+    "note": "RSVP on Meetup, S$10"
+  },
+  {
+    "slug": "badminton-serangoon",
+    "day": "sat",
+    "start": "14:30",
+    "end": "16:30",
+    "title": "Social doubles",
+    "place": "Braddell Heights CC",
+    "note": "RSVP on Meetup, S$10"
+  },
+  {
+    "slug": "badminton-serangoon",
+    "day": "sun",
+    "start": "10:30",
+    "title": "Social doubles",
+    "place": "Braddell Heights CC",
+    "note": "RSVP on Meetup, S$10"
+  },
+  {
+    "slug": "fitfam-singapore",
+    "day": "tue",
+    "start": "19:00",
+    "title": "Free bootcamp",
+    "place": "Singapore Sports Hub",
+    "note": "RSVP on Meetup"
+  },
+  {
+    "slug": "caliversity",
+    "day": "mon",
+    "start": "18:30",
+    "end": "20:30",
+    "title": "Calisthenics session",
+    "place": "Boon Lay fitness corner (beside Blk 685A)"
+  },
+  {
+    "slug": "caliversity",
+    "day": "tue",
+    "start": "17:00",
+    "end": "19:00",
+    "title": "Calisthenics session",
+    "place": "Bukit Panjang (between Hillion Mall & Petir LRT)"
+  },
+  {
+    "slug": "caliversity",
+    "day": "wed",
+    "start": "18:00",
+    "end": "20:00",
+    "title": "Calisthenics session",
+    "place": "Punggol Waterway Park"
+  },
+  {
+    "slug": "caliversity",
+    "day": "thu",
+    "start": "16:00",
+    "end": "18:00",
+    "title": "Calisthenics session",
+    "place": "Redhill (across Redhill MRT)"
+  },
+  {
+    "slug": "caliversity",
+    "day": "fri",
+    "start": "18:30",
+    "end": "20:30",
+    "title": "Calisthenics session",
+    "place": "Ubi (358C Ubi Rd 3)"
+  },
+  {
+    "slug": "caliversity",
+    "day": "sat",
+    "start": "14:00",
+    "end": "16:00",
+    "title": "Calisthenics session",
+    "place": "Bukit Canberra ActiveSG, Sembawang"
+  }
+]

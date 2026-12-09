@@ -1,66 +1,78 @@
-// Recurring sessions for clubs with a FIXED weekly time and place, verified 2026-12-09.
-// Clubs whose venue or time changes week to week are listed in ROTATING_CLUBS instead,
-// so we never show a made-up time. Update `confirmedOn` whenever a schedule is re-checked.
+// Pure schedule logic for /this-week. Data lives in the `directory_sessions` table
+// (see session-store.ts); src/data/weekly-sessions.seed.json is the initial seed and offline fallback.
+
+import seedSessions from '@/data/weekly-sessions.seed.json'
 
 export type Weekday = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat'
+export const WEEKDAYS: Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 
-export interface RecurringSession {
-  slug: string // community slug
-  day: Weekday
-  start: string // 24h "HH:MM", Singapore time
+/** A LIVE schedule row, shaped like the directory_sessions table. */
+export interface ScheduleRow {
+  id: string
+  communitySlug: string
+  kind: 'RECURRING' | 'ONE_OFF' | 'CANCELLATION'
+  weekday?: string | null
+  eventDate?: string | null
+  startTime?: string | null
+  endTime?: string | null
+  title: string
+  place: string
+  note?: string | null
+  approxTime?: boolean
+  pausedUntil?: string | null
+  targetId?: string | null
+  confirmedAt?: Date | string | null
+}
+
+export interface SessionOccurrence {
+  id: string
+  slug: string
+  kind: 'RECURRING' | 'ONE_OFF'
+  date: string // YYYY-MM-DD Singapore
+  start: string
   end?: string
   title: string
   place: string
   note?: string
-  approxTime?: boolean // start time reported but not firmly confirmed
+  approxTime?: boolean
+  startsAt: Date
 }
 
-export interface ClubScheduleMeta {
-  confirmedOn: string // YYYY-MM-DD
-  pausedUntil?: string // YYYY-MM-DD, sessions hidden before this date
-  pauseNote?: string
+export interface SessionDay {
+  date: string
+  weekday: Weekday
+  holiday?: string
+  sessions: SessionOccurrence[]
 }
 
-export const RECURRING_SESSIONS: RecurringSession[] = [
-  // Running
-  { slug: 'running-department', day: 'wed', start: '19:15', title: 'CBD run (5K/10K)', place: 'Raffles Place', note: 'No sign-up needed' },
-  { slug: 'fast-and-free-running-club', day: 'thu', start: '19:00', title: 'Toasted Thursday intervals', place: 'Gate 4, The Kallang', approxTime: true },
-  { slug: 'run-alone-running-club', day: 'fri', start: '19:30', title: 'Friday night run', place: 'Red Dot Design Museum, Marina Bay' },
-  { slug: 'run-alone-running-club', day: 'sat', start: '07:30', title: 'Saturday coffee run', place: 'Red Dot Design Museum, Marina Bay' },
-  { slug: 'east-coast-park-parkrun', day: 'sat', start: '07:30', title: 'Timed 5K', place: 'East Coast Park, Car Park B1', note: 'Bring your parkrun barcode' },
-  { slug: 'west-coast-park-parkrun', day: 'sat', start: '07:30', title: 'Timed 5K', place: 'West Coast Park Amphitheatre', note: 'Bring your parkrun barcode' },
-  { slug: 'bishan-parkrun', day: 'sat', start: '07:30', title: 'Timed 5K', place: 'Bishan Park, shelter near the Dog Run Area', note: 'Bring your parkrun barcode' },
-  { slug: 'mr25', day: 'sun', start: '07:00', title: 'Sunday long run (10.5K / 15K / 20K)', place: 'MacRitchie Reservoir, outside the Amenities Centre' },
-  { slug: 'mr25', day: 'tue', start: '18:30', title: 'Track session', place: 'Bukit Gombak Stadium' },
-  { slug: 'mr25', day: 'thu', start: '18:30', title: 'Track session', place: 'Bukit Gombak Stadium' },
-  { slug: 'runninghour', day: 'tue', start: '19:00', title: 'Inclusive run with guides', place: 'Gate 3, Singapore Sports Hub', note: 'Register by 12pm the day before' },
-  { slug: 'singapore-frontrunners', day: 'thu', start: '19:00', title: 'Thursday run (4K / 7K)', place: 'Stadium MRT Exit A', note: 'Walkers welcome, no RSVP' },
+interface SeedSession {
+  slug: string
+  day: string
+  start: string
+  end?: string
+  title: string
+  place: string
+  note?: string
+  approxTime?: boolean
+}
 
-  // Racquet sports
-  { slug: 'singapore-pickleball-meetup-group', day: 'mon', start: '19:00', end: '21:00', title: 'Open play', place: '10 Tebing Lane, Punggol (sheltered)', note: 'RSVP on Meetup, S$10–12' },
-  { slug: 'padel-game-match-social', day: 'wed', start: '20:00', end: '22:00', title: 'Night social', place: 'Prime Padel rooftop, 392 Havelock Rd', note: 'Book a slot on Reclub' },
-  { slug: 'padel-game-match-social', day: 'thu', start: '20:00', end: '22:00', title: 'Night social', place: 'Prime Padel rooftop, 392 Havelock Rd', note: 'Book a slot on Reclub' },
-  { slug: 'padel-game-match-social', day: 'fri', start: '19:00', title: 'Friday social', place: 'Prime Padel rooftop, 392 Havelock Rd', note: 'Book a slot on Reclub' },
-  { slug: 'padel-game-match-social', day: 'sat', start: '11:00', title: 'Saturday social', place: 'TSA Expo', note: 'Book a slot on Reclub' },
-  { slug: 'the-cage-padel-tribe', day: 'sun', start: '16:00', end: '18:00', title: 'Sunday evening social', place: 'The Cage, 10A Harding Rd, Dempsey', note: 'Book on Playtomic, S$38' },
-  { slug: 'the-cage-padel-tribe', day: 'mon', start: '16:00', title: 'Ladies social', place: 'The Cage, 10A Harding Rd, Dempsey', note: 'Book on Playtomic' },
-  { slug: 'badminton-serangoon', day: 'tue', start: '19:30', end: '21:30', title: 'Social doubles (high beginner – low intermediate)', place: 'Braddell Heights CC', note: 'RSVP on Meetup, S$10' },
-  { slug: 'badminton-serangoon', day: 'fri', start: '19:30', end: '21:30', title: 'Social doubles (mid – high intermediate)', place: 'Braddell Heights CC', note: 'RSVP on Meetup, S$10' },
-  { slug: 'badminton-serangoon', day: 'sat', start: '14:30', end: '16:30', title: 'Social doubles', place: 'Braddell Heights CC', note: 'RSVP on Meetup, S$10' },
-  { slug: 'badminton-serangoon', day: 'sun', start: '10:30', title: 'Social doubles', place: 'Braddell Heights CC', note: 'RSVP on Meetup, S$10' },
+export const SEED_CONFIRMED_ON = '2026-12-09'
 
-  // Social fitness
-  { slug: 'fitfam-singapore', day: 'tue', start: '19:00', title: 'Free bootcamp', place: 'Singapore Sports Hub', note: 'RSVP on Meetup' },
-  { slug: 'caliversity', day: 'mon', start: '18:30', end: '20:30', title: 'Calisthenics session', place: 'Boon Lay fitness corner (beside Blk 685A)' },
-  { slug: 'caliversity', day: 'tue', start: '17:00', end: '19:00', title: 'Calisthenics session', place: 'Bukit Panjang (between Hillion Mall & Petir LRT)' },
-  { slug: 'caliversity', day: 'wed', start: '18:00', end: '20:00', title: 'Calisthenics session', place: 'Punggol Waterway Park' },
-  { slug: 'caliversity', day: 'thu', start: '16:00', end: '18:00', title: 'Calisthenics session', place: 'Redhill (across Redhill MRT)' },
-  { slug: 'caliversity', day: 'fri', start: '18:30', end: '20:30', title: 'Calisthenics session', place: 'Ubi (358C Ubi Rd 3)' },
-  { slug: 'caliversity', day: 'sat', start: '14:00', end: '16:00', title: 'Calisthenics session', place: 'Bukit Canberra ActiveSG, Sembawang' },
-]
-
-export const CLUB_SCHEDULE_META: Record<string, ClubScheduleMeta> = {
-  default: { confirmedOn: '2026-12-09' },
+/** Seed rows, used when the database is unreachable. */
+export function seedScheduleRows(): ScheduleRow[] {
+  return (seedSessions as SeedSession[]).map((s, i) => ({
+    id: `seed-${i}`,
+    communitySlug: s.slug,
+    kind: 'RECURRING',
+    weekday: s.day,
+    startTime: s.start,
+    endTime: s.end ?? null,
+    title: s.title,
+    place: s.place,
+    note: s.note ?? null,
+    approxTime: Boolean(s.approxTime),
+    confirmedAt: SEED_CONFIRMED_ON,
+  }))
 }
 
 // Clubs that run regularly but post the venue/time each week, plus clubs on a break.
@@ -88,19 +100,15 @@ export const SG_HOLIDAYS: Record<string, string> = {
   '2027-02-07': 'Chinese New Year',
 }
 
-const WEEKDAYS: Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
 const SG_OFFSET_MS = 8 * 60 * 60 * 1000 // Singapore is UTC+8 all year
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
-export interface SessionOccurrence extends RecurringSession {
-  date: string // YYYY-MM-DD (Singapore)
-  startsAt: Date // absolute instant
+export function isValidTime(value: unknown): value is string {
+  return typeof value === 'string' && TIME_RE.test(value)
 }
-
-export interface SessionDay {
-  date: string
-  weekday: Weekday
-  holiday?: string
-  sessions: SessionOccurrence[]
+export function isValidDate(value: unknown): value is string {
+  return typeof value === 'string' && DATE_RE.test(value) && !Number.isNaN(Date.parse(value))
 }
 
 function sgDateParts(instant: Date) {
@@ -112,9 +120,17 @@ function isoDate(y: number, m: number, d: number) {
   return new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10)
 }
 
+export function sgToday(now: Date = new Date()): string {
+  const t = sgDateParts(now)
+  return isoDate(t.y, t.m, t.d)
+}
+
 /** Sessions for the next `days` days in Singapore time, skipping ones that started over an hour ago. */
-export function getUpcomingSessions(now: Date = new Date(), days = 7): SessionDay[] {
+export function getUpcomingSessions(rows: ScheduleRow[], now: Date = new Date(), days = 7): SessionDay[] {
   const today = sgDateParts(now)
+  const cancelled = new Set(
+    rows.filter((r) => r.kind === 'CANCELLATION' && r.targetId && r.eventDate).map((r) => `${r.targetId}|${r.eventDate}`),
+  )
   const result: SessionDay[] = []
 
   for (let offset = 0; offset < days; offset++) {
@@ -122,14 +138,33 @@ export function getUpcomingSessions(now: Date = new Date(), days = 7): SessionDa
     const weekday = WEEKDAYS[(today.wd + offset) % 7]
     const sessions: SessionOccurrence[] = []
 
-    for (const session of RECURRING_SESSIONS) {
-      if (session.day !== weekday) continue
-      const meta = CLUB_SCHEDULE_META[session.slug] ?? CLUB_SCHEDULE_META.default
-      if (meta.pausedUntil && date < meta.pausedUntil) continue
-      const [hh, mm] = session.start.split(':').map(Number)
+    for (const row of rows) {
+      if (!isValidTime(row.startTime)) continue
+      if (row.kind === 'RECURRING') {
+        if (row.weekday !== weekday) continue
+        if (row.pausedUntil && date < row.pausedUntil) continue
+        if (cancelled.has(`${row.id}|${date}`)) continue
+      } else if (row.kind === 'ONE_OFF') {
+        if (row.eventDate !== date) continue
+      } else {
+        continue
+      }
+      const [hh, mm] = row.startTime.split(':').map(Number)
       const startsAt = new Date(Date.UTC(today.y, today.m, today.d + offset, hh, mm) - SG_OFFSET_MS)
       if (startsAt.getTime() < now.getTime() - 60 * 60 * 1000) continue
-      sessions.push({ ...session, date, startsAt })
+      sessions.push({
+        id: row.id,
+        slug: row.communitySlug,
+        kind: row.kind,
+        date,
+        start: row.startTime,
+        end: isValidTime(row.endTime) ? row.endTime : undefined,
+        title: row.title,
+        place: row.place,
+        note: row.note ?? undefined,
+        approxTime: Boolean(row.approxTime),
+        startsAt,
+      })
     }
 
     sessions.sort((a, b) => a.start.localeCompare(b.start))
@@ -137,6 +172,14 @@ export function getUpcomingSessions(now: Date = new Date(), days = 7): SessionDa
   }
 
   return result
+}
+
+/** Oldest confirmation date among LIVE recurring rows (what the page should claim). */
+export function oldestConfirmation(rows: ScheduleRow[]): string | null {
+  const dates = rows
+    .filter((r) => r.kind === 'RECURRING' && r.confirmedAt)
+    .map((r) => new Date(r.confirmedAt as string | Date).toISOString().slice(0, 10))
+  return dates.length ? dates.sort()[0] : null
 }
 
 export function formatSessionTime(start: string, end?: string): string {

@@ -18,6 +18,9 @@ export function SiteFooter() {
           <Link href="/saved" className="transition-colors hover:text-[#0A0A0A]">
             Saved clubs
           </Link>
+          <Link href="/host" className="transition-colors hover:text-[#0A0A0A]">
+            Host a session
+          </Link>
           <Link href="/submit" className="transition-colors hover:text-[#0A0A0A]">
             Suggest or update a listing
           </Link>

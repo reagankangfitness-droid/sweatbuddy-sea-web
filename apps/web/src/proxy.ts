@@ -20,8 +20,7 @@ const LEGACY_DIRECTORY_REDIRECTS: Record<string, string> = {
   '/my-sessions': '/saved',
   '/communities/nominate': '/submit',
   '/communities/create': '/submit',
-  '/for-organizers': '/submit',
-  '/host': '/submit',
+  '/for-organizers': '/host',
 }
 
 export default function proxy(request: NextRequest) {

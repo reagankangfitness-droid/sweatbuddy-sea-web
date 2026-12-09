@@ -22,6 +22,9 @@ export interface ScheduleRow {
   pausedUntil?: string | null
   targetId?: string | null
   confirmedAt?: Date | string | null
+  hostedEventId?: string | null
+  hostedEventSlug?: string | null
+  hostedEventPriceCents?: number | null
 }
 
 export interface SessionOccurrence {
@@ -36,6 +39,9 @@ export interface SessionOccurrence {
   note?: string
   approxTime?: boolean
   startsAt: Date
+  hostedEventId?: string
+  hostedEventSlug?: string
+  hostedEventPriceCents?: number
 }
 
 export interface SessionDay {
@@ -164,6 +170,12 @@ export function getUpcomingSessions(rows: ScheduleRow[], now: Date = new Date(),
         note: row.note ?? undefined,
         approxTime: Boolean(row.approxTime),
         startsAt,
+        hostedEventId: row.hostedEventId ?? undefined,
+        hostedEventSlug: row.hostedEventSlug ?? undefined,
+        hostedEventPriceCents:
+          typeof row.hostedEventPriceCents === 'number'
+            ? row.hostedEventPriceCents
+            : undefined,
       })
     }
 

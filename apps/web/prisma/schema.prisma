@@ -3992,6 +3992,7 @@ model DirectorySession {
   approxTime    Boolean   @default(false)
   pausedUntil   String?   @db.VarChar(10) // YYYY-MM-DD, RECURRING hidden before this date
   targetId      String?   @db.VarChar(40) // CANCELLATION: the RECURRING session; DRAFT edits: the LIVE session it replaces
+  hostedEventId String?   @map("hosted_event_id") @db.VarChar(40)
   sourceUrl     String?   @db.VarChar(500)
   reason        String?   @db.Text // why the agent/admin proposed this
   createdBy     String    @default("admin") @db.VarChar(20) // seed | admin | agent
@@ -3999,7 +4000,84 @@ model DirectorySession {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  hostedEvent HostedEvent? @relation(fields: [hostedEventId], references: [id], onDelete: SetNull)
+
   @@index([status, kind])
   @@index([communitySlug])
+  @@index([hostedEventId])
   @@map("directory_sessions")
+}
+
+// =====================================================
+// HOST UTILITY WEDGE (Standalone RSVP / Ticketing / Check-in)
+// =====================================================
+
+model Host {
+  id        String   @id @default(cuid())
+  email     String   @unique @db.VarChar(255)
+  name      String?  @db.VarChar(160)
+  clubName  String?  @map("club_name") @db.VarChar(160)
+  phone     String?  @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  events HostedEvent[]
+
+  @@map("hosts")
+}
+
+model HostedEvent {
+  id            String    @id @default(cuid())
+  hostId        String    @map("host_id")
+  slug          String    @unique @db.VarChar(160)
+  title         String    @db.VarChar(200)
+  description   String?   @db.Text
+  category      String    @default("social-fitness") @db.VarChar(60)
+  communitySlug String?   @map("community_slug") @db.VarChar(160)
+  startsAt      DateTime  @map("starts_at")
+  endsAt        DateTime? @map("ends_at")
+  locationName  String    @map("location_name") @db.VarChar(240)
+  locationUrl   String?   @map("location_url") @db.VarChar(500)
+  capacity      Int? // null = unlimited
+  priceCents    Int       @default(0) @map("price_cents") // 0 = free
+  currency      String    @default("sgd") @db.VarChar(10)
+  waiverText    String    @map("waiver_text") @db.Text
+  status        String    @default("PUBLISHED") @db.VarChar(20) // PUBLISHED | CANCELLED | ARCHIVED
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  host              Host               @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  rsvps             EventRsvp[]
+  directorySessions DirectorySession[]
+
+  @@index([hostId, startsAt])
+  @@index([status, startsAt])
+  @@map("hosted_events")
+}
+
+model EventRsvp {
+  id                      String    @id @default(cuid())
+  hostedEventId           String    @map("hosted_event_id")
+  ticketCode              String    @unique @map("ticket_code") @db.VarChar(40)
+  name                    String    @db.VarChar(160)
+  email                   String    @db.VarChar(255)
+  phone                   String    @db.VarChar(40)
+  waiverAcceptedAt        DateTime  @map("waiver_accepted_at")
+  waiverVersion           String    @default("v1") @map("waiver_version") @db.VarChar(20)
+  status                  String    @default("CONFIRMED") @db.VarChar(30) // CONFIRMED | PENDING_PAYMENT | EXPIRED | CANCELLED
+  amountCents             Int       @default(0) @map("amount_cents")
+  currency                String    @default("sgd") @db.VarChar(10)
+  stripeCheckoutSessionId String?   @unique @map("stripe_checkout_session_id") @db.VarChar(255)
+  stripePaymentIntentId   String?   @map("stripe_payment_intent_id") @db.VarChar(255)
+  expiresAt               DateTime? @map("expires_at")
+  paidAt                  DateTime? @map("paid_at")
+  checkedInAt             DateTime? @map("checked_in_at")
+  createdAt               DateTime  @default(now()) @map("created_at")
+  updatedAt               DateTime  @updatedAt @map("updated_at")
+
+  hostedEvent HostedEvent @relation(fields: [hostedEventId], references: [id], onDelete: Cascade)
+
+  @@index([hostedEventId, status, expiresAt])
+  @@index([hostedEventId, email])
+  @@map("event_rsvps")
 }

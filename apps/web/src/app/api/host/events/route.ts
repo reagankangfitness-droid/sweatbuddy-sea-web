@@ -1,0 +1,218 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { prisma } from '@/lib/prisma'
+import { normalizeCategorySlug } from '@/lib/directory-constants'
+import { getCurrentHost } from '@/lib/host-auth'
+import {
+  DEFAULT_WAIVER_TEXT,
+  computeCapacityStats,
+  generateEventSlug,
+} from '@/lib/hosted-events'
+
+export const runtime = 'nodejs'
+
+const createEventSchema = z.object({
+  title: z.string().trim().min(3, 'Event title must be at least 3 characters.').max(120),
+  description: z.string().trim().max(2000).optional().or(z.literal('')),
+  category: z.string().trim().min(1).max(60).optional(),
+  communitySlug: z.string().trim().max(120).optional().or(z.literal('')),
+  date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Please pick a valid date (YYYY-MM-DD).'),
+  startTime: z.string().trim().regex(/^\d{2}:\d{2}$/, 'Please pick a valid start time.'),
+  endTime: z
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/, 'Please pick a valid end time.')
+    .optional()
+    .or(z.literal('')),
+  locationName: z.string().trim().min(2, 'Please add a meeting spot or venue name.').max(160),
+  locationUrl: z
+    .string()
+    .trim()
+    .url('Location link must be a valid URL starting with https://')
+    .refine((val) => /^https?:\/\//i.test(val), 'Location link must use http or https.')
+    .optional()
+    .or(z.literal('')),
+  capacity: z
+    .union([z.number().int().min(1).max(5000), z.null(), z.literal('')])
+    .optional(),
+  priceDollars: z.number().min(0, 'Price cannot be negative.').max(2000).optional(),
+  waiverText: z.string().trim().max(4000).optional().or(z.literal('')),
+})
+
+export async function GET(request: NextRequest) {
+  const host = await getCurrentHost(request)
+  if (!host) {
+    return NextResponse.json({ error: 'Host sign-in required.' }, { status: 401 })
+  }
+
+  const now = new Date()
+  const events = await prisma.hostedEvent.findMany({
+    where: { hostId: host.id },
+    orderBy: [{ startsAt: 'desc' }, { createdAt: 'desc' }],
+    include: {
+      rsvps: {
+        select: {
+          status: true,
+          expiresAt: true,
+          checkedInAt: true,
+          amountCents: true,
+        },
+      },
+    },
+  })
+
+  const data = events.map((event) => {
+    const confirmedCount = event.rsvps.filter((r) => r.status === 'CONFIRMED').length
+    const checkedInCount = event.rsvps.filter(
+      (r) => r.status === 'CONFIRMED' && r.checkedInAt !== null,
+    ).length
+    const pendingCount = event.rsvps.filter(
+      (r) => r.status === 'PENDING_PAYMENT' && r.expiresAt && r.expiresAt > now,
+    ).length
+    const collectedCents = event.rsvps
+      .filter((r) => r.status === 'CONFIRMED')
+      .reduce((sum, r) => sum + r.amountCents, 0)
+    const { spotsLeft, isFull } = computeCapacityStats(
+      event.capacity,
+      confirmedCount + pendingCount,
+    )
+
+    return {
+      id: event.id,
+      slug: event.slug,
+      title: event.title,
+      category: event.category,
+      startsAt: event.startsAt.toISOString(),
+      endsAt: event.endsAt ? event.endsAt.toISOString() : null,
+      locationName: event.locationName,
+      capacity: event.capacity,
+      priceCents: event.priceCents,
+      currency: event.currency,
+      status: event.status,
+      confirmedCount,
+      checkedInCount,
+      pendingCount,
+      collectedCents,
+      spotsLeft,
+      isFull,
+    }
+  })
+
+  return NextResponse.json({ ok: true, host, events: data })
+}
+
+export async function POST(request: NextRequest) {
+  const host = await getCurrentHost(request)
+  if (!host) {
+    return NextResponse.json({ error: 'Host sign-in required.' }, { status: 401 })
+  }
+
+  let rawBody: unknown
+  try {
+    rawBody = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 })
+  }
+
+  const parsed = createEventSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || 'Please check the event fields.' },
+      { status: 400 },
+    )
+  }
+
+  const input = parsed.data
+  const startsAt = new Date(`${input.date}T${input.startTime}:00+08:00`)
+  if (Number.isNaN(startsAt.getTime())) {
+    return NextResponse.json({ error: 'Invalid start date or time.' }, { status: 400 })
+  }
+
+  let endsAt: Date | null = null
+  if (input.endTime) {
+    endsAt = new Date(`${input.date}T${input.endTime}:00+08:00`)
+    if (Number.isNaN(endsAt.getTime())) {
+      return NextResponse.json({ error: 'Invalid end time.' }, { status: 400 })
+    }
+    if (endsAt <= startsAt) {
+      return NextResponse.json(
+        { error: 'End time must be after start time.' },
+        { status: 400 },
+      )
+    }
+  }
+
+  const priceDollars = input.priceDollars ?? 0
+  if (priceDollars > 0 && priceDollars < 0.5) {
+    return NextResponse.json(
+      { error: 'Paid events must be at least S$0.50 (Stripe minimum), or set to S$0 for Free.' },
+      { status: 400 },
+    )
+  }
+  const priceCents = Math.round(priceDollars * 100)
+
+  const capacity =
+    typeof input.capacity === 'number' && Number.isFinite(input.capacity)
+      ? input.capacity
+      : null
+
+  let communitySlug: string | null = null
+  if (input.communitySlug) {
+    const community = await prisma.community.findUnique({
+      where: { slug: input.communitySlug },
+      select: { slug: true },
+    })
+    if (community) {
+      communitySlug = community.slug
+    }
+  }
+
+  let slug = generateEventSlug(input.title)
+  const existingSlug = await prisma.hostedEvent.findUnique({
+    where: { slug },
+    select: { id: true },
+  })
+  if (existingSlug) {
+    slug = generateEventSlug(input.title)
+  }
+
+  const event = await prisma.hostedEvent.create({
+    data: {
+      hostId: host.id,
+      slug,
+      title: input.title,
+      description: input.description || null,
+      category: normalizeCategorySlug(input.category),
+      communitySlug,
+      startsAt,
+      endsAt,
+      locationName: input.locationName,
+      locationUrl: input.locationUrl || null,
+      capacity,
+      priceCents,
+      currency: 'sgd',
+      waiverText: input.waiverText || DEFAULT_WAIVER_TEXT,
+      status: 'PUBLISHED',
+    },
+  })
+
+  return NextResponse.json(
+    {
+      ok: true,
+      event: {
+        id: event.id,
+        slug: event.slug,
+        title: event.title,
+        startsAt: event.startsAt.toISOString(),
+        endsAt: event.endsAt ? event.endsAt.toISOString() : null,
+        locationName: event.locationName,
+        capacity: event.capacity,
+        priceCents: event.priceCents,
+        currency: event.currency,
+      },
+      publicUrl: `/e/${event.slug}`,
+      rosterUrl: `/host/events/${event.id}`,
+    },
+    { status: 201 },
+  )
+}

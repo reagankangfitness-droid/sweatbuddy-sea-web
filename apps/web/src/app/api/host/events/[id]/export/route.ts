@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { getCurrentHost } from '@/lib/host-auth'
+
+export const runtime = 'nodejs'
+
+function escapeCsvCell(value: string | null | undefined): string {
+  const raw = value ?? ''
+  const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw
+  if (/[",\r\n]/.test(neutralized)) {
+    return `"${neutralized.replace(/"/g, '""')}"`
+  }
+  return neutralized
+}
+
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const host = await getCurrentHost(request)
+  if (!host) {
+    return NextResponse.json({ error: 'Host sign-in required.' }, { status: 401 })
+  }
+
+  const { id } = await context.params
+  const event = await prisma.hostedEvent.findUnique({
+    where: { id },
+    select: { id: true, slug: true, hostId: true },
+  })
+
+  if (!event || event.hostId !== host.id) {
+    return NextResponse.json({ error: 'Event not found.' }, { status: 404 })
+  }
+
+  const now = new Date()
+  await prisma.eventRsvp.updateMany({
+    where: {
+      hostedEventId: event.id,
+      status: 'PENDING_PAYMENT',
+      expiresAt: { lt: now },
+    },
+    data: { status: 'EXPIRED' },
+  })
+
+  const rsvps = await prisma.eventRsvp.findMany({
+    where: { hostedEventId: event.id },
+    orderBy: [{ createdAt: 'asc' }],
+  })
+
+  const header = [
+    'ticket_code',
+    'name',
+    'email',
+    'phone',
+    'status',
+    'amount_sgd',
+    'paid_at',
+    'waiver_accepted_at',
+    'checked_in_at',
+    'created_at',
+  ].join(',')
+
+  const rows = rsvps.map((rsvp) =>
+    [
+      escapeCsvCell(rsvp.ticketCode),
+      escapeCsvCell(rsvp.name),
+      escapeCsvCell(rsvp.email),
+      escapeCsvCell(rsvp.phone),
+      escapeCsvCell(rsvp.status),
+      escapeCsvCell((rsvp.amountCents / 100).toFixed(2)),
+      escapeCsvCell(rsvp.paidAt ? rsvp.paidAt.toISOString() : ''),
+      escapeCsvCell(rsvp.waiverAcceptedAt.toISOString()),
+      escapeCsvCell(rsvp.checkedInAt ? rsvp.checkedInAt.toISOString() : ''),
+      escapeCsvCell(rsvp.createdAt.toISOString()),
+    ].join(','),
+  )
+
+  const csv = [header, ...rows].join('\r\n') + '\r\n'
+
+  return new Response(csv, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${event.slug}-roster.csv"`,
+      'Cache-Control': 'no-store',
+    },
+  })
+}

@@ -112,10 +112,8 @@ const nextConfig = {
       { source: '/my-sessions', destination: '/saved', permanent: true },
       { source: '/communities/nominate', destination: '/submit', permanent: true },
       { source: '/communities/create', destination: '/submit', permanent: true },
-      { source: '/for-organizers', destination: '/submit', permanent: true },
-      { source: '/host', destination: '/submit', permanent: true },
-      { source: '/host/:path*', destination: '/submit', permanent: true },
-      { source: '/organizer/:path*', destination: '/submit', permanent: true },
+      { source: '/for-organizers', destination: '/host', permanent: true },
+      { source: '/organizer/:path*', destination: '/host', permanent: true },
     ]
   },
 

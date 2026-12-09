@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowUpRight, CalendarDays, Info, MapPin } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, CalendarDays, Info, MapPin } from 'lucide-react'
 import { getPublishedCommunities, type DirectoryCommunity } from '@/lib/directory'
 import { DIRECTORY_CATEGORIES, getCategoryLabel, formatJoinPlatform } from '@/lib/directory-constants'
+import { formatSgd } from '@/lib/hosted-events'
 import {
   ROTATING_CLUBS,
   SEED_CONFIRMED_ON,
@@ -143,15 +144,27 @@ export default async function ThisWeekPage({
                               </span>
                             </p>
                           </div>
-                          <a
-                            href={club.primaryJoinUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="col-start-2 inline-flex w-fit items-center gap-1 rounded-full border border-black/15 px-3.5 py-2 text-sm font-medium hover:border-[#0A0A0A] hover:bg-[#F6F6F5] sm:col-start-3"
-                          >
-                            {formatJoinPlatform(club.joinPlatform)}
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          </a>
+                          {s.hostedEventSlug ? (
+                            <Link
+                              href={`/e/${s.hostedEventSlug}`}
+                              className="col-start-2 inline-flex h-10 w-fit items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#262626] sm:col-start-3"
+                            >
+                              {s.hostedEventPriceCents && s.hostedEventPriceCents > 0
+                                ? `Get ticket · ${formatSgd(s.hostedEventPriceCents)}`
+                                : 'RSVP'}
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          ) : (
+                            <a
+                              href={club.primaryJoinUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="col-start-2 inline-flex w-fit items-center gap-1 rounded-full border border-black/15 px-3.5 py-2 text-sm font-medium hover:border-[#0A0A0A] hover:bg-[#F6F6F5] sm:col-start-3"
+                            >
+                              {formatJoinPlatform(club.joinPlatform)}
+                              <ArrowUpRight className="h-3.5 w-3.5" />
+                            </a>
+                          )}
                         </li>
                       )
                     })}

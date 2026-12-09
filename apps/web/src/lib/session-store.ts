@@ -6,10 +6,30 @@ export async function getLiveScheduleRows(): Promise<ScheduleRow[]> {
   try {
     const rows = await prisma.directorySession.findMany({
       where: { status: 'LIVE' },
+      include: {
+        hostedEvent: {
+          select: {
+            id: true,
+            slug: true,
+            priceCents: true,
+            status: true,
+          },
+        },
+      },
       orderBy: [{ communitySlug: 'asc' }, { startTime: 'asc' }],
     })
     if (rows.length === 0) return seedScheduleRows()
-    return rows.map((r) => ({ ...r, kind: r.kind as ScheduleRow['kind'] }))
+    return rows.map((r) => {
+      const activeHosted =
+        r.hostedEvent && r.hostedEvent.status === 'PUBLISHED' ? r.hostedEvent : null
+      return {
+        ...r,
+        kind: r.kind as ScheduleRow['kind'],
+        hostedEventId: activeHosted?.id ?? null,
+        hostedEventSlug: activeHosted?.slug ?? null,
+        hostedEventPriceCents: activeHosted?.priceCents ?? null,
+      }
+    })
   } catch (error) {
     console.error('[sessions] Falling back to seed schedule:', error)
     return seedScheduleRows()
@@ -40,6 +60,7 @@ export interface SessionInput {
   targetId: string | null
   sourceUrl: string | null
   reason: string | null
+  hostedEventId: string | null
 }
 
 /** Validate a session payload from the admin UI or the agent. Returns an error string or clean data. */
@@ -85,6 +106,7 @@ export function parseSessionInput(body: Record<string, unknown>): { error: strin
       targetId: str(body.targetId, 40),
       sourceUrl: str(body.sourceUrl, 500),
       reason: str(body.reason, 2000),
+      hostedEventId: str(body.hostedEventId, 40),
     },
   }
 }

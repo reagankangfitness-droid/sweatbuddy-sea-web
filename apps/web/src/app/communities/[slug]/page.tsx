@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { CommunityCover } from '@/components/directory/CommunityCover'
+import { getImageCredit } from '@/lib/image-credits'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
@@ -57,6 +58,7 @@ export default async function CommunityDetailPage({ params }: PageProps) {
   if (!community) {
     notFound()
   }
+  const imageCredit = getImageCredit(community.slug)
 
   const similar = await getSimilarCommunities(community, 3)
 
@@ -114,6 +116,16 @@ export default async function CommunityDetailPage({ params }: PageProps) {
             sizes="(max-width: 1024px) 100vw, 1152px"
             variant="hero"
           />
+          {community.coverImage && imageCredit && (
+            <a
+              href={imageCredit.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="absolute bottom-2 right-2 rounded-full bg-black/55 px-2.5 py-1 text-[11px] text-white/90 backdrop-blur-sm hover:bg-black/70"
+            >
+              Photo: {imageCredit.label}
+            </a>
+          )}
         </div>
 
         {/* Two-column editorial body */}

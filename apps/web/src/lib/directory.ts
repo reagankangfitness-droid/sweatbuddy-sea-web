@@ -247,7 +247,8 @@ export async function getPublishedCommunities(): Promise<DirectoryCommunity[]> {
       take: 250,
     })
 
-    return rows.map(serializeCommunity)
+    // Listings with a real photo first; "photo coming soon" tiles go last (stable sort keeps the DB order otherwise).
+    return rows.map(serializeCommunity).sort((a, b) => Number(!a.coverImage) - Number(!b.coverImage))
   } catch (error) {
     console.error('[directory] Failed to load published communities:', error)
     return []

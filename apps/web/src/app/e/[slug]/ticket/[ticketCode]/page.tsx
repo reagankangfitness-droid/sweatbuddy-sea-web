@@ -8,6 +8,10 @@ import {
   formatSgd,
   getAppBaseUrl,
 } from '@/lib/hosted-events'
+import {
+  getWaitlistPosition,
+  reconcileAndBackfillEvent,
+} from '@/lib/hosted-event-waitlist'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { TicketQrCard } from '@/components/events/TicketQrCard'
@@ -29,7 +33,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function TicketConfirmationPage({ params }: PageProps) {
   const { slug, ticketCode } = await params
 
-  const rsvp = await prisma.eventRsvp.findUnique({
+  let rsvp = await prisma.eventRsvp.findUnique({
     where: { ticketCode },
     include: {
       hostedEvent: {
@@ -43,6 +47,27 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
   if (!rsvp || rsvp.hostedEvent.slug !== slug) {
     notFound()
   }
+
+  // Reconcile expired holds/offers so waitlisted or offered guests always see live truth
+  if (['WAITLISTED', 'OFFERED', 'PENDING_PAYMENT'].includes(rsvp.status)) {
+    await reconcileAndBackfillEvent(rsvp.hostedEventId, getAppBaseUrl())
+    const fresh = await prisma.eventRsvp.findUnique({
+      where: { ticketCode },
+      include: {
+        hostedEvent: {
+          include: {
+            host: { select: { name: true, clubName: true } },
+          },
+        },
+      },
+    })
+    if (fresh) rsvp = fresh
+  }
+
+  const waitlistPosition =
+    rsvp.status === 'WAITLISTED'
+      ? await getWaitlistPosition(rsvp.hostedEventId, rsvp.createdAt, rsvp.id)
+      : null
 
   const event = rsvp.hostedEvent
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
@@ -71,7 +96,11 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
           status={rsvp.status}
           attendeeName={rsvp.name}
           qrValue={qrValue}
+          priceCents={event.priceCents}
           checkedInAt={rsvp.checkedInAt ? rsvp.checkedInAt.toISOString() : null}
+          expiresAt={rsvp.expiresAt ? rsvp.expiresAt.toISOString() : null}
+          waitlistPosition={waitlistPosition}
+          promotedFromWaitlist={Boolean(rsvp.promotedAt)}
         />
 
         {/* Event summary card */}

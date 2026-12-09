@@ -69,12 +69,16 @@ export async function GET(request: NextRequest) {
     const pendingCount = event.rsvps.filter(
       (r) => r.status === 'PENDING_PAYMENT' && r.expiresAt && r.expiresAt > now,
     ).length
+    const offeredCount = event.rsvps.filter(
+      (r) => r.status === 'OFFERED' && r.expiresAt && r.expiresAt > now,
+    ).length
+    const waitlistCount = event.rsvps.filter((r) => r.status === 'WAITLISTED').length
     const collectedCents = event.rsvps
       .filter((r) => r.status === 'CONFIRMED')
       .reduce((sum, r) => sum + r.amountCents, 0)
     const { spotsLeft, isFull } = computeCapacityStats(
       event.capacity,
-      confirmedCount + pendingCount,
+      confirmedCount + pendingCount + offeredCount,
     )
 
     return {
@@ -92,6 +96,8 @@ export async function GET(request: NextRequest) {
       confirmedCount,
       checkedInCount,
       pendingCount,
+      offeredCount,
+      waitlistCount,
       collectedCents,
       spotsLeft,
       isFull,

@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -11,6 +11,8 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
+  UserMinus,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatSgd } from '@/lib/hosted-events'
@@ -25,6 +27,9 @@ export interface RosterRsvpItem {
   amountCents: number
   paidAt: string | null
   waiverAcceptedAt: string
+  promotedAt: string | null
+  cancelledAt: string | null
+  expiresAt: string | null
   checkedInAt: string | null
   createdAt: string
 }
@@ -40,7 +45,7 @@ interface EventRosterClientProps {
   justCreated?: boolean
 }
 
-type StatusFilter = 'all' | 'confirmed' | 'checked_in' | 'pending'
+type StatusFilter = 'all' | 'confirmed' | 'checked_in' | 'waitlist' | 'pending'
 
 export function EventRosterClient({
   eventId,
@@ -59,18 +64,37 @@ export function EventRosterClient({
   const [busyId, setBusyId] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
 
+  // Keep client roster synchronized when router.refresh() pulls fresh server data
+  useEffect(() => {
+    setRsvps(initialRsvps)
+  }, [initialRsvps])
+
+  const waitlistPositions = useMemo(() => {
+    const queue = rsvps
+      .filter((r) => r.status === 'WAITLISTED')
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+    const map = new Map<string, number>()
+    queue.forEach((item, idx) => map.set(item.id, idx + 1))
+    return map
+  }, [rsvps])
+
   const stats = useMemo(() => {
     const confirmed = rsvps.filter((r) => r.status === 'CONFIRMED')
     const checkedIn = confirmed.filter((r) => r.checkedInAt !== null)
     const pending = rsvps.filter((r) => r.status === 'PENDING_PAYMENT')
+    const offered = rsvps.filter((r) => r.status === 'OFFERED')
+    const waitlisted = rsvps.filter((r) => r.status === 'WAITLISTED')
     const collectedCents = confirmed.reduce((sum, r) => sum + r.amountCents, 0)
-    const spotsLeft =
-      capacity === null ? null : Math.max(0, capacity - (confirmed.length + pending.length))
+    const activeSpots = confirmed.length + pending.length + offered.length
+    const spotsLeft = capacity === null ? null : Math.max(0, capacity - activeSpots)
 
     return {
       confirmedCount: confirmed.length,
       checkedInCount: checkedIn.length,
       pendingCount: pending.length,
+      offeredCount: offered.length,
+      waitlistCount: waitlisted.length,
+      waitlistTabCount: waitlisted.length + offered.length,
       collectedCents,
       spotsLeft,
     }
@@ -78,9 +102,12 @@ export function EventRosterClient({
 
   const filteredRsvps = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return rsvps.filter((rsvp) => {
+    const matches = rsvps.filter((rsvp) => {
       if (filter === 'confirmed' && rsvp.status !== 'CONFIRMED') return false
       if (filter === 'checked_in' && !(rsvp.status === 'CONFIRMED' && rsvp.checkedInAt)) {
+        return false
+      }
+      if (filter === 'waitlist' && rsvp.status !== 'WAITLISTED' && rsvp.status !== 'OFFERED') {
         return false
       }
       if (filter === 'pending' && rsvp.status !== 'PENDING_PAYMENT') return false
@@ -92,6 +119,17 @@ export function EventRosterClient({
         rsvp.ticketCode.toLowerCase().includes(q)
       )
     })
+
+    // Inside Waitlist tab, sort offered first, then FIFO queue order (#1, #2, #3...)
+    if (filter === 'waitlist') {
+      return [...matches].sort((a, b) => {
+        if (a.status === 'OFFERED' && b.status !== 'OFFERED') return -1
+        if (b.status === 'OFFERED' && a.status !== 'OFFERED') return 1
+        return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+      })
+    }
+
+    return matches
   }, [rsvps, query, filter])
 
   async function handleCopyLink() {
@@ -144,13 +182,76 @@ export function EventRosterClient({
         nextCheckedIn ? `Checked in ${rsvp.name}` : `Removed check-in for ${rsvp.name}`,
       )
     } catch (err) {
-      // Revert optimistic update
       setRsvps((prev) =>
         prev.map((item) =>
           item.id === rsvp.id ? { ...item, checkedInAt: rsvp.checkedInAt } : item,
         ),
       )
       toast.error(err instanceof Error ? err.message : 'Could not update check-in.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleReleaseSpot(rsvp: RosterRsvpItem) {
+    if (busyId === rsvp.id) return
+    setBusyId(rsvp.id)
+    try {
+      const response = await fetch(`/api/host/events/${eventId}/rsvps/${rsvp.id}/cancel`, {
+        method: 'POST',
+      })
+      const data = (await response.json()) as {
+        ok?: boolean
+        error?: string
+        promoted?: Array<{ id: string; name: string; status: string }>
+      }
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to release spot.')
+      }
+
+      const promoted = data.promoted ?? []
+      if (promoted.length > 0) {
+        const first = promoted[0]
+        toast.success(
+          first.status === 'CONFIRMED'
+            ? `Released ${rsvp.name} — auto-confirmed ${first.name} from waitlist!`
+            : `Released ${rsvp.name} — sent 15-min PayNow/Card offer to ${first.name}!`,
+        )
+      } else {
+        toast.success(`Released spot for ${rsvp.name}`)
+      }
+      router.refresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not release spot.')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handlePromote(rsvp: RosterRsvpItem) {
+    if (busyId === rsvp.id) return
+    setBusyId(rsvp.id)
+    try {
+      const response = await fetch(`/api/host/events/${eventId}/rsvps/${rsvp.id}/promote`, {
+        method: 'POST',
+      })
+      const data = (await response.json()) as {
+        ok?: boolean
+        status?: string
+        error?: string
+      }
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to promote attendee.')
+      }
+
+      toast.success(
+        data.status === 'CONFIRMED'
+          ? `Confirmed ${rsvp.name} from waitlist (QR ticket emailed)`
+          : `Sent 15-min spot offer to ${rsvp.name}`,
+      )
+      router.refresh()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not promote attendee.')
     } finally {
       setBusyId(null)
     }
@@ -232,10 +333,15 @@ export function EventRosterClient({
 
         <div className="rounded-2xl border border-black/10 bg-white p-4">
           <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-            Pending checkout
+            Auto-waitlist
           </p>
           <p className="mt-1.5 text-2xl font-semibold tracking-[-0.02em] text-[#0A0A0A]">
-            {stats.pendingCount}
+            {stats.waitlistCount}
+            {stats.offeredCount > 0 && (
+              <span className="ml-1.5 font-mono text-xs font-normal text-[#525252]">
+                +{stats.offeredCount} offered
+              </span>
+            )}
           </p>
         </div>
 
@@ -255,7 +361,7 @@ export function EventRosterClient({
         </div>
       </div>
 
-      {/* Controls: Search, Filters, Export CSV, Refresh */}
+      {/* Controls: Search, Export CSV, Refresh */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
@@ -295,6 +401,7 @@ export function EventRosterClient({
             { key: 'all', label: `All (${rsvps.length})` },
             { key: 'confirmed', label: `Confirmed (${stats.confirmedCount})` },
             { key: 'checked_in', label: `Checked in (${stats.checkedInCount})` },
+            { key: 'waitlist', label: `Waitlist (${stats.waitlistTabCount})` },
             { key: 'pending', label: `Pending (${stats.pendingCount})` },
           ] as const
         ).map((tab) => (
@@ -330,7 +437,10 @@ export function EventRosterClient({
           {filteredRsvps.map((rsvp) => {
             const isCheckedIn = Boolean(rsvp.checkedInAt)
             const isConfirmed = rsvp.status === 'CONFIRMED'
+            const isWaitlisted = rsvp.status === 'WAITLISTED'
+            const isOffered = rsvp.status === 'OFFERED'
             const isPending = rsvp.status === 'PENDING_PAYMENT'
+            const queuePos = waitlistPositions.get(rsvp.id)
 
             return (
               <div
@@ -339,6 +449,11 @@ export function EventRosterClient({
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
+                    {isWaitlisted && queuePos && (
+                      <span className="rounded-full bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                        #{queuePos}
+                      </span>
+                    )}
                     <p className="text-sm font-semibold text-[#0A0A0A]">{rsvp.name}</p>
                     <span className="rounded-md bg-[#F6F6F5] px-2 py-0.5 font-mono text-[11px] font-medium text-[#404040]">
                       {rsvp.ticketCode}
@@ -347,18 +462,26 @@ export function EventRosterClient({
                       className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
                         isConfirmed
                           ? 'bg-[#0A0A0A] text-white'
-                          : isPending
-                            ? 'border border-black/20 bg-[#F6F6F5] text-[#404040]'
-                            : 'border border-black/10 bg-white text-[#737373]'
+                          : isOffered
+                            ? 'border border-[#0A0A0A] bg-[#F6F6F5] text-[#0A0A0A]'
+                            : isWaitlisted || isPending
+                              ? 'border border-black/20 bg-[#F6F6F5] text-[#404040]'
+                              : 'border border-black/10 bg-white text-[#737373]'
                       }`}
                     >
                       {isConfirmed
                         ? rsvp.amountCents > 0
                           ? `Paid · ${formatSgd(rsvp.amountCents)}`
-                          : 'Confirmed'
-                        : isPending
-                          ? 'Pending pay'
-                          : rsvp.status.toLowerCase()}
+                          : rsvp.promotedAt
+                            ? 'Confirmed · Waitlist'
+                            : 'Confirmed'
+                        : isOffered
+                          ? 'Offered (15m hold)'
+                          : isWaitlisted
+                            ? 'Waitlist'
+                            : isPending
+                              ? 'Pending pay'
+                              : rsvp.status.toLowerCase()}
                     </span>
                   </div>
 
@@ -372,20 +495,71 @@ export function EventRosterClient({
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!isConfirmed || busyId === rsvp.id}
-                    onClick={() => handleToggleCheckIn(rsvp)}
-                    className={`inline-flex h-10 min-w-[128px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                      isCheckedIn
-                        ? 'border border-[#0A0A0A] bg-[#0A0A0A] text-white hover:bg-[#262626]'
-                        : 'border border-black/20 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
-                    }`}
-                  >
-                    {isCheckedIn && <Check className="h-3.5 w-3.5" />}
-                    {isCheckedIn ? 'Checked in' : 'Check in'}
-                  </button>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {isConfirmed && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyId === rsvp.id}
+                        onClick={() => handleToggleCheckIn(rsvp)}
+                        className={`inline-flex h-10 min-w-[120px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors disabled:opacity-40 ${
+                          isCheckedIn
+                            ? 'border border-[#0A0A0A] bg-[#0A0A0A] text-white hover:bg-[#262626]'
+                            : 'border border-black/20 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+                        }`}
+                      >
+                        {isCheckedIn && <Check className="h-3.5 w-3.5" />}
+                        {isCheckedIn ? 'Checked in' : 'Check in'}
+                      </button>
+
+                      {!isCheckedIn && (
+                        <button
+                          type="button"
+                          disabled={busyId === rsvp.id}
+                          onClick={() => handleReleaseSpot(rsvp)}
+                          title="Cancel spot and auto-promote next waitlisted attendee"
+                          className="inline-flex h-10 items-center gap-1 rounded-full border border-black/15 bg-white px-3.5 text-xs font-medium text-[#525252] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-40"
+                        >
+                          <UserMinus className="h-3.5 w-3.5" />
+                          Release
+                        </button>
+                      )}
+                    </>
+                  )}
+
+                  {isWaitlisted && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyId === rsvp.id}
+                        onClick={() => handlePromote(rsvp)}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#262626] disabled:opacity-40"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {priceCents > 0 ? 'Send offer' : 'Promote'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === rsvp.id}
+                        onClick={() => handleReleaseSpot(rsvp)}
+                        className="inline-flex h-10 items-center rounded-full border border-black/15 bg-white px-3.5 text-xs font-medium text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-40"
+                      >
+                        Remove
+                      </button>
+                    </>
+                  )}
+
+                  {isOffered && (
+                    <button
+                      type="button"
+                      disabled={busyId === rsvp.id}
+                      onClick={() => handleReleaseSpot(rsvp)}
+                      className="inline-flex h-10 items-center gap-1 rounded-full border border-black/15 bg-white px-3.5 text-xs font-medium text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-40"
+                    >
+                      <UserMinus className="h-3.5 w-3.5" />
+                      Pass to next
+                    </button>
+                  )}
                 </div>
               </div>
             )

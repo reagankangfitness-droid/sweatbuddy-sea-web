@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, CheckCircle2, Lock, ShieldCheck } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Clock, Lock, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatSgd } from '@/lib/hosted-events'
 
@@ -11,6 +11,7 @@ interface EventRsvpFormProps {
   priceCents: number
   waiverText: string
   isFull: boolean
+  waitlistCount: number
   isCancelled: boolean
 }
 
@@ -19,6 +20,7 @@ export function EventRsvpForm({
   priceCents,
   waiverText,
   isFull,
+  waitlistCount,
   isCancelled,
 }: EventRsvpFormProps) {
   const router = useRouter()
@@ -29,8 +31,10 @@ export function EventRsvpForm({
   const [waiverExpanded, setWaiverExpanded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [waitlistMode, setWaitlistMode] = useState(isFull)
 
   const isPaid = priceCents > 0
+  const nextPosition = waitlistCount + 1
 
   if (isCancelled) {
     return (
@@ -38,23 +42,6 @@ export function EventRsvpForm({
         <p className="text-base font-semibold text-[#0A0A0A]">This session was cancelled</p>
         <p className="mt-1.5 text-sm text-[#525252]">
           Check the host&apos;s community page for their next date.
-        </p>
-      </div>
-    )
-  }
-
-  if (isFull) {
-    return (
-      <div className="rounded-2xl border border-black/10 bg-[#F6F6F5] p-6 text-center">
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
-          At capacity
-        </p>
-        <p className="mt-1.5 text-lg font-semibold tracking-tight text-[#0A0A0A]">
-          All spots are taken
-        </p>
-        <p className="mt-2 text-sm text-[#525252]">
-          If someone&apos;s checkout hold expires within 15 minutes, a spot may reopen automatically.
-          Refresh shortly to check.
         </p>
       </div>
     )
@@ -79,11 +66,19 @@ export function EventRsvpForm({
           email: email.trim(),
           phone: phone.trim(),
           waiverAccepted: true,
+          joinWaitlist: waitlistMode,
         }),
       })
 
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
+        if (response.status === 409 && data.waitlistAvailable) {
+          setWaitlistMode(true)
+          const msg = 'The last spot was just taken—tap below to join the auto-waitlist!'
+          setError(msg)
+          toast.info(msg)
+          return
+        }
         const message = data.error || 'Unable to complete RSVP right now.'
         setError(message)
         toast.error(message)
@@ -96,7 +91,17 @@ export function EventRsvpForm({
       }
 
       if (data.ticketUrl) {
-        toast.success(data.alreadyConfirmed ? 'Found your existing ticket' : 'Spot confirmed!')
+        if (data.status === 'WAITLISTED') {
+          toast.success(
+            data.alreadyWaitlisted
+              ? `You're #${data.position} on the waitlist`
+              : `Added to waitlist (#${data.position})`,
+          )
+        } else if (data.alreadyOffered) {
+          toast.success('A spot is currently held for you!')
+        } else {
+          toast.success(data.alreadyConfirmed ? 'Found your existing ticket' : 'Spot confirmed!')
+        }
         router.push(data.ticketUrl)
         return
       }
@@ -119,18 +124,35 @@ export function EventRsvpForm({
       <div className="flex items-baseline justify-between gap-3 border-b border-black/10 pb-4">
         <div>
           <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-            {isPaid ? 'Ticket & RSVP' : '1-Tap RSVP'}
+            {waitlistMode ? 'Auto-Waitlist' : isPaid ? 'Ticket & RSVP' : '1-Tap RSVP'}
           </p>
           <p className="mt-0.5 text-xl font-semibold tracking-tight text-[#0A0A0A]">
-            {formatSgd(priceCents)}
+            {waitlistMode ? 'At capacity' : formatSgd(priceCents)}
           </p>
         </div>
-        {isPaid && (
+        {waitlistMode ? (
           <span className="rounded-full bg-[#F6F6F5] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#525252]">
-            Card · PayNow
+            {waitlistCount > 0 ? `${waitlistCount} in line` : 'First in line'}
           </span>
+        ) : (
+          isPaid && (
+            <span className="rounded-full bg-[#F6F6F5] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#525252]">
+              Card · PayNow
+            </span>
+          )
         )}
       </div>
+
+      {waitlistMode && (
+        <div className="mt-4 rounded-xl border border-black/10 bg-[#F6F6F5] px-3.5 py-3 text-xs leading-relaxed text-[#404040]">
+          <p className="font-semibold text-[#0A0A0A]">Automatic backfill enabled</p>
+          <p className="mt-0.5">
+            {isPaid
+              ? `No charge now. If a spot opens, you'll get a 15-minute private PayNow/Card link automatically (${formatSgd(priceCents)}).`
+              : "If anyone cancels, we'll automatically confirm the next person in line and email your QR ticket."}
+          </p>
+        </div>
+      )}
 
       <div className="mt-5 space-y-4">
         <div>
@@ -151,7 +173,7 @@ export function EventRsvpForm({
 
         <div>
           <label htmlFor="rsvp-email" className="block text-xs font-semibold text-[#0A0A0A]">
-            Email (for your QR ticket)
+            {waitlistMode ? 'Email (for instant spot alert)' : 'Email (for your QR ticket)'}
           </label>
           <input
             id="rsvp-email"
@@ -223,7 +245,19 @@ export function EventRsvpForm({
           className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-85 disabled:opacity-50"
         >
           {submitting ? (
-            <span>{isPaid ? 'Opening Stripe Checkout...' : 'Confirming spot...'}</span>
+            <span>
+              {waitlistMode
+                ? 'Joining waitlist...'
+                : isPaid
+                  ? 'Opening Stripe Checkout...'
+                  : 'Confirming spot...'}
+            </span>
+          ) : waitlistMode ? (
+            <>
+              <Clock className="h-4 w-4" />
+              <span>Join waitlist (#{nextPosition})</span>
+              <ArrowRight className="h-4 w-4" />
+            </>
           ) : isPaid ? (
             <>
               <Lock className="h-4 w-4" />
@@ -241,9 +275,11 @@ export function EventRsvpForm({
         <p className="flex items-center justify-center gap-1.5 text-[11px] text-[#737373]">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
           <span>
-            {isPaid
-              ? 'Spot held for 15 minutes during checkout. Instant QR ticket on completion.'
-              : 'Instant QR ticket + calendar invite. No account needed.'}
+            {waitlistMode
+              ? 'Zero spam. Leave the waitlist anytime in 1 tap.'
+              : isPaid
+                ? 'Spot held for 15 minutes during checkout. Instant QR ticket on completion.'
+                : 'Instant QR ticket + calendar invite. No account needed.'}
           </span>
         </p>
       </div>

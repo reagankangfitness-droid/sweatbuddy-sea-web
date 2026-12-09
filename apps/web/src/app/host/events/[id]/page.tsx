@@ -5,7 +5,8 @@ import { ArrowLeft, Calendar, MapPin } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCategoryLabel } from '@/lib/directory-constants'
 import { getCurrentHost } from '@/lib/host-auth'
-import { formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
+import { formatSgEventDateTime, formatSgd, getAppBaseUrl } from '@/lib/hosted-events'
+import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { EventRosterClient, type RosterRsvpItem } from '@/components/host/EventRosterClient'
@@ -36,16 +37,8 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
     notFound()
   }
 
-  // Expire any stale unpaid holds before loading roster
-  const now = new Date()
-  await prisma.eventRsvp.updateMany({
-    where: {
-      hostedEventId: event.id,
-      status: 'PENDING_PAYMENT',
-      expiresAt: { lt: now },
-    },
-    data: { status: 'EXPIRED' },
-  })
+  // Expire any stale unpaid holds/offers and auto-promote waitlisted guests before loading roster
+  await reconcileAndBackfillEvent(event.id, getAppBaseUrl())
 
   const rsvps = await prisma.eventRsvp.findMany({
     where: { hostedEventId: event.id },
@@ -62,6 +55,9 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
     amountCents: r.amountCents,
     paidAt: r.paidAt ? r.paidAt.toISOString() : null,
     waiverAcceptedAt: r.waiverAcceptedAt.toISOString(),
+    promotedAt: r.promotedAt ? r.promotedAt.toISOString() : null,
+    cancelledAt: r.cancelledAt ? r.cancelledAt.toISOString() : null,
+    expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null,
     checkedInAt: r.checkedInAt ? r.checkedInAt.toISOString() : null,
     createdAt: r.createdAt.toISOString(),
   }))

@@ -13,8 +13,10 @@ import { getCategoryLabel } from '@/lib/directory-constants'
 import {
   formatSgEventDateTime,
   formatSgd,
+  getAppBaseUrl,
   getPublicHostedEventBySlug,
 } from '@/lib/hosted-events'
+import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { EventRsvpForm } from '@/components/events/EventRsvpForm'
@@ -39,10 +41,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function PublicHostedEventPage({ params, searchParams }: PageProps) {
   const [{ slug }, query] = await Promise.all([params, searchParams])
-  const event = await getPublicHostedEventBySlug(slug)
+  let event = await getPublicHostedEventBySlug(slug)
 
   if (!event) {
     notFound()
+  }
+
+  // If a hold/offer expired while guests are waiting, cascade FIFO promotion before rendering
+  if (event.waitlistCount > 0 && event.spotsLeft !== null && event.spotsLeft > 0) {
+    await reconcileAndBackfillEvent(event.id, getAppBaseUrl())
+    event = (await getPublicHostedEventBySlug(slug)) ?? event
   }
 
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
@@ -54,7 +62,9 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
     event.capacity === null
       ? `${event.confirmedCount} going · Open spots`
       : event.isFull
-        ? `Full (${event.capacity}/${event.capacity} spots taken)`
+        ? event.waitlistCount > 0
+          ? `Full (${event.capacity}/${event.capacity}) · ${event.waitlistCount} on waitlist`
+          : `Full (${event.capacity}/${event.capacity}) · Waitlist open`
         : `${event.spotsLeft} of ${event.capacity} spots left`
 
   return (
@@ -181,6 +191,7 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
               priceCents={event.priceCents}
               waiverText={event.waiverText}
               isFull={event.isFull}
+              waitlistCount={event.waitlistCount}
               isCancelled={event.status === 'CANCELLED'}
             />
           </div>

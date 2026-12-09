@@ -167,6 +167,7 @@ export default async function HostDashboardPage({ searchParams }: PageProps) {
               const pendingCount = event.rsvps.filter(
                 (r) => r.status === 'PENDING_PAYMENT' && r.expiresAt && r.expiresAt > now,
               ).length
+              const waitlistCount = event.rsvps.filter((r) => r.status === 'WAITLISTED').length
               const isPast = event.startsAt < now
 
               return (
@@ -213,6 +214,14 @@ export default async function HostDashboardPage({ searchParams }: PageProps) {
                       <span>
                         <strong className="text-[#0A0A0A]">{checkedInCount}</strong> checked in
                       </span>
+                      {waitlistCount > 0 && (
+                        <>
+                          <span>·</span>
+                          <span>
+                            <strong className="text-[#0A0A0A]">{waitlistCount}</strong> waitlisted
+                          </span>
+                        </>
+                      )}
                       {pendingCount > 0 && (
                         <>
                           <span>·</span>

@@ -118,6 +118,8 @@ export interface PublicHostedEventView {
   hostName: string
   confirmedCount: number
   pendingCount: number
+  offeredCount: number
+  waitlistCount: number
   spotsLeft: number | null
   isFull: boolean
 }
@@ -137,7 +139,8 @@ export async function getPublicHostedEventBySlug(
         where: {
           OR: [
             { status: 'CONFIRMED' },
-            { status: 'PENDING_PAYMENT', expiresAt: { gt: now } },
+            { status: 'WAITLISTED' },
+            { status: { in: ['PENDING_PAYMENT', 'OFFERED'] }, expiresAt: { gt: now } },
           ],
         },
         select: { status: true },
@@ -149,9 +152,11 @@ export async function getPublicHostedEventBySlug(
 
   const confirmedCount = event.rsvps.filter((r) => r.status === 'CONFIRMED').length
   const pendingCount = event.rsvps.filter((r) => r.status === 'PENDING_PAYMENT').length
+  const offeredCount = event.rsvps.filter((r) => r.status === 'OFFERED').length
+  const waitlistCount = event.rsvps.filter((r) => r.status === 'WAITLISTED').length
   const { spotsLeft, isFull } = computeCapacityStats(
     event.capacity,
-    confirmedCount + pendingCount,
+    confirmedCount + pendingCount + offeredCount,
   )
 
   return {
@@ -173,6 +178,8 @@ export async function getPublicHostedEventBySlug(
     hostName: event.host.clubName || event.host.name || 'Community Host',
     confirmedCount,
     pendingCount,
+    offeredCount,
+    waitlistCount,
     spotsLeft,
     isFull,
   }

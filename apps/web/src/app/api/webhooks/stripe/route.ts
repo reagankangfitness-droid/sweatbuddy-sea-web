@@ -3,6 +3,7 @@ import type Stripe from 'stripe'
 import { prisma } from '@/lib/prisma'
 import { stripe } from '@/lib/stripe'
 import { getAppBaseUrl } from '@/lib/hosted-events'
+import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
 import { sendHostedEventTicketEmail } from '@/lib/event-ticket-email'
 
 export const dynamic = 'force-dynamic'
@@ -63,16 +64,26 @@ async function confirmRsvpFromCheckout(session: Stripe.Checkout.Session, request
   })
 }
 
-async function expireRsvpFromCheckout(session: Stripe.Checkout.Session) {
+async function expireRsvpFromCheckout(session: Stripe.Checkout.Session, requestUrl: string) {
   const rsvpId = session.metadata?.rsvpId
   const where = rsvpId
     ? { id: rsvpId, status: 'PENDING_PAYMENT' }
     : { stripeCheckoutSessionId: session.id, status: 'PENDING_PAYMENT' }
 
-  await prisma.eventRsvp.updateMany({
+  const existing = await prisma.eventRsvp.findFirst({
     where,
+    select: { id: true, hostedEventId: true },
+  })
+
+  if (!existing) return
+
+  await prisma.eventRsvp.updateMany({
+    where: { id: existing.id, status: 'PENDING_PAYMENT' },
     data: { status: 'EXPIRED' },
   })
+
+  // Immediately backfill the freed spot to the next FIFO waitlisted guest
+  await reconcileAndBackfillEvent(existing.hostedEventId, getAppBaseUrl(requestUrl))
 }
 
 export async function POST(request: NextRequest) {
@@ -113,7 +124,7 @@ export async function POST(request: NextRequest) {
       case 'checkout.session.expired':
       case 'checkout.session.async_payment_failed': {
         const session = event.data.object as Stripe.Checkout.Session
-        await expireRsvpFromCheckout(session)
+        await expireRsvpFromCheckout(session, request.url)
         break
       }
       default:

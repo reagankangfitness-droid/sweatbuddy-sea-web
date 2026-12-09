@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
+import { getAppBaseUrl } from '@/lib/hosted-events'
+import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
 
 export const runtime = 'nodejs'
 
@@ -32,15 +34,7 @@ export async function GET(
     return NextResponse.json({ error: 'Event not found.' }, { status: 404 })
   }
 
-  const now = new Date()
-  await prisma.eventRsvp.updateMany({
-    where: {
-      hostedEventId: event.id,
-      status: 'PENDING_PAYMENT',
-      expiresAt: { lt: now },
-    },
-    data: { status: 'EXPIRED' },
-  })
+  await reconcileAndBackfillEvent(event.id, getAppBaseUrl(request.url))
 
   const rsvps = await prisma.eventRsvp.findMany({
     where: { hostedEventId: event.id },
@@ -56,6 +50,8 @@ export async function GET(
     'amount_sgd',
     'paid_at',
     'waiver_accepted_at',
+    'promoted_at',
+    'cancelled_at',
     'checked_in_at',
     'created_at',
   ].join(',')
@@ -70,6 +66,8 @@ export async function GET(
       escapeCsvCell((rsvp.amountCents / 100).toFixed(2)),
       escapeCsvCell(rsvp.paidAt ? rsvp.paidAt.toISOString() : ''),
       escapeCsvCell(rsvp.waiverAcceptedAt.toISOString()),
+      escapeCsvCell(rsvp.promotedAt ? rsvp.promotedAt.toISOString() : ''),
+      escapeCsvCell(rsvp.cancelledAt ? rsvp.cancelledAt.toISOString() : ''),
       escapeCsvCell(rsvp.checkedInAt ? rsvp.checkedInAt.toISOString() : ''),
       escapeCsvCell(rsvp.createdAt.toISOString()),
     ].join(','),

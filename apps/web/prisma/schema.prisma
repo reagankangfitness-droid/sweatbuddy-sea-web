@@ -4064,13 +4064,15 @@ model EventRsvp {
   phone                   String    @db.VarChar(40)
   waiverAcceptedAt        DateTime  @map("waiver_accepted_at")
   waiverVersion           String    @default("v1") @map("waiver_version") @db.VarChar(20)
-  status                  String    @default("CONFIRMED") @db.VarChar(30) // CONFIRMED | PENDING_PAYMENT | EXPIRED | CANCELLED
+  status                  String    @default("CONFIRMED") @db.VarChar(30) // CONFIRMED | PENDING_PAYMENT | WAITLISTED | OFFERED | EXPIRED | CANCELLED
   amountCents             Int       @default(0) @map("amount_cents")
   currency                String    @default("sgd") @db.VarChar(10)
   stripeCheckoutSessionId String?   @unique @map("stripe_checkout_session_id") @db.VarChar(255)
   stripePaymentIntentId   String?   @map("stripe_payment_intent_id") @db.VarChar(255)
   expiresAt               DateTime? @map("expires_at")
   paidAt                  DateTime? @map("paid_at")
+  promotedAt              DateTime? @map("promoted_at")
+  cancelledAt             DateTime? @map("cancelled_at")
   checkedInAt             DateTime? @map("checked_in_at")
   createdAt               DateTime  @default(now()) @map("created_at")
   updatedAt               DateTime  @updatedAt @map("updated_at")
@@ -4078,6 +4080,7 @@ model EventRsvp {
   hostedEvent HostedEvent @relation(fields: [hostedEventId], references: [id], onDelete: Cascade)
 
   @@index([hostedEventId, status, expiresAt])
+  @@index([hostedEventId, status, createdAt])
   @@index([hostedEventId, email])
   @@map("event_rsvps")
 }

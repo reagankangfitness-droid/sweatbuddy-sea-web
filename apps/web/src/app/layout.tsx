@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import type { PropsWithChildren } from 'react'
 import { Geist, Geist_Mono } from 'next/font/google'
-import { Providers } from '@/components/providers'
 import { Toaster } from 'sonner'
 import './globals.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -21,29 +20,26 @@ const geistMono = Geist_Mono({
 })
 
 const BASE_URL = 'https://www.sweatbuddies.co'
-const SITE_TITLE = 'SweatBuddies | Fitness Communities You Can Actually Join'
+const SITE_TITLE = 'SweatBuddies — Singapore Fitness Community Directory'
 const SITE_DESCRIPTION =
-  'Find your people through fitness. Discover active run clubs, yoga groups, games, recovery crews, and community-led plans near you.'
+  'A curated, verified guide to Singapore run clubs, calisthenics crews, yoga groups, cycling clubs, hiking packs, and social sports communities.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
     default: SITE_TITLE,
-    template: '%s | SweatBuddies',
+    template: '%s — SweatBuddies',
   },
   description: SITE_DESCRIPTION,
   keywords: [
-    'fitness communities',
-    'community-led fitness',
-    'local fitness communities',
-    'social fitness events',
-    'run club',
-    'yoga group',
-    'pickleball crew',
-    'strength training',
-    'recovery sessions',
-    'fitness events',
-    'social fitness SEA',
+    'Singapore fitness communities',
+    'Singapore run clubs',
+    'Singapore calisthenics',
+    'Singapore yoga community',
+    'Singapore cycling clubs',
+    'Singapore hiking groups',
+    'Singapore pickleball',
+    'SweatBuddies',
   ],
   authors: [{ name: 'SweatBuddies' }],
   creator: 'SweatBuddies',
@@ -55,7 +51,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   openGraph: {
     type: 'website',
-    locale: 'en',
+    locale: 'en_SG',
     url: BASE_URL,
     siteName: 'SweatBuddies',
     title: SITE_TITLE,
@@ -65,7 +61,7 @@ export const metadata: Metadata = {
         url: '/images/og-image.jpg',
         width: 1200,
         height: 630,
-        alt: 'SweatBuddies fitness communities and social fitness plans.',
+        alt: 'SweatBuddies Singapore Fitness Community Directory',
       },
     ],
   },
@@ -78,21 +74,17 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-    },
   },
 }
 
 export const viewport: Viewport = {
-  themeColor: '#E83E6B',
+  themeColor: '#FFFFFF',
   colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
-  viewportFit: 'cover', // For iOS notch/safe areas
+  viewportFit: 'cover',
 }
 
 export const preferredRegion = 'sin1'
@@ -100,18 +92,23 @@ export const preferredRegion = 'sin1'
 export default function RootLayout({ children }: PropsWithChildren) {
   return (
     <html lang="en">
-      <head>
-        {/* Preconnect to image CDN for faster image loading */}
-        <link rel="preconnect" href="https://utfs.io" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://utfs.io" />
-      </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased bg-[#0D0D0D] text-[#FAFAFA]`}
+        className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-white font-sans text-[#0A0A0A] antialiased`}
       >
-        <Providers>
-          {children}
-          <Toaster />
-        </Providers>
+        {children}
+        <Toaster
+          position="bottom-center"
+          toastOptions={{
+            style: {
+              background: '#0A0A0A',
+              color: '#FFFFFF',
+              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: '9999px',
+              fontSize: '13px',
+              fontWeight: 600,
+            },
+          }}
+        />
       </body>
     </html>
   )

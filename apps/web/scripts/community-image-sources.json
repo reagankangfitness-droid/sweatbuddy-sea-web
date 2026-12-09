@@ -1,0 +1,250 @@
+{
+  "running-department": {
+    "sourcePageUrl": "https://www.runningdept.com/",
+    "imageUrl": "https://www.runningdept.com/wp-content/uploads/2026/11/sb-group.jpg",
+    "publishedDate": "2026-11",
+    "description": "~50 Running Department runners group shot by the Marina Bay waterfront path, RD-branded singlets",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "fast-and-free-running-club": {
+    "sourcePageUrl": "https://www.fastandfree.sg/2xu-2025-toasties",
+    "imageUrl": "https://images.squarespace-cdn.com/content/v1/65fa73de55710f7218ce75c5/18b00eaa-65b3-4f36-8c55-e2f0bd09a757/2XU+2025+Toasties+Launch.jpg?format=2500w",
+    "publishedDate": "2025-04",
+    "description": "~20 FFRC members in club singlets posing on grass in a park",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "east-coast-park-parkrun": {
+    "sourcePageUrl": "https://www.parkrun.sg/eastcoastpark/news/2025/01/",
+    "imageUrl": "https://images.parkrun.com/blogs.dir/477/files/2025/01/20250104_072518.jpg",
+    "publishedDate": "2025-01-04",
+    "description": "Volunteer in hi-vis giving pre-run briefing to parkrunners on grass",
+    "status": "weak",
+    "retrievedAt": "2026-12-09"
+  },
+  "west-coast-park-parkrun": {
+    "sourcePageUrl": "https://www.parkrun.sg/westcoastpark/news/",
+    "imageUrl": "https://images.parkrun.com/blogs.dir/1129/files/2024/11/IMG_2739.jpeg",
+    "publishedDate": "2024-11",
+    "description": "Crowd of parkrunners at pavilion listening to hi-vis run director briefing",
+    "status": "weak",
+    "retrievedAt": "2026-12-09"
+  },
+  "bishan-parkrun": {
+    "sourcePageUrl": "https://www.parkrun.sg/bishan/news/",
+    "imageUrl": "https://images.parkrun.com/blogs.dir/1583/files/2026/06/f7925e8f-fac7-4d66-adee-bdf12a1def5c.jpeg",
+    "publishedDate": "2026-06",
+    "description": "Smiling parkrunners in red with Singapore flag, park path",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "chill-pace-run-club": {
+    "sourcePageUrl": "https://www.chillmovement.sg/",
+    "imageUrl": "https://www.chillmovement.sg/images/img28.jpg",
+    "publishedDate": null,
+    "description": "~70 Chill Movement participants cheering on Hong Lim Green, CBD",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "offform": {
+    "sourcePageUrl": "https://weareoffform.com/",
+    "imageUrl": "https://weareoffform.com/photos/community_2.jpg",
+    "publishedDate": null,
+    "description": "OFF:FORM runners running past Central Fire Station, CBD",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "mr25": {
+    "sourcePageUrl": "https://mr25.org.sg/",
+    "imageUrl": "https://mr25.org.sg/wp-content/uploads/2026/11/image.png",
+    "publishedDate": "2026-11",
+    "description": "~30 MR25 runners in matching teal tees, park path group shot",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "runninghour": {
+    "sourcePageUrl": "https://runninghour.com/",
+    "imageUrl": "https://media.base44.com/images/public/69a27aa5754d94927b6b12b8/7085ddb44_WhatsAppImage2026-08-01at094355.jpg",
+    "publishedDate": "2026-08-01",
+    "description": "Large Runninghour group in neon tees with club banner outside mall",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "singapore-frontrunners": {
+    "sourcePageUrl": "https://linktr.ee/singaporefrontrunners",
+    "imageUrl": "https://ugc.production.linktr.ee/ec90c98f-b505-491c-9edd-0436be70656d_99544.jpeg",
+    "publishedDate": null,
+    "description": "~50 runners at night group shot, several in SGFR singlets",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "singapore-runners-club": {
+    "sourcePageUrl": "https://www.justrunlah.com/running-club/singapore-runners-club/",
+    "imageUrl": "https://www.justrunlah.com/wp-content/uploads/2022/10/sgrc-members.jpg",
+    "publishedDate": "2022-10",
+    "description": "~100 SGRC members holding 'Singapore Runners Club' banner in greenery",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "run-jpg": {
+    "sourcePageUrl": "https://runningcrews.com/crews/run-jolly-pace-group-singapore",
+    "imageUrl": "https://kd6mrm7cklniywki.public.blob.vercel-storage.com/uploads/crew-assets/photos/Jolly%20Pace%20Group%20Photo.jpg",
+    "publishedDate": null,
+    "description": "~70 Jolly Pace Group runners posed on city stairs at night",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "urban-milers": {
+    "sourcePageUrl": "https://www.strava.com/clubs/UrbanMilers",
+    "imageUrl": "https://dgalywyr863hv.cloudfront.net/pictures/clubs/1233713/30807802/2/large.jpg",
+    "publishedDate": null,
+    "description": "Huge Urban Milers group at Marina Bay with MBS backdrop",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "zephyr-running-club": {
+    "sourcePageUrl": "https://zephyr.org.sg/event-details/zephyr-anatole-run",
+    "imageUrl": "https://zephyr.org.sg/assets/images/events/zephyr-anatole-run.jpg",
+    "publishedDate": null,
+    "description": "Large group of club runners in teal singlets holding 'Zephyr - Anatole Run' start banner in a park",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "caliversity": {
+    "sourcePageUrl": "https://www.ricemedia.co/caliversity-heartland-workout-sessions-building-community/",
+    "imageUrl": "https://www.ricemedia.co/wp-content/uploads/2025/10/Ricemedia_Caliversity_Andre_Jia-Ying4.jpg",
+    "publishedDate": "2025-10",
+    "description": "Caliversity members training on purple HDB bar park, one doing a handstand",
+    "status": "weak",
+    "retrievedAt": "2026-12-09"
+  },
+  "fitfam-singapore": {
+    "sourcePageUrl": "https://www.wefitfam.com/singapore",
+    "imageUrl": "https://images.squarespace-cdn.com/content/v1/5a89ce98010027b3a10ec5af/1622032439508-KFFY7RU496I5QF6JPJYW/singapore+1.jpeg",
+    "publishedDate": "2021-05-26",
+    "description": "~18 smiling FitFam participants posing after an evening outdoor workout",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "punggol-fit-club": {
+    "sourcePageUrl": "https://fitclub.sg/",
+    "imageUrl": "https://fitclub.sg/wp-content/uploads/2025/07/Punggol-Singapore-Exercise-Group-copy.webp",
+    "publishedDate": "2025-07",
+    "description": "Evening group shot of ~25 Punggol Fit Club members, one in FIT CLUB tee",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "metasport": {
+    "sourcePageUrl": "https://www.metasport.com/",
+    "imageUrl": "https://www.metasport.com/wp-content/uploads/2025/08/banner.jpg",
+    "publishedDate": "2025-08",
+    "description": "Cheering triathletes in swim caps on pontoon before T100 Singapore swim",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "yoga-seeds": {
+    "sourcePageUrl": "https://www.yogaseeds.com.sg/",
+    "imageUrl": "https://images.squarespace-cdn.com/content/v1/661e26d4cdfb535470ccaf3d/1773742700564-2SC0926UEO3HBB5IK2Q4/image-asset.jpeg",
+    "publishedDate": "2026-03-17",
+    "description": "Row of students in restorative pose on cork blocks in Yoga Seeds studio",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "yoga-for-a-change": {
+    "sourcePageUrl": "https://www.instagram.com/p/DM2zaQzSA--/",
+    "imageUrl": "https://scontent-iad6-1.cdninstagram.com/v/t51.82787-15/527322683_18288866818270233_4747640142808512024_n.jpg",
+    "publishedDate": "2025-08-02",
+    "description": "Eight participants in tree pose on grass by the sea, East Coast Park",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "hpb-sundays-at-the-park": {
+    "sourcePageUrl": "https://www.straitstimes.com/singapore/free-sunday-workouts-at-50-parks",
+    "imageUrl": "https://static1.straitstimes.com.sg/s3fs-public/articles/2015/12/10/ST_20151210_SBEXER10_1900056.jpg",
+    "publishedDate": "2015-12-10",
+    "description": "Residents doing an outdoor group workout in a Singapore park",
+    "status": "weak",
+    "retrievedAt": "2026-12-09"
+  },
+  "meditate-singapore": {
+    "sourcePageUrl": "https://nkt-kmc-singapore.org/",
+    "imageUrl": "https://nkt-kmc-singapore.org/wp-content/uploads/2024/12/Gompa-1.webp",
+    "publishedDate": "2024-12",
+    "description": "Attendees seated in KMC Singapore gompa as teacher leads class",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "anza-cycling": {
+    "sourcePageUrl": "https://anza.org.sg/sports/cycling/",
+    "imageUrl": "https://anza.org.sg/wp-content/uploads/2025/07/ANZA-Cycling-Group-photo-2025-e1751416642169.jpg",
+    "publishedDate": "2025-07",
+    "description": "ANZA cyclists in yellow club kit lined up with bikes",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "five45-cycling-club": {
+    "sourcePageUrl": "https://five45.cc/",
+    "imageUrl": "https://five45.cc/og-image.jpg",
+    "publishedDate": null,
+    "description": "FIVE45 riders in blue kit on dawn expressway ride",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "rapha-cycling-club-singapore": {
+    "sourcePageUrl": "https://content.rapha.cc/es/es/clubhouses/singapore",
+    "imageUrl": "http://media.rapha.cc/image/upload/f_auto/q_auto:best/v1679075414/location/singapore-clubhouse-carousel-5.jpg",
+    "publishedDate": "2023-03",
+    "description": "RCC Singapore riders posing at Marina Bay at dawn",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "sgtrek": {
+    "sourcePageUrl": "https://www.instagram.com/p/DeDuUo9Gsdr/",
+    "imageUrl": "https://scontent-bru2-1.cdninstagram.com/v/t51.82787-15/832777568_18598228117067555_6678891411346117785_n.jpg?stp=dst-jpg_e35_s1080x1080_sh2.08_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ig_cache_key=NDAwMDI0NDYwNTgzNzI1NjIyNA%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNBUk9VU0VMX0lURU0ueHBpZHIuMjA0OC5zZHIucmVndWxhcl9waG90by5DMy5fdyJ9&_nc_ohc=C_blt1S6pNEQ7kNvwEUuQZE&_nc_oc=AdpKpkxBvnHqXw0Rq66a1wlgKwgcMcqdNtnxm3F1Yc_YG5dW5V7oGuLREf0bpCbY1Kk&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-bru2-1.cdninstagram.com&_nc_gid=wcLGvcrRznQTjb-SYEktuw&_nc_ss=703ba&_nc_ct=FQQ1Ciw8FQgVAiUEAAAA&oh=00_AQXxZYOpjD02yRMJiSYHcwCzEwgS3aZHj40NslvT61wVMQ&oe=6B1EA877",
+    "publishedDate": "2026-10-04",
+    "description": "SGTREK hikers group photo on waterfront promenade",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "nature-society-singapore-walks": {
+    "sourcePageUrl": "https://www.nss.org.sg/",
+    "imageUrl": "https://www.nss.org.sg/wp-content/uploads/2026/08/IMG_6936-scaled-e1793177182328.jpg",
+    "publishedDate": "2026-08",
+    "description": "NSS guide leading participants on a nature trail walk",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "singapore-pickleball-meetup-group": {
+    "sourcePageUrl": "https://www.meetup.com/singapore-pickleball-meetup-group/",
+    "imageUrl": "https://secure.meetupstatic.com/photos/event/4/b/3/4/highres_531019252.jpeg",
+    "publishedDate": null,
+    "description": "Two smiling members with paddle at indoor pickleball venue",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "play-tennis": {
+    "sourcePageUrl": "https://playtennis.sg/",
+    "imageUrl": "https://images.squarespace-cdn.com/content/v1/5a97763275f9eeee0b6f77f0/1568612254453-SM4V8QYMV9M47F6JSSO0/Play+Tennis+Festival+%289+Aug+2018%29.jpg",
+    "publishedDate": "2018-08-09",
+    "description": "Players hitting at Play! Tennis Festival community event",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  },
+  "boulderkakis": {
+    "sourcePageUrl": "https://www.instagram.com/p/DXB_wZxEiai/",
+    "imageUrl": "https://scontent-atl3-1.cdninstagram.com/v/t51.82787-15/670207812_17872310169595820_2869101981530764868_n.jpg",
+    "publishedDate": "2026-04-12",
+    "description": "Climber on colourful wall at Boulder Planet Tai Seng",
+    "status": "weak",
+    "retrievedAt": "2026-12-09"
+  },
+  "singapore-social-badminton": {
+    "sourcePageUrl": "https://www.meetup.com/badmintonsingapore/",
+    "imageUrl": "https://secure.meetupstatic.com/photos/event/c/a/8/4/highres_431751844.jpeg",
+    "publishedDate": null,
+    "description": "Members playing doubles in Singapore sports hall",
+    "status": "ok",
+    "retrievedAt": "2026-12-09"
+  }
+}

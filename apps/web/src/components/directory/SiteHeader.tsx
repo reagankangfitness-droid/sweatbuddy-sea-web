@@ -1,0 +1,78 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { Bookmark, Plus } from 'lucide-react'
+import { useSavedCommunities } from '@/lib/saved-communities'
+
+export function SiteHeader() {
+  const pathname = usePathname()
+  const { savedCount, hydrated } = useSavedCommunities()
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-black/10 bg-white/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="group flex items-center gap-2.5 focus-visible:outline-none">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0A0A0A] text-[13px] font-bold tracking-tight text-white transition-transform group-hover:scale-[1.03]">
+            S.
+          </span>
+          <span className="text-[17px] font-semibold tracking-[-0.03em] text-[#0A0A0A]">
+            sweatbuddies
+          </span>
+          <span className="hidden rounded-full border border-black/10 bg-[#F6F6F5] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#525252] sm:inline-flex">
+            SG
+          </span>
+        </Link>
+
+        <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Primary navigation">
+          <Link
+            href="/"
+            className={`hidden rounded-full px-3.5 py-2 text-sm font-medium transition-colors sm:inline-flex ${
+              pathname === '/'
+                ? 'bg-[#F6F6F5] text-[#0A0A0A]'
+                : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
+            }`}
+          >
+            Directory
+          </Link>
+
+          <Link
+            href="/saved"
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-colors ${
+              pathname === '/saved'
+                ? 'bg-[#0A0A0A] text-white'
+                : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
+            }`}
+          >
+            <Bookmark className="h-4 w-4" />
+            <span>Saved</span>
+            {hydrated && savedCount > 0 && (
+              <span
+                className={`ml-0.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
+                  pathname === '/saved'
+                    ? 'bg-white text-[#0A0A0A]'
+                    : 'bg-[#0A0A0A] text-white'
+                }`}
+              >
+                {savedCount}
+              </span>
+            )}
+          </Link>
+
+          <Link
+            href="/submit"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors ${
+              pathname === '/submit'
+                ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F6F6F5]'
+            }`}
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Suggest a club</span>
+            <span className="sm:hidden">Suggest</span>
+          </Link>
+        </nav>
+      </div>
+    </header>
+  )
+}

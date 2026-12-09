@@ -2865,21 +2865,34 @@ model Community {
   communityLink   String? @db.VarChar(500) // WhatsApp/Discord/Telegram
 
   // Directory listing context
-  usualArea        String?   @db.VarChar(160)
-  usualSchedule    String?   @db.VarChar(220)
-  joinPlatform     String?   @db.VarChar(40)
-  vibeTags         String[]  @default([])
-  priceType        String?   @db.VarChar(40)
-  beginnerFriendly Boolean   @default(false)
-  sourceUrl        String?   @db.VarChar(500)
-  lastVerifiedAt   DateTime?
+  usualArea         String?   @db.VarChar(160)
+  region            String?   @db.VarChar(80)
+  meetingPoint      String?   @db.VarChar(240)
+  usualSchedule     String?   @db.VarChar(220)
+  scheduleDays      String[]  @default([])
+  scheduleTimeOfDay String[]  @default([])
+  paceOrLevel       String?   @db.VarChar(180)
+  joinPlatform      String?   @db.VarChar(40)
+  vibeTags          String[]  @default([])
+  priceType         String?   @db.VarChar(40)
+  priceDetails      String?   @db.VarChar(240)
+  beginnerFriendly  Boolean   @default(false)
+  soloFriendly      Boolean   @default(true)
+  bestFor           String?   @db.Text
+  whatToExpect      String?   @db.Text
+  sourceUrl         String?   @db.VarChar(500)
+  sourceLabel       String?   @db.VarChar(120)
+  stravaUrl         String?   @db.VarChar(500)
+  telegramUrl       String?   @db.VarChar(500)
+  whatsappUrl       String?   @db.VarChar(500)
+  lastVerifiedAt    DateTime?
 
   // Stats (denormalized for performance)
   memberCount Int @default(0)
   eventCount  Int @default(0)
 
   // Ownership
-  createdById String
+  createdById String?
 
   // Seeding & claiming
   isSeeded    Boolean   @default(false)
@@ -2892,7 +2905,7 @@ model Community {
 
   // Relations
   city             City?                   @relation("CityCommunities", fields: [cityId], references: [id], onDelete: SetNull)
-  createdBy        User                    @relation("CommunitiesOwned", fields: [createdById], references: [id], onDelete: Cascade)
+  createdBy        User?                   @relation("CommunitiesOwned", fields: [createdById], references: [id], onDelete: SetNull)
   members          CommunityMember[]
   claims           CommunityClaim[]
   activities       Activity[]              @relation("CommunityActivities")
@@ -3942,4 +3955,21 @@ model AdminAuditLog {
   @@index([adminId])
   @@index([targetType, targetId])
   @@index([createdAt])
+}
+
+model DirectoryReport {
+  id            String   @id @default(cuid())
+  communitySlug String   @db.VarChar(160)
+  communityName String   @db.VarChar(160)
+  issueType     String   @default("outdated") @db.VarChar(60)
+  details       String?  @db.Text
+  reporterEmail String?  @db.VarChar(255)
+  status        String   @default("OPEN") @db.VarChar(30) // OPEN | RESOLVED | DISMISSED
+  adminNotes    String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([communitySlug])
+  @@map("directory_reports")
 }

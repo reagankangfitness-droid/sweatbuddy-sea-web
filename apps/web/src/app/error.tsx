@@ -1,59 +1,37 @@
 'use client'
 
-import { useEffect } from 'react'
-import * as Sentry from '@sentry/nextjs'
+import Link from 'next/link'
 
-export default function Error({
-  error,
+export default function ErrorPage({
   reset,
 }: {
   error: Error & { digest?: string }
   reset: () => void
 }) {
-  useEffect(() => {
-    Sentry.captureException(error)
-    // Log error to console in development
-    console.error('Application error:', error)
-  }, [error])
-
   return (
-    <div className="sb-page flex items-center justify-center px-4">
-      <div className="text-center max-w-md">
-        <div className="w-16 h-16 mx-auto mb-6 bg-red-950 border border-red-800 rounded-full flex items-center justify-center">
-          <span className="text-3xl">😅</span>
-        </div>
-        <h2 className="text-xl font-bold text-white mb-2">
-          Something broke.
-        </h2>
-        <p className="mb-6 text-white/68">
-          Not you &mdash; us. We&apos;re on it.
-        </p>
-        <div className="space-y-3">
-          <button
-            onClick={reset}
-            className="sb-button-primary w-full px-6 py-3"
-          >
-            Try again
-          </button>
-          <button
-            onClick={() => window.location.href = '/'}
-            className="sb-button-secondary w-full px-6 py-3"
-          >
-            Go back home
-          </button>
-        </div>
-        {/* Only show error details in development */}
-        {process.env.NODE_ENV === 'development' && (
-          <details className="mt-6 text-left">
-            <summary className="cursor-pointer text-xs text-white/60">
-              Error details
-            </summary>
-            <pre className="mt-2 p-3 bg-[#1A1A1A] border border-[#333333] rounded-lg text-xs text-red-500 overflow-auto max-h-40">
-              {error.message}
-              {error.digest && `\n\nDigest: ${error.digest}`}
-            </pre>
-          </details>
-        )}
+    <div className="flex min-h-screen flex-col items-center justify-center bg-white px-6 text-center text-[#0A0A0A]">
+      <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#737373]">
+        Error
+      </p>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight">Something went wrong</h1>
+      <p className="mt-2 max-w-sm text-sm text-[#525252]">
+        We couldn&apos;t load this page right now. Try refreshing or return to the Singapore
+        directory.
+      </p>
+      <div className="mt-6 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => reset()}
+          className="rounded-full bg-[#0A0A0A] px-5 py-2.5 text-sm font-semibold text-white"
+        >
+          Try again
+        </button>
+        <Link
+          href="/"
+          className="rounded-full border border-black/15 px-5 py-2.5 text-sm font-semibold text-[#0A0A0A]"
+        >
+          Directory
+        </Link>
       </div>
     </div>
   )

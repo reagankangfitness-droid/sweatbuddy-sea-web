@@ -1,81 +1,104 @@
-import crypto from 'crypto'
-import { auth } from '@clerk/nextjs/server'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
+import { cookies } from 'next/headers'
+import type { NextRequest } from 'next/server'
 
-// Admin user IDs - these Clerk user IDs have admin access
-const getAdminUserIds = () => {
-  return (process.env.ADMIN_USER_IDS || process.env.NEXT_PUBLIC_ADMIN_USER_IDS || '')
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean)
+export const ADMIN_COOKIE_NAME = 'sb_admin_session'
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14 // 14 days
+
+function getConfiguredPassword(): string | null {
+  return (
+    process.env.ADMIN_PASSWORD?.trim() ||
+    process.env.ADMIN_SECRET?.trim() ||
+    process.env.ADMIN_SECRET_KEY?.trim() ||
+    null
+  )
 }
 
-// Check if a Clerk user ID has admin access
-export function isAdminUser(userId: string | null | undefined): boolean {
-  if (!userId) return false
-  const adminIds = getAdminUserIds()
-  // SECURITY: Require explicit admin IDs - no fallback access
-  if (adminIds.length === 0) {
+function getSigningSecret(): string | null {
+  return (
+    process.env.ADMIN_SESSION_SECRET?.trim() ||
+    process.env.ADMIN_SECRET_KEY?.trim() ||
+    process.env.ADMIN_SECRET?.trim() ||
+    process.env.ADMIN_PASSWORD?.trim() ||
+    null
+  )
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const hashA = createHash('sha256').update(a).digest()
+  const hashB = createHash('sha256').update(b).digest()
+  return timingSafeEqual(hashA, hashB)
+}
+
+export function isAdminConfigured(): boolean {
+  return Boolean(getConfiguredPassword() && getSigningSecret())
+}
+
+export function verifyAdminPassword(input: string): boolean {
+  const expected = getConfiguredPassword()
+  if (!expected || !input) return false
+  return safeEqual(input.trim(), expected)
+}
+
+export function createAdminSessionToken(): string {
+  const secret = getSigningSecret()
+  if (!secret) {
+    throw new Error('Admin authentication is not configured (set ADMIN_PASSWORD).')
+  }
+  const issuedAt = String(Date.now())
+  const payload = `admin:${issuedAt}`
+  const signature = createHmac('sha256', secret).update(payload).digest('hex')
+  return `${payload}.${signature}`
+}
+
+export function verifyAdminSessionToken(token: string | undefined | null): boolean {
+  if (!token) return false
+  const secret = getSigningSecret()
+  if (!secret) return false
+
+  const dotIndex = token.lastIndexOf('.')
+  if (dotIndex <= 0) return false
+
+  const payload = token.slice(0, dotIndex)
+  const signature = token.slice(dotIndex + 1)
+
+  if (!payload.startsWith('admin:')) return false
+  const issuedAt = Number(payload.slice('admin:'.length))
+  if (!Number.isFinite(issuedAt)) return false
+  if (Date.now() - issuedAt > SESSION_TTL_MS || Date.now() + 60_000 < issuedAt) {
     return false
   }
-  return adminIds.includes(userId)
+
+  const expectedSignature = createHmac('sha256', secret).update(payload).digest('hex')
+  return safeEqual(signature, expectedSignature)
 }
 
-// Admin secret for API routes (server-side only)
-// SECURITY: Requires ADMIN_SECRET env var - no hardcoded fallback
-export function getAdminSecret(): string {
-  const secret = process.env.ADMIN_SECRET
-  if (!secret) {
-    return '' // Return empty string - will never match
-  }
-  return secret
+export async function isAdminAuthenticated(): Promise<boolean> {
+  const cookieStore = await cookies()
+  const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value
+  return verifyAdminSessionToken(token)
 }
 
-// Timing-safe string comparison — hash both values first to avoid length leaks
-function timingSafeEqual(a: string, b: string): boolean {
-  const hashA = crypto.createHash('sha256').update(a).digest()
-  const hashB = crypto.createHash('sha256').update(b).digest()
-  return crypto.timingSafeEqual(hashA, hashB)
-}
-
-// Check admin secret header in API routes
-export function isValidAdminSecret(request: Request): boolean {
-  const authHeader = request.headers.get('x-admin-secret')
-  if (!authHeader) return false
-
-  // SECURITY: Only check against env secret using timing-safe comparison
-  const adminSecret = getAdminSecret()
-  if (!adminSecret) {
-    return false // No secret configured
-  }
-
-  return timingSafeEqual(authHeader, adminSecret)
-}
-
-// Check if the request is authenticated as admin.
-// Browser admin access is Clerk-only. x-admin-secret is kept for server-to-server jobs.
-// This is for API routes only (server-side)
-export async function isAdminRequest(request: Request): Promise<boolean> {
-  // First, always try Clerk session auth (works via cookies sent with browser requests)
-  try {
-    const { userId } = await auth()
-    if (userId && isAdminUser(userId)) {
+export async function isAdminRequestAuthorized(request?: NextRequest): Promise<boolean> {
+  if (request) {
+    const headerSecret = request.headers.get('x-admin-secret')
+    if (headerSecret && verifyAdminPassword(headerSecret)) {
       return true
     }
-  } catch {
-    // Clerk auth failed, try other methods
+    const cookieToken = request.cookies.get(ADMIN_COOKIE_NAME)?.value
+    if (verifyAdminSessionToken(cookieToken)) {
+      return true
+    }
   }
-
-  // Fall back to server-to-server admin secret check
-  return isValidAdminSecret(request)
+  return isAdminAuthenticated()
 }
 
-export async function getAdminActorId(request: Request): Promise<string | null> {
-  try {
-    const { userId } = await auth()
-    if (userId && isAdminUser(userId)) return userId
-  } catch {
-    // Clerk auth failed, try server-to-server secret below.
+export function getAdminCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: Math.floor(SESSION_TTL_MS / 1000),
   }
-
-  return isValidAdminSecret(request) ? 'admin_secret' : null
 }

@@ -1,5 +1,7 @@
-import { AppLoadingScreen } from '@/components/AppLoadingScreen'
-
 export default function Loading() {
-  return <AppLoadingScreen />
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-white">
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-black/15 border-t-[#0A0A0A]" />
+    </div>
+  )
 }

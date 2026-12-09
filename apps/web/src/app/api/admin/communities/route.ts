@@ -1,191 +1,133 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
-import { isAdminRequest } from '@/lib/admin-auth'
-import { generateUniqueSlug } from '@/lib/community-system'
-import { trackEvent, EVENTS } from '@/lib/analytics'
-import { logAdminAction } from '@/lib/admin-audit'
-import { getCurrentDbUser } from '@/lib/current-user'
+import { isAdminRequestAuthorized } from '@/lib/admin-auth'
+import { getAllAdminCommunities } from '@/lib/directory'
+import { normalizeCategorySlug } from '@/lib/directory-constants'
 
-// GET - List all communities with full details
-export async function GET(request: Request) {
-  if (!(await isAdminRequest(request))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
-
-  try {
-    const communities = await prisma.community.findMany({
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        description: true,
-        category: true,
-        coverImage: true,
-        logoImage: true,
-        instagramHandle: true,
-        websiteUrl: true,
-        communityLink: true,
-        usualArea: true,
-        usualSchedule: true,
-        joinPlatform: true,
-        vibeTags: true,
-        priceType: true,
-        beginnerFriendly: true,
-        sourceUrl: true,
-        lastVerifiedAt: true,
-        memberCount: true,
-        eventCount: true,
-        isActive: true,
-        isVerified: true,
-        verificationStatus: true,
-        moderationStatus: true,
-        riskScore: true,
-        riskFlags: true,
-        moderationNotes: true,
-        isSeeded: true,
-        claimableBy: true,
-        claimedAt: true,
-        claimedById: true,
-        createdAt: true,
-        city: {
-          select: { name: true },
-        },
-        createdBy: {
-          select: { name: true },
-        },
-      },
-      orderBy: { memberCount: 'desc' },
-    })
-
-    return NextResponse.json({ communities })
-  } catch (error) {
-    console.error('Error fetching communities:', error)
-    return NextResponse.json(
-      { error: 'Failed to fetch communities' },
-      { status: 500 }
-    )
-  }
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 120)
 }
 
-// POST - Create a new community (seed from admin UI)
-export async function POST(request: Request) {
-  if (!(await isAdminRequest(request))) {
+function cleanString(value: unknown, max = 500): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed ? trimmed.slice(0, max) : null
+}
+
+function cleanStringArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => (typeof item === 'string' ? item.trim().toLowerCase() : ''))
+      .filter(Boolean)
+  }
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean)
+  }
+  return []
+}
+
+function cleanNumber(value: unknown): number | null {
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Number(value.trim())
+    if (Number.isFinite(parsed)) return parsed
+  }
+  return null
+}
+
+export async function GET(request: NextRequest) {
+  if (!(await isAdminRequestAuthorized(request))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const dbUser = await getCurrentDbUser()
-  if (!dbUser) {
+  const communities = await getAllAdminCommunities()
+  return NextResponse.json({ communities })
+}
+
+export async function POST(request: NextRequest) {
+  if (!(await isAdminRequestAuthorized(request))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   try {
-    const body = await request.json()
-    const {
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid payload.' }, { status: 400 })
+    }
+
+    const name = cleanString(body.name, 160)
+    if (!name) {
+      return NextResponse.json({ error: 'Community name is required.' }, { status: 400 })
+    }
+
+    const slug = slugify(cleanString(body.slug, 140) || name)
+    if (!slug) {
+      return NextResponse.json({ error: 'A valid slug is required.' }, { status: 400 })
+    }
+
+    const singapore = await prisma.city.findUnique({ where: { slug: 'singapore' }, select: { id: true } })
+
+    const data = {
       name,
-      category,
-      description,
-      city = 'Singapore',
-      logoImage,
-      coverImage,
-      instagramHandle,
-      websiteUrl,
-      communityLink,
-      usualArea,
-      usualSchedule,
-      joinPlatform,
-      vibeTags,
-      priceType,
-      beginnerFriendly,
-      sourceUrl,
-      lastVerifiedAt,
-    } = body
-
-    if (!name || !category) {
-      return NextResponse.json(
-        { error: 'name and category are required' },
-        { status: 400 }
-      )
-    }
-
-    // Generate unique slug
-    const slug = await generateUniqueSlug(name)
-
-    // Find city or default to Singapore
-    let cityRecord = await prisma.city.findFirst({
-      where: { name: { equals: city, mode: 'insensitive' } },
-    })
-    if (!cityRecord) {
-      cityRecord = await prisma.city.findFirst({
-        where: { name: { equals: 'Singapore', mode: 'insensitive' } },
-      })
-    }
-
-    // Normalize instagram handle
-    const normalizedHandle = instagramHandle
-      ? instagramHandle.replace(/^@/, '').toLowerCase().trim()
-      : null
-
-    // Create the community
-    const community = await prisma.community.create({
-      data: {
-        name,
-        slug,
-        category,
-        description: description || null,
-        logoImage: logoImage || null,
-        coverImage: coverImage || null,
-        instagramHandle: normalizedHandle,
-        websiteUrl: websiteUrl || null,
-        communityLink: communityLink || null,
-        usualArea: usualArea || null,
-        usualSchedule: usualSchedule || null,
-        joinPlatform: joinPlatform || null,
-        vibeTags: Array.isArray(vibeTags) ? vibeTags : [],
-        priceType: priceType || null,
-        beginnerFriendly: Boolean(beginnerFriendly),
-        sourceUrl: sourceUrl || websiteUrl || communityLink || null,
-        lastVerifiedAt: lastVerifiedAt ? new Date(lastVerifiedAt) : null,
-        cityId: cityRecord?.id || null,
-        createdById: dbUser.id,
-        isSeeded: true,
-        isVerified: true,
-        verificationStatus: 'VERIFIED',
-        moderationStatus: 'LIVE',
-        riskScore: 0,
-        riskFlags: [],
-        moderationNotes: null,
-        claimableBy: normalizedHandle,
-        memberCount: 0,
-      },
-    })
-
-    // Create community chat
-    await prisma.communityChat.create({
-      data: { communityId: community.id },
-    })
-
-    // Track analytics
-    await trackEvent(EVENTS.COMMUNITY_SEEDED, dbUser.id, {
-      communityId: community.id,
-      communityName: name,
       slug,
+      description: cleanString(body.description, 4000),
+      category: normalizeCategorySlug(cleanString(body.category, 60)),
+      cityId: singapore?.id ?? null,
+      region: cleanString(body.region, 80) || 'central',
+      usualArea: cleanString(body.usualArea, 160) || 'Singapore',
+      meetingPoint: cleanString(body.meetingPoint, 240),
+      latitude: cleanNumber(body.latitude),
+      longitude: cleanNumber(body.longitude),
+      usualSchedule: cleanString(body.usualSchedule, 220),
+      scheduleDays: cleanStringArray(body.scheduleDays),
+      scheduleTimeOfDay: cleanStringArray(body.scheduleTimeOfDay),
+      paceOrLevel: cleanString(body.paceOrLevel, 180),
+      priceType: cleanString(body.priceType, 40) || 'free',
+      priceDetails: cleanString(body.priceDetails, 240),
+      beginnerFriendly: Boolean(body.beginnerFriendly),
+      soloFriendly: body.soloFriendly === undefined ? true : Boolean(body.soloFriendly),
+      bestFor: cleanString(body.bestFor, 1000),
+      whatToExpect: cleanString(body.whatToExpect, 1500),
+      vibeTags: cleanStringArray(body.vibeTags),
+      joinPlatform: cleanString(body.joinPlatform, 40) || 'website',
+      communityLink: cleanString(body.communityLink, 500) || cleanString(body.primaryJoinUrl, 500),
+      websiteUrl: cleanString(body.websiteUrl, 500),
+      instagramHandle: cleanString(body.instagramHandle, 100)?.replace(/^@/, '') ?? null,
+      stravaUrl: cleanString(body.stravaUrl, 500),
+      telegramUrl: cleanString(body.telegramUrl, 500),
+      whatsappUrl: cleanString(body.whatsappUrl, 500),
+      sourceUrl: cleanString(body.sourceUrl, 500),
+      sourceLabel: cleanString(body.sourceLabel, 120) || 'Official page',
+      coverImage: cleanString(body.coverImage, 500),
+      isActive: body.isActive === undefined ? true : Boolean(body.isActive),
+      moderationStatus: 'LIVE' as const,
+      isVerified: true,
+      verificationStatus: 'VERIFIED' as const,
+      lastVerifiedAt: new Date(),
+    }
+
+    const community = await prisma.community.upsert({
+      where: { slug },
+      create: data,
+      update: data,
     })
 
-    // Audit log
-    await logAdminAction({
-      action: 'seed_community',
-      targetType: 'community',
-      targetId: community.id,
-      adminId: dbUser.id,
-      details: { name, slug, category, instagramHandle: normalizedHandle },
-    })
+    revalidatePath('/')
+    revalidatePath(`/communities/${slug}`)
+    revalidatePath('/saved')
 
-    return NextResponse.json(community, { status: 201 })
+    return NextResponse.json({ ok: true, id: community.id, slug: community.slug }, { status: 201 })
   } catch (error) {
-    console.error('Error creating community:', error)
-    return NextResponse.json(
-      { error: 'Failed to create community' },
-      { status: 500 }
-    )
+    console.error('[api/admin/communities] POST error:', error)
+    return NextResponse.json({ error: 'Unable to save community.' }, { status: 500 })
   }
 }

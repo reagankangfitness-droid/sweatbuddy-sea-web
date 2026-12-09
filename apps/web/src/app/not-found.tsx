@@ -1,33 +1,30 @@
 import Link from 'next/link'
+import { SiteHeader } from '@/components/directory/SiteHeader'
+import { SiteFooter } from '@/components/directory/SiteFooter'
 
 export default function NotFound() {
   return (
-    <div className="sb-page flex items-center justify-center px-4">
-      <div className="text-center max-w-md">
-        <div className="w-20 h-20 mx-auto mb-6 bg-[#1A1A1A] border border-[#333333]  rounded-full flex items-center justify-center">
-          <span className="text-4xl">🔍</span>
-        </div>
-        <h1 className="text-2xl font-bold text-white mb-2">
-          Wrong turn.
-        </h1>
-        <p className="mb-8 text-white/68">
-          This page doesn&apos;t exist. But your crew does.
+    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
+      <SiteHeader />
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-6 py-24 text-center">
+        <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#737373]">
+          404
         </p>
-        <div className="space-y-3">
-          <Link
-            href="/"
-            className="sb-button-primary w-full px-6 py-3 text-center"
-          >
-            Go back home
-          </Link>
-          <Link
-            href="/explore"
-            className="sb-button-secondary w-full px-6 py-3 text-center"
-          >
-            Find them
-          </Link>
-        </div>
-      </div>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#0A0A0A]">
+          Page not found
+        </h1>
+        <p className="mt-3 text-sm text-[#525252]">
+          That community or page may have moved. Browse all verified Singapore fitness communities
+          in the directory.
+        </p>
+        <Link
+          href="/"
+          className="mt-6 inline-flex items-center rounded-full bg-[#0A0A0A] px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-85"
+        >
+          Back to directory
+        </Link>
+      </main>
+      <SiteFooter />
     </div>
   )
 }

@@ -1,13 +1,19 @@
 {
-  "name": "SweatBuddies",
+  "name": "SweatBuddies — Singapore Fitness Communities",
   "short_name": "SweatBuddies",
-  "description": "Find fitness communities you can actually join.",
+  "description": "Curated, verified directory of Singapore fitness communities you can actually join.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#FFF9F2",
-  "theme_color": "#E83E6B",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0A0A0A",
   "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
@@ -19,16 +25,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    },
-    {
-      "src": "/images/logo/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    },
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
     }
   ]
 }

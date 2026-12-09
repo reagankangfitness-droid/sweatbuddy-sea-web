@@ -1,1058 +1,385 @@
-import { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import type { Metadata } from 'next'
+import { CommunityCover } from '@/components/directory/CommunityCover'
 import Link from 'next/link'
-import { ProductNav } from '@/components/ProductNav'
-import Image from 'next/image'
-import { ArrowLeft, Users, Calendar, MapPin, Globe, MessageCircle, CheckCircle, Megaphone, Pin, ExternalLink } from 'lucide-react'
-import { Instagram } from '@/components/icons/InstagramIcon'
-import { getCategoryColor, getCategoryEmoji } from '@/lib/categories'
-import { prisma } from '@/lib/prisma'
-import { JoinCommunityButton } from '@/components/community/JoinCommunityButton'
-import { CommunityShareButtons } from '@/components/community/CommunityShareButtons'
-import { ClaimCommunityButton } from '@/components/community/ClaimCommunityButton'
-import { ShareButton } from '@/components/community/ShareButton'
-import { CommunityChat } from '@/components/community/CommunityChat'
-import { IntroduceYourself } from '@/components/community/IntroduceYourself'
-import { PostSessionPhotos } from '@/components/community/PostSessionPhotos'
+import { notFound } from 'next/navigation'
 import {
-  CommunityWeeklyPicksForm,
-  CommunityViewTracker,
-  DirectoryClaimIntentLink,
-  JoinedCommunityButton,
-  MobileCommunityStickyActions,
-  OfficialJoinIcon,
-  ReportOutdatedButton,
-  SaveCommunityButton,
-  TrackedExternalLink,
-} from '@/components/community/CommunityDirectoryActions'
-import { getUpcomingEventSubmissions } from '@/lib/community-system'
-import { getCurrentDbUser } from '@/lib/current-user'
-import { getCategoryFallbackImage } from '@/lib/visual-fallbacks'
+  ArrowLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  DollarSign,
+  Gauge,
+  MapPin,
+  Users,
+} from 'lucide-react'
 import {
-  getCommunitySeedBySlug,
-  getPublicCommunitySeeds,
-  type CommunityDirectorySeed,
-} from '@/lib/community-directory-seed'
+  formatVerifiedFullDate,
+  getCommunityBySlug,
+  getSimilarCommunities,
+} from '@/lib/directory'
+import {
+  formatJoinPlatform,
+  formatPriceBadge,
+  getCategoryLabel,
+  getRegionLabel,
+} from '@/lib/directory-constants'
+import { SiteHeader } from '@/components/directory/SiteHeader'
+import { SiteFooter } from '@/components/directory/SiteFooter'
+import { CommunityCard } from '@/components/directory/CommunityCard'
+import {
+  DetailSaveButton,
+  MobileDetailStickyBar,
+  ReportOutdatedTrigger,
+} from '@/components/directory/CommunityDetailActions'
 
 export const revalidate = 60
 
-interface Props {
+interface PageProps {
   params: Promise<{ slug: string }>
 }
 
-async function getCommunity(slug: string) {
-  const verificationCutoff = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000)
-  const community = await prisma.community.findFirst({
-    where: {
-      slug,
-      isActive: true,
-      moderationStatus: 'LIVE',
-      lastVerifiedAt: { gte: verificationCutoff },
-      OR: [{ category: 'running' }, { slug: 'caliversity' }],
-    },
-    include: {
-      city: true,
-      createdBy: {
-        select: {
-          id: true,
-          name: true,
-          username: true,
-          imageUrl: true,
-          isVerified: true,
-          instagram: true,
-        },
-      },
-      _count: {
-        select: {
-          members: true,
-          activities: true,
-        },
-      },
-    },
-  })
-    .catch((error) => {
-      if (process.env.NODE_ENV === 'production') {
-        console.error('Failed to load community:', error)
-      }
-      return null
-    })
-
-  return community
-}
-
-async function getUpcomingEvents(communityId: string) {
-  const events = await prisma.activity.findMany({
-    where: {
-      communityId,
-      status: 'PUBLISHED',
-      moderationStatus: 'LIVE',
-      deletedAt: null,
-      startTime: { gte: new Date() },
-    },
-    orderBy: { startTime: 'asc' },
-    take: 6,
-    include: {
-      host: {
-        select: {
-          id: true,
-          name: true,
-          imageUrl: true,
-        },
-      },
-      _count: {
-        select: {
-          userActivities: true,
-        },
-      },
-    },
-  })
-  return events
-}
-
-async function getMembers(communityId: string) {
-  const members = await prisma.communityMember.findMany({
-    where: { communityId },
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          imageUrl: true,
-          isVerified: true,
-        },
-      },
-    },
-    orderBy: [
-      { role: 'asc' },
-      { joinedAt: 'asc' },
-    ],
-    take: 12,
-  })
-  return members
-}
-
-async function getAnnouncements(communityId: string) {
-  const chat = await prisma.communityChat.findUnique({
-    where: { communityId },
-  })
-  if (!chat) return []
-
-  const announcements = await prisma.communityMessage.findMany({
-    where: {
-      chatId: chat.id,
-      isAnnouncement: true,
-    },
-    orderBy: [
-      { isPinned: 'desc' },
-      { createdAt: 'desc' },
-    ],
-    take: 3,
-    include: {
-      sender: {
-        select: {
-          id: true,
-          name: true,
-          imageUrl: true,
-        },
-      },
-    },
-  })
-  return announcements
-}
-
-async function getMembership(communityId: string, userId: string | null) {
-  if (!userId) return null
-  const membership = await prisma.communityMember.findUnique({
-    where: {
-      communityId_userId: { communityId, userId },
-    },
-  })
-  return membership
-}
-
-async function getPastSessionPhotos(communityId: string) {
-  const sessions = await prisma.activity.findMany({
-    where: {
-      communityId,
-      status: 'PUBLISHED',
-      moderationStatus: 'LIVE',
-      deletedAt: null,
-      imageUrl: { not: null },
-      startTime: { lt: new Date() },
-    },
-    orderBy: { startTime: 'desc' },
-    take: 12,
-    select: {
-      id: true,
-      title: true,
-      imageUrl: true,
-      startTime: true,
-    },
-  })
-  return sessions
-    .filter((s): s is typeof s & { imageUrl: string; startTime: Date } => !!s.imageUrl && !!s.startTime)
-    .map((s) => ({
-      id: s.id,
-      title: s.title,
-      imageUrl: s.imageUrl,
-      startTime: s.startTime.toISOString(),
-    }))
-}
-
-async function getMemberAttendance(communityId: string) {
-  const attendance = await prisma.userActivity.groupBy({
-    by: ['userId'],
-    where: {
-      activity: { communityId },
-      status: { in: ['JOINED', 'COMPLETED'] },
-    },
-    _count: { id: true },
-  })
-  const map: Record<string, number> = {}
-  for (const row of attendance) {
-    map[row.userId] = row._count.id
-  }
-  return map
-}
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
-  const community = await getCommunity(slug)
+  const community = await getCommunityBySlug(slug)
+  if (!community) {
+    return { title: 'Community not found' }
+  }
+  return {
+    title: `${community.name} — ${getCategoryLabel(community.category)} in Singapore`,
+    description: `${community.usualSchedule} · ${community.meetingPoint || community.usualArea}. ${community.description}`,
+  }
+}
+
+export default async function CommunityDetailPage({ params }: PageProps) {
+  const { slug } = await params
+  const community = await getCommunityBySlug(slug)
 
   if (!community) {
-    const seed = getCommunitySeedBySlug(slug)
-    if (seed) {
-      return {
-        title: seed.name,
-        description: seed.description,
-        openGraph: {
-          title: `${seed.name} | SweatBuddies`,
-          description: seed.description,
-          url: `https://www.sweatbuddies.co/communities/${slug}`,
-          images: seed.coverImage ? [seed.coverImage] : [],
-        },
-      }
-    }
-
-    return { title: 'Community Not Found' }
-  }
-
-  return {
-    title: community.name,
-    description: community.description || `Join ${community.name} on SweatBuddies. ${community._count.members} members, ${community._count.activities} sessions.`,
-    openGraph: {
-      title: `${community.name} | SweatBuddies`,
-      description: community.description || `Join ${community.name} on SweatBuddies.`,
-      url: `https://www.sweatbuddies.co/communities/${slug}`,
-      images: community.coverImage ? [community.coverImage] : [],
-    },
-  }
-}
-
-export default async function CommunityPage({ params }: Props) {
-  const { slug } = await params
-  const dbUser = await getCurrentDbUser().catch(() => null)
-
-  const community = await getCommunity(slug)
-
-  if (!community || !community.isActive) {
-    const seed = getCommunitySeedBySlug(slug)
-    if (seed) return <SeedCommunityPage community={seed} />
     notFound()
   }
 
-  const [upcomingEvents, eventSubmissions, members, membership, announcements, pastPhotos, memberAttendance] = await Promise.all([
-    getUpcomingEvents(community.id),
-    community.instagramHandle
-      ? getUpcomingEventSubmissions(community.instagramHandle)
-      : Promise.resolve([]),
-    getMembers(community.id),
-    getMembership(community.id, dbUser?.id ?? null),
-    getAnnouncements(community.id),
-    getPastSessionPhotos(community.id),
-    getMemberAttendance(community.id),
-  ])
+  const similar = await getSimilarCommunities(community, 3)
 
-  // Merge activity events and event submissions into a unified list sorted by date
-  type UnifiedEvent = {
-    id: string
-    title: string
-    date: Date | null
-    time: string | null
-    location: string | null
-    href: string
-    source: 'activity' | 'submission'
-    attendeeCount?: number
-  }
-
-  const activityEvents: UnifiedEvent[] = upcomingEvents.map((e) => ({
-    id: e.id,
-    title: e.title,
-    date: e.startTime,
-    time: e.startTime
-      ? new Date(e.startTime).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  const secondaryLinks = [
+    community.websiteUrl
+      ? { label: 'Website', href: community.websiteUrl }
       : null,
-    location: null,
-    href: `/activities/${e.id}`,
-    source: 'activity' as const,
-    attendeeCount: e._count.userActivities,
-  }))
-
-  const submissionEvents: UnifiedEvent[] = eventSubmissions.map((e) => ({
-    id: e.id,
-    title: e.eventName,
-    date: e.eventDate,
-    time: e.time,
-    location: e.location,
-    href: `/e/${e.slug || e.id}`,
-    source: 'submission' as const,
-  }))
-
-  const allUpcomingEvents = [...activityEvents, ...submissionEvents].sort(
-    (a, b) => {
-      if (!a.date) return 1
-      if (!b.date) return -1
-      return new Date(a.date).getTime() - new Date(b.date).getTime()
-    }
-  ).slice(0, 6)
-
-  const isMember = !!membership
-  const isOwner = membership?.role === 'OWNER'
-  const isAdmin = membership?.role === 'ADMIN' || isOwner
-  const listingChips = [
-    community.beginnerFriendly ? 'Beginner-friendly' : '',
-    community.priceType ? formatPriceType(community.priceType) : '',
-    ...community.vibeTags,
-  ].filter(Boolean).slice(0, 8)
-  const communityHeroImage = community.coverImage || community.logoImage || getCategoryFallbackImage(community.category)
+    community.instagramHandle
+      ? {
+          label: `Instagram (@${community.instagramHandle.replace(/^@/, '')})`,
+          href: `https://www.instagram.com/${community.instagramHandle.replace(/^@/, '')}/`,
+        }
+      : null,
+    community.stravaUrl
+      ? { label: 'Strava club', href: community.stravaUrl }
+      : null,
+    community.telegramUrl
+      ? { label: 'Telegram group', href: community.telegramUrl }
+      : null,
+    community.whatsappUrl
+      ? { label: 'WhatsApp community', href: community.whatsappUrl }
+      : null,
+  ].filter(
+    (item): item is { label: string; href: string } =>
+      Boolean(item) && item!.href !== community.primaryJoinUrl,
+  )
 
   return (
-    <div className="min-h-screen bg-[#0D0D0D] pb-28 md:pb-0" data-community-detail-v2>
-      <CommunityViewTracker
-        communitySlug={community.slug}
-        communityName={community.name}
-        source="detail"
-      />
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-[#1A1A1A]/80 backdrop-blur-md border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <Link
-              href="/explore"
-              className="flex items-center gap-2 text-[#666666] hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-5 h-5" />
-              <span className="font-medium">Communities</span>
-            </Link>
-            <Link href="/" className="font-sans font-bold text-xl text-white">
-              sweatbuddies
-            </Link>
-            <ShareButton />
-          </div>
-        </div>
-      </header>
+    <div className="flex min-h-screen flex-col bg-white pb-24 text-[#0A0A0A] lg:pb-0">
+      <SiteHeader />
 
-      {/* Community Info */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        <div className="bg-[#1A1A1A] rounded-2xl border border-white/10 shadow-sm p-6">
-          <div className="-mx-6 -mt-6 mb-6 overflow-hidden rounded-t-2xl">
-            <div className="relative aspect-[16/7] min-h-[190px] bg-[#222222]">
-              <Image
-                src={communityHeroImage}
-                alt={`${community.name} community`}
-                fill
-                sizes="(min-width: 1024px) 896px, 100vw"
-                className="object-cover"
-                unoptimized={!communityHeroImage.startsWith('/')}
-                priority
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#1A1A1A] via-black/18 to-black/8" />
-              <div className="absolute bottom-4 left-4 flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-black/55 px-2.5 py-1 font-mono text-[10px] font-black uppercase tracking-wide text-white backdrop-blur">
-                  {getCategoryEmoji(community.category)} {community.category.replace(/_/g, ' ')}
-                </span>
-                <span className="rounded-md bg-black/55 px-2.5 py-1 font-mono text-[10px] font-black uppercase tracking-wide text-[#E83E6B] backdrop-blur">
-                  {Math.max(community._count.activities, community.eventCount)} known plans
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-            {/* Profile Circle */}
-            <div
-              className="w-20 h-20 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 shadow-lg"
-              style={{
-                border: `3px solid ${getCategoryColor(community.category)}`,
-                boxShadow: `0 0 20px ${getCategoryColor(community.category)}22`,
-              }}
-            >
-              {community.logoImage ? (
-                <Image
-                  src={community.logoImage}
-                  alt={community.name}
-                  width={80}
-                  height={80}
-                  className="object-cover w-full h-full"
-                />
-              ) : community.coverImage ? (
-                <Image
-                  src={community.coverImage}
-                  alt={community.name}
-                  width={80}
-                  height={80}
-                  className="object-cover w-full h-full"
-                />
-              ) : community.createdBy?.imageUrl ? (
-                <Image
-                  src={community.createdBy.imageUrl}
-                  alt={community.createdBy.name || ''}
-                  width={80}
-                  height={80}
-                  className="object-cover w-full h-full"
-                />
-              ) : (
-                <div
-                  className="w-full h-full flex items-center justify-center"
-                  style={{
-                    background: `linear-gradient(135deg, ${getCategoryColor(community.category)}40, ${getCategoryColor(community.category)}15)`,
-                    backgroundColor: '#1A1A1A',
-                  }}
-                >
-                  <span className="text-3xl select-none">
-                    {getCategoryEmoji(community.category)}
-                  </span>
-                </div>
-              )}
-            </div>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+        {/* Breadcrumb / Back */}
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            All Singapore communities
+          </Link>
 
-            {/* Info */}
-            <div className="flex-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <h1 className="text-2xl sm:text-3xl font-bold text-white line-clamp-2">
-                  {community.name}
-                </h1>
-                {community.isVerified && (
-                  <CheckCircle className="w-6 h-6 text-[#E83E6B]" />
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-[#666666]">
-                {community.city && (
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-4 h-4" />
-                    {community.city.name}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-white/10 text-white font-semibold rounded-full text-sm">
-                  Listed community
-                </span>
-                <span className="flex items-center gap-1">
-                  <Calendar className="w-4 h-4" />
-                  {Math.max(community._count.activities, community.eventCount)} known plans
-                </span>
-                {community.usualArea && (
-                  <span className="inline-flex items-center gap-1">
-                    <Pin className="w-4 h-4" />
-                    Usually around {community.usualArea}
-                  </span>
-                )}
-              </div>
-
-              {(community.usualSchedule || listingChips.length > 0 || community.joinPlatform) && (
-                <div className="mt-4 grid gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 sm:grid-cols-3">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#666666]">Schedule</p>
-                    <p className="mt-1 text-sm font-semibold text-white">
-                      {community.usualSchedule || 'Varies by community'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#666666]">Join</p>
-                    <p className="mt-1 text-sm font-semibold text-white">
-                      {community.joinPlatform ? formatJoinPlatform(community.joinPlatform) : 'Official link'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#666666]">Fit</p>
-                    <p className="mt-1 text-sm font-semibold text-white">
-                      {listingChips.length > 0 ? listingChips.slice(0, 2).join(' / ') : 'Open community'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {listingChips.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {listingChips.map((chip) => (
-                    <span key={chip} className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-[#CCCCCC]">
-                      {chip}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Social Links */}
-              <div className="flex items-center gap-1 mt-3">
-                {community.instagramHandle && (
-                  <a
-                    href={`https://instagram.com/${community.instagramHandle}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-10 h-10 flex items-center justify-center rounded-full text-[#666666] hover:text-pink-500 hover:bg-pink-950 transition-colors"
-                  >
-                    <Instagram className="w-5 h-5" />
-                  </a>
-                )}
-                {community.websiteUrl && (
-                  <a
-                    href={community.websiteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-10 h-10 flex items-center justify-center rounded-full text-[#666666] hover:text-[#E83E6B] hover:bg-[#17130E] transition-colors"
-                  >
-                    <Globe className="w-5 h-5" />
-                  </a>
-                )}
-                {community.communityLink && (
-                  <a
-                    href={community.communityLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-10 h-10 flex items-center justify-center rounded-full text-[#666666] hover:text-green-500 hover:bg-green-950 transition-colors"
-                  >
-                    <MessageCircle className="w-5 h-5" />
-                  </a>
-                )}
-              </div>
-            </div>
-
-            {/* Join Buttons */}
-            <div className="grid gap-2 sm:ml-auto sm:min-w-[190px]">
-              {community.communityLink && (
-                <TrackedExternalLink
-                  href={community.communityLink}
-                  event="official_join_clicked"
-                  metadata={{
-                    communitySlug: community.slug,
-                    communityName: community.name,
-                    source: 'community_detail',
-                    joinPlatform: community.joinPlatform,
-                  }}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-black transition-colors hover:bg-neutral-200"
-                  ariaLabel={`Join ${community.name} through their official group`}
-                >
-                  Join official group
-                  <ExternalLink className="h-4 w-4" />
-                </TrackedExternalLink>
-              )}
-              {community.communityLink && (
-                <JoinedCommunityButton
-                  communitySlug={community.slug}
-                  communityName={community.name}
-                  source="detail"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/12 px-4 text-sm font-bold text-white/72 transition-colors hover:border-[#E83E6B]/60 hover:bg-white/5 disabled:border-[#E83E6B]/30 disabled:text-[#E83E6B]"
-                />
-              )}
-              <JoinCommunityButton
-                communitySlug={community.slug}
-                communityName={community.name}
-                isMember={isMember}
-                isOwner={isOwner}
-                privacy={community.privacy}
-              />
-            </div>
-          </div>
-
-          {/* Share section */}
-          <CommunityShareButtons
-            communityName={community.name}
-            communitySlug={community.slug}
-          />
-
-          <ClaimCommunityButton
-            communitySlug={community.slug}
-            communityName={community.name}
-            isSeeded={community.isSeeded}
-            claimedAt={community.claimedAt?.toISOString() ?? null}
-            defaultVerificationUrl={
-              community.sourceUrl
-                ?? community.websiteUrl
-                ?? community.communityLink
-                ?? (community.instagramHandle ? `https://instagram.com/${community.instagramHandle.replace(/^@/, '')}` : null)
-            }
-          />
-
-          <div className="mt-4">
-            <CommunityWeeklyPicksForm
-              source="detail"
-              city={community.city?.name ?? 'Singapore'}
-              activityType={community.category}
-              communityName={community.name}
-              title="Want similar communities?"
-              body="Get a short weekly list of active groups with clear join paths."
-            />
-          </div>
-
-          {/* Description */}
-          {community.description && (
-            <p className="mt-6 text-[#999999] whitespace-pre-line">
-              {community.description}
-            </p>
-          )}
-
-        </div>
-      </section>
-
-      {/* Introduce Yourself (members only, first visit) */}
-      {isMember && (
-        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-          <IntroduceYourself
-            communitySlug={community.slug}
-            communityName={community.name}
-            hasIntroduced={false}
-          />
-        </section>
-      )}
-
-      {/* Announcements */}
-      {(announcements.length > 0 || isAdmin) && (
-        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-          <div className="flex items-center gap-2 mb-4">
-            <Megaphone className="w-5 h-5 text-amber-400" />
-            <h2 className="text-xl font-semibold text-white uppercase tracking-wider">From the community</h2>
-          </div>
-
-          {announcements.length > 0 ? (
-            <div className="space-y-3">
-              {announcements.map((announcement) => (
-                <div
-                  key={announcement.id}
-                  className="bg-[#1A1A1A] border border-white/10 shadow-sm rounded-xl p-4"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#0D0D0D] overflow-hidden flex-shrink-0">
-                      {announcement.sender.imageUrl ? (
-                        <Image
-                          src={announcement.sender.imageUrl}
-                          alt={announcement.sender.name || ''}
-                          width={32}
-                          height={32}
-                          className="object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center">
-                          <Users className="w-4 h-4 text-[#666666]" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium text-white">
-                          {announcement.sender.name || 'Member'}
-                        </span>
-                        <span className="text-xs text-[#666666]">
-                          {new Date(announcement.createdAt).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                          })}
-                        </span>
-                        {announcement.isPinned && (
-                          <span className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 bg-amber-950 text-amber-400 rounded">
-                            <Pin className="w-3 h-3" />
-                            Pinned
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-sm text-[#999999] whitespace-pre-line">
-                        {announcement.content}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            isAdmin && (
-              <div className="text-center py-8 bg-[#1A1A1A] border border-white/10 shadow-sm rounded-xl">
-                <Megaphone className="w-8 h-8 text-[#666666] mx-auto mb-2" />
-                <p className="text-[#666666] text-sm">Quiet for now.</p>
-              </div>
-            )
-          )}
-        </section>
-      )}
-
-      {/* Crew Chat */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        <CommunityChat
-          communitySlug={community.slug}
-          isMember={isMember}
-        />
-      </section>
-
-      {/* Moments — past session photos */}
-      {pastPhotos.length > 0 && (
-        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-          <PostSessionPhotos sessions={pastPhotos} />
-        </section>
-      )}
-
-      {/* Upcoming Events */}
-      <section id="upcoming-events" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-semibold text-white uppercase tracking-wider">What&apos;s next</h2>
-        </div>
-
-        {allUpcomingEvents.length > 0 ? (
-          <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
-            {allUpcomingEvents.map((event) => (
-              <Link
-                key={`${event.source}-${event.id}`}
-                href={event.href}
-                className="group block min-w-[200px] max-w-[240px] flex-shrink-0 bg-[#1A1A1A] border border-white/10 shadow-sm rounded-2xl overflow-hidden hover:bg-[#2A2A2A] transition-colors"
-              >
-                <div className="h-32 bg-[#0D0D0D] flex flex-col items-center justify-center">
-                  <span className="text-xs text-[#666666]">
-                    {event.date ? new Date(event.date).toLocaleDateString('en-US', { month: 'short' }) : 'TBD'}
-                  </span>
-                  <span className="text-3xl font-bold text-white">
-                    {event.date ? new Date(event.date).getDate() : '--'}
-                  </span>
-                  <span className="text-2xl mt-1">{getCategoryEmoji(community.category)}</span>
-                </div>
-                <div className="p-3">
-                  <h3 className="font-medium text-sm text-white group-hover:text-white transition-colors truncate">
-                    {event.title}
-                  </h3>
-                  {event.time && (
-                    <p className="text-xs text-[#666666] mt-1">
-                      {event.time}
-                    </p>
-                  )}
-                  {event.location && (
-                    <p className="text-xs text-[#999999] mt-0.5 flex items-center gap-1 min-w-0">
-                      <MapPin className="w-3 h-3 flex-shrink-0" />
-                      <span className="truncate">{event.location}</span>
-                    </p>
-                  )}
-                  {event.attendeeCount !== undefined && (
-                    <div className="flex items-center gap-1.5 mt-2 text-xs text-[#666666]">
-                      <Users className="w-3.5 h-3.5" />
-                      {event.attendeeCount} showing up
-                    </div>
-                  )}
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-12 bg-[#1A1A1A] border border-white/10 shadow-sm rounded-xl">
-            <Calendar className="w-10 h-10 text-[#666666] mx-auto mb-3" />
-            <p className="text-[#999999]">Nothing scheduled yet.</p>
-          </div>
-        )}
-      </section>
-
-      {/* Members */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-semibold text-white uppercase tracking-wider">The community</h2>
-          <span className="text-sm text-[#666666]">
-            {community._count.members} total
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">
+            {getCategoryLabel(community.category)} · {getRegionLabel(community.region)}
           </span>
         </div>
 
-        <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
-          {members.map((member) => (
-            <Link
-              key={member.id}
-              href={`/user/${member.user.id}`}
-              className="group flex flex-col items-center gap-1 flex-shrink-0"
-            >
-              <div className="relative">
-                <div className="w-10 h-10 rounded-full bg-[#0D0D0D] overflow-hidden ring-2 ring-[#1A1A1A] shadow-sm">
-                  {member.user.imageUrl ? (
-                    <Image
-                      src={member.user.imageUrl}
-                      alt={member.user.name || ''}
-                      width={40}
-                      height={40}
-                      className="object-cover w-full h-full"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <Users className="w-4 h-4 text-[#666666]" />
-                    </div>
-                  )}
-                </div>
-                {member.role === 'OWNER' && (
-                  <span className="absolute -bottom-1 -right-1 text-[8px] px-1 py-0.5 bg-amber-400 text-white rounded-full font-bold leading-none">Host</span>
-                )}
-                {member.role === 'ADMIN' && (
-                  <span className="absolute -bottom-1 -right-1 text-[8px] px-1 py-0.5 bg-[#E83E6B] text-white rounded-full font-bold leading-none">Admin</span>
-                )}
-              </div>
-              <span className="text-[10px] text-[#999999] group-hover:text-white/80 text-center w-12 truncate">
-                {member.user.name?.split(' ')[0] || 'Member'}
-              </span>
-              {(memberAttendance[member.user.id] ?? 0) >= 10 ? (
-                <span className="text-[8px] bg-purple-950 text-purple-400 px-1.5 py-0.5 rounded-full leading-none">OG</span>
-              ) : (memberAttendance[member.user.id] ?? 0) >= 5 ? (
-                <span className="text-[8px] bg-amber-950 text-amber-400 px-1.5 py-0.5 rounded-full leading-none">Regular</span>
-              ) : null}
-            </Link>
-          ))}
-          {community._count.members > 12 && (
-            <div className="flex flex-col items-center justify-center gap-1 flex-shrink-0">
-              <div className="w-10 h-10 rounded-full bg-[#0D0D0D] border-2 border-dashed border-[#666666] flex items-center justify-center">
-                <span className="text-xs font-medium text-[#666666]">+{community._count.members - 12}</span>
-              </div>
-              <span className="text-[10px] text-[#666666]">more</span>
-            </div>
-          )}
+        {/* Hero Cover */}
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#F6F6F5] sm:aspect-[16/9] lg:aspect-[21/9]">
+          <CommunityCover
+            src={community.coverImage}
+            name={community.name}
+            category={community.category}
+            priority
+            sizes="(max-width: 1024px) 100vw, 1152px"
+            variant="hero"
+          />
         </div>
-      </section>
 
-      {/* Community creator */}
-      {community.createdBy && (
-        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-32 md:pb-12">
-          <div className="flex items-center gap-2 text-sm text-[#666666]">
-            {community.createdBy.imageUrl && (
-              <div className="w-5 h-5 rounded-full overflow-hidden flex-shrink-0">
-                <Image
-                  src={community.createdBy.imageUrl}
-                  alt={community.createdBy.name || ''}
-                  width={20}
-                  height={20}
-                  className="object-cover"
+        {/* Two-column editorial body */}
+        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
+          <div>
+            {/* Heading & badges */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[#0A0A0A] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-white">
+                {getCategoryLabel(community.category)}
+              </span>
+              {community.beginnerFriendly && (
+                <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-medium text-[#0A0A0A]">
+                  First-timer friendly
+                </span>
+              )}
+              {community.soloFriendly && (
+                <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-medium text-[#0A0A0A]">
+                  Solo-friendly
+                </span>
+              )}
+              <span className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-[#525252]">
+                {formatPriceBadge(community.priceType)}
+              </span>
+            </div>
+
+            <h1 className="mt-4 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
+              {community.name}
+            </h1>
+
+            <p className="mt-4 text-base leading-7 text-[#404040]">{community.description}</p>
+
+            {/* Structured Decision-Ready Facts */}
+            <section className="mt-8">
+              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">
+                Before you show up
+              </h2>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <FactCard
+                  icon={<Clock className="h-4 w-4 text-[#0A0A0A]" />}
+                  label="Usual schedule"
+                  value={community.usualSchedule}
+                />
+                <FactCard
+                  icon={<MapPin className="h-4 w-4 text-[#0A0A0A]" />}
+                  label="Meeting area"
+                  value={
+                    community.meetingPoint
+                      ? `${community.meetingPoint} (${community.usualArea})`
+                      : community.usualArea
+                  }
+                />
+                <FactCard
+                  icon={<Gauge className="h-4 w-4 text-[#0A0A0A]" />}
+                  label="Pace & level"
+                  value={
+                    community.paceOrLevel ||
+                    (community.beginnerFriendly
+                      ? 'All levels — beginners welcome'
+                      : 'Check official page for pace details')
+                  }
+                />
+                <FactCard
+                  icon={<DollarSign className="h-4 w-4 text-[#0A0A0A]" />}
+                  label="Cost"
+                  value={community.priceDetails || formatPriceBadge(community.priceType)}
                 />
               </div>
+            </section>
+
+            {/* Best for & What to expect */}
+            {(community.bestFor || community.whatToExpect) && (
+              <section className="mt-8 space-y-4 border-t border-black/10 pt-8">
+                {community.bestFor && (
+                  <div className="rounded-2xl bg-[#F6F6F5] p-5">
+                    <p className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#525252]">
+                      <Users className="h-3.5 w-3.5 text-[#0A0A0A]" />
+                      Best for
+                    </p>
+                    <p className="mt-2 text-sm leading-6 text-[#171717]">{community.bestFor}</p>
+                  </div>
+                )}
+
+                {community.whatToExpect && (
+                  <div className="rounded-2xl border border-black/10 bg-white p-5">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">
+                      What to expect on your first session
+                    </p>
+                    <p className="mt-2 text-sm leading-6 text-[#404040]">
+                      {community.whatToExpect}
+                    </p>
+                  </div>
+                )}
+              </section>
             )}
-            <span>
-              Started by{' '}
-              <span className="text-[#999999] font-medium">
-                {community.createdBy.name || community.createdBy.username}
-              </span>
-              {community.createdBy.isVerified && (
-                <CheckCircle className="w-3.5 h-3.5 text-[#E83E6B] inline ml-1" />
-              )}
-            </span>
-          </div>
-        </section>
-      )}
-      {community.communityLink && (
-        <MobileCommunityStickyActions
-          href={community.communityLink}
-          communitySlug={community.slug}
-          communityName={community.name}
-          joinPlatform={community.joinPlatform}
-        />
-      )}
-      <ProductNav active="explore" />
-    </div>
-  )
-}
 
-function SeedCommunityPage({ community }: { community: CommunityDirectorySeed }) {
-  const heroImage = community.coverImage || getCategoryFallbackImage(community.category)
-  const similarCommunities = getPublicCommunitySeeds()
-    .filter((item) => item.slug !== community.slug && item.category === community.category)
-    .slice(0, 4)
-  const verifiedDate = new Date(community.lastVerifiedAt).toLocaleDateString('en-SG', {
-    day: 'numeric', month: 'short', year: 'numeric',
-  })
-
-  return (
-    <div className="min-h-screen bg-[#F8F4EA] pb-28 text-[#17130E] md:pb-0">
-      <CommunityViewTracker
-        communitySlug={community.slug}
-        communityName={community.name}
-        source="detail"
-      />
-      <header className="sticky top-0 z-50 border-b border-black/10 bg-[#F8F4EA]/92 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link
-            href="/"
-            className="flex min-h-11 items-center gap-2 text-sm font-semibold text-black/60 transition-colors hover:text-black"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Directory
-          </Link>
-          <Link href="/" className="font-sans text-xl font-bold">
-            sweatbuddies
-          </Link>
-          <ShareButton />
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-5 sm:px-6 md:pt-8 lg:px-8">
-        <section className="overflow-hidden rounded-[2rem] border border-black/10 bg-white shadow-sm">
-          <div className="relative min-h-[260px] overflow-hidden sm:min-h-[390px]">
-            <Image
-              src={heroImage}
-              alt={`${community.name} community`}
-              fill
-              sizes="(min-width: 1024px) 1024px, 100vw"
-              className="object-cover"
-              unoptimized={!heroImage.startsWith('/')}
-              priority
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/18 to-transparent" />
-            <div className="absolute bottom-6 left-5 right-5 sm:left-8 sm:right-8">
-              <div className="mb-3 flex flex-wrap gap-2 text-white">
-                <span className="rounded-full bg-black/55 px-3 py-1 text-[11px] font-bold backdrop-blur">
-                  {getCategoryEmoji(community.category)} {community.category.replace(/_/g, ' ')}
-                </span>
-                <span className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#17130E]">
-                  <CheckCircle className="mr-1 inline h-3.5 w-3.5 text-[#E83E6B]" /> Verified from official source
-                </span>
-              </div>
-              <h1 className="max-w-3xl text-3xl font-bold tracking-tight text-white sm:text-5xl">
-                {community.name}
-              </h1>
-            </div>
-          </div>
-
-          <div className="grid gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div>
-              <p className="max-w-2xl text-base leading-7 text-black/65">{community.description}</p>
-              <h2 className="mt-7 text-xl font-bold text-[#17130E]">What to know before you go</h2>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                <DirectoryFact label="Usually around" value={community.usualArea} />
-                <DirectoryFact label="Usual schedule" value={community.usualSchedule} />
-                <DirectoryFact label="How to join" value={`Join on ${formatJoinPlatform(community.joinPlatform)}`} />
-              </div>
-
-              <div className="mt-4 rounded-2xl bg-[#F8F4EA] p-5">
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#E83E6B]">Best for</p>
-                <p className="mt-2 text-sm leading-6 text-black/70">
-                  {community.bestFor}
+            {/* Verification & report footer */}
+            <section className="mt-8 flex flex-col gap-3 border-t border-black/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2 text-xs text-[#525252]">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0A0A0A]" />
+                <p>
+                  Verified from{' '}
+                  <span className="font-medium text-[#0A0A0A]">
+                    {community.sourceLabel.toLowerCase()}
+                  </span>{' '}
+                  on {formatVerifiedFullDate(community.lastVerifiedAt)}. Schedules can shift—check
+                  the official link before heading down.
                 </p>
               </div>
+              <div className="shrink-0">
+                <ReportOutdatedTrigger slug={community.slug} name={community.name} />
+              </div>
+            </section>
+          </div>
 
-              <div className="mt-4 flex flex-wrap gap-2">
-                {community.beginnerFriendly && <DecisionChip label="Beginner-friendly" />}
-                {community.soloFriendly && <DecisionChip label="Solo-friendly" />}
-                <DecisionChip label={formatPriceType(community.priceType)} />
-                {community.vibeTags.slice(0, 5).map((tag) => (
-                  <DecisionChip key={tag} label={tag.replace(/_/g, ' ')} />
+          {/* Right Sticky Action Column (Desktop) */}
+          <aside className="hidden lg:block">
+            <div className="sticky top-24 rounded-2xl border border-black/10 bg-white p-6 shadow-[0_8px_30px_rgba(10,10,10,0.06)]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">
+                How to join
+              </p>
+              <p className="mt-2 text-sm leading-6 text-[#404040]">
+                Go directly to {community.name}&apos;s official{' '}
+                {formatJoinPlatform(community.joinPlatform).toLowerCase()} for their latest meetup
+                times and announcements.
+              </p>
+
+              <div className="mt-5 space-y-2.5">
+                <a
+                  href={community.primaryJoinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-85"
+                >
+                  <span>Join via {formatJoinPlatform(community.joinPlatform)}</span>
+                  <ArrowUpRight className="h-4 w-4" />
+                </a>
+
+                <DetailSaveButton slug={community.slug} name={community.name} />
+              </div>
+
+              {secondaryLinks.length > 0 && (
+                <div className="mt-6 border-t border-black/10 pt-5">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+                    More official links
+                  </p>
+                  <ul className="mt-3 space-y-2">
+                    {secondaryLinks.map((link) => (
+                      <li key={link.href}>
+                        <a
+                          href={link.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#0A0A0A] underline-offset-4 hover:underline"
+                        >
+                          <span>{link.label}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5 text-[#737373]" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="mt-6 border-t border-black/10 pt-4 text-xs text-[#737373]">
+                Run this community?{' '}
+                <Link
+                  href={`/submit?mode=update&club=${encodeURIComponent(community.slug)}`}
+                  className="font-semibold text-[#0A0A0A] underline underline-offset-4"
+                >
+                  Request an update
+                </Link>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        {/* Mobile Secondary Links + Organizer Update */}
+        <div className="mt-8 rounded-2xl border border-black/10 bg-[#F6F6F5] p-5 lg:hidden">
+          {secondaryLinks.length > 0 && (
+            <div className="mb-4">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+                Official links
+              </p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {secondaryLinks.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full border border-black/15 bg-white px-3 py-1.5 text-xs font-semibold text-[#0A0A0A]"
+                  >
+                    {link.label}
+                    <ArrowUpRight className="h-3 w-3" />
+                  </a>
                 ))}
               </div>
-
-              <div className="mt-6 flex items-start gap-2 border-t border-black/10 pt-5 text-sm leading-6 text-black/55">
-                <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#E83E6B]" />
-                <p>Verified from {community.sourceLabel.toLowerCase()} on {verifiedDate}. Check the official page before travelling because schedules can change.</p>
-              </div>
             </div>
+          )}
+          <p className="text-xs text-[#525252]">
+            Run this community?{' '}
+            <Link
+              href={`/submit?mode=update&club=${encodeURIComponent(community.slug)}`}
+              className="font-semibold text-[#0A0A0A] underline underline-offset-4"
+            >
+              Request an update
+            </Link>
+          </p>
+        </div>
 
-            <aside className="space-y-3 max-md:hidden">
-              <div className="rounded-2xl bg-[#F8F4EA] p-4">
-                <p className="text-sm font-bold">Ready to join?</p>
-                <p className="mt-1 text-xs leading-5 text-black/55">Continue to the community&apos;s official page for current details.</p>
+        {/* Similar communities */}
+        {similar.length > 0 && (
+          <section className="mt-16 border-t border-black/10 pb-16 pt-12">
+            <div className="mb-6 flex items-end justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight text-[#0A0A0A]">
+                  Similar communities in Singapore
+                </h2>
+                <p className="mt-1 text-sm text-[#525252]">
+                  More verified groups worth comparing before you pick one.
+                </p>
               </div>
-              <TrackedExternalLink
-                href={community.communityLink}
-                event="official_join_clicked"
-                metadata={{
-                  communitySlug: community.slug,
-                  communityName: community.name,
-                  source: 'community_detail',
-                  joinPlatform: community.joinPlatform,
-                }}
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#E83E6B] px-4 text-sm font-bold text-white transition-opacity hover:opacity-90"
-                ariaLabel={`Join ${community.name} through the official link`}
-              >
-                Join on official website
-                <OfficialJoinIcon />
-              </TrackedExternalLink>
-
-              <SaveCommunityButton
-                communitySlug={community.slug}
-                communityName={community.name}
-                source="detail"
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-black/15 px-4 text-sm font-bold transition-colors hover:border-[#E83E6B] hover:bg-[#FDEBF0]"
-              />
-              <details className="rounded-2xl border border-black/10 bg-white px-4 py-3 text-sm">
-                <summary className="cursor-pointer font-semibold text-black/60">Listing options</summary>
-                <div className="mt-3 grid gap-2">
-                  <JoinedCommunityButton communitySlug={community.slug} communityName={community.name} source="detail" className="min-h-11 rounded-full border border-black/10 px-3 font-semibold" />
-                  <ReportOutdatedButton communitySlug={community.slug} communityName={community.name} className="min-h-11 rounded-full border border-black/10 px-3 font-semibold" />
-                  <DirectoryClaimIntentLink href="/communities/nominate" communitySlug={community.slug} communityName={community.name} className="inline-flex min-h-11 items-center justify-center rounded-full border border-black/10 px-3 font-semibold" />
-                </div>
-              </details>
-            </aside>
-          </div>
-        </section>
-
-        {similarCommunities.length > 0 && (
-          <section className="mt-10">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-xl font-bold text-[#17130E]">
-                Similar communities
-              </h2>
               <Link
-                href={`/explore?city=${community.citySlug}`}
-                className="text-sm font-bold text-[#E83E6B] hover:underline"
+                href={`/?category=${community.category}`}
+                className="text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
               >
-                View directory
+                View all
               </Link>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {similarCommunities.map((item) => (
-                <Link
-                  key={item.slug}
-                  href={`/communities/${item.slug}`}
-                  className="rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-[#E83E6B]"
-                >
-                  <p className="text-sm font-bold">{item.name}</p>
-                  <p className="mt-1 text-xs leading-5 text-black/50">{item.usualArea}</p>
-                  <p className="mt-3 line-clamp-2 text-xs leading-5 text-black/65">{item.bestFor}</p>
-                </Link>
+            <div className="grid gap-x-6 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+              {similar.map((item) => (
+                <CommunityCard key={item.slug} community={item} />
               ))}
             </div>
           </section>
         )}
       </main>
-      <MobileCommunityStickyActions
-        href={community.communityLink}
-        communitySlug={community.slug}
-        communityName={community.name}
+
+      <MobileDetailStickyBar
+        slug={community.slug}
+        name={community.name}
+        joinUrl={community.primaryJoinUrl}
         joinPlatform={community.joinPlatform}
       />
+
+      <SiteFooter />
     </div>
   )
 }
 
-function DirectoryFact({ label, value }: { label: string; value: string }) {
+function FactCard({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode
+  label: string
+  value: string
+}) {
   return (
     <div className="rounded-2xl border border-black/10 bg-white p-4">
-      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-black/45">
-        {label}
-      </p>
-      <p className="mt-2 text-sm font-bold leading-5">{value}</p>
+      <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+        {icon}
+        <span>{label}</span>
+      </div>
+      <p className="mt-2 text-sm font-medium leading-snug text-[#0A0A0A]">{value}</p>
     </div>
   )
-}
-
-function DecisionChip({ label }: { label: string }) {
-  return (
-    <span className="rounded-full bg-[#F8F4EA] px-3 py-1 text-xs font-semibold capitalize text-black/70">
-      {label}
-    </span>
-  )
-}
-
-function formatJoinPlatform(value: string): string {
-  return value.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())
-}
-
-function formatPriceType(value: string): string {
-  const normalized = value.toLowerCase()
-  if (normalized === 'free') return 'Mostly free'
-  if (normalized === 'paid') return 'Mostly paid'
-  if (normalized === 'mixed' || normalized === 'free_paid') return 'Free + paid'
-  if (normalized === 'membership') return 'Membership'
-  if (normalized === 'charity') return 'Charity'
-  if (normalized === 'pay_what_you_can') return 'Pay what you can'
-  return normalized.replace(/_/g, ' ')
 }

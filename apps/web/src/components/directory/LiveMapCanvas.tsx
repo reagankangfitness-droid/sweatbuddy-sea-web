@@ -10,7 +10,11 @@ import maplibregl, {
 import { Loader2, RefreshCw } from 'lucide-react'
 import type { DirectoryCommunity } from '@/lib/directory'
 import { SINGAPORE_CENTER } from '@/lib/directory-constants'
-import { getEventTimeInfo, type LiveMapEvent } from '@/lib/live-map'
+import {
+  getEventTimeInfo,
+  type LiveMapBounds,
+  type LiveMapEvent,
+} from '@/lib/live-map'
 
 const STYLE_URL =
   process.env.NEXT_PUBLIC_OPENFREEMAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron'
@@ -25,16 +29,27 @@ export interface UserCoordinates {
   lng: number
 }
 
+export interface MapCameraTarget {
+  lat: number
+  lng: number
+  zoom: number
+  key: number
+}
+
 interface LiveMapCanvasProps {
   mode: 'live' | 'clubs'
   liveEvents: LiveMapEvent[]
   communities: DirectoryCommunity[]
   selectedId: string | null
   hoveredId: string | null
+  rippledId: string | null
   onSelect: (id: string | null) => void
   onHover?: (id: string | null) => void
+  onUserViewportChange?: (bounds: LiveMapBounds) => void
   userLocation: UserCoordinates | null
   flyToUserKey: number
+  flyToTarget: MapCameraTarget | null
+  disableAutoFit?: boolean
   nowMs: number
   className?: string
 }
@@ -135,9 +150,9 @@ function applyDaylightEditorialStyle(map: MapLibreMap) {
 
 function getCameraPadding() {
   if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-    return { top: 96, right: 64, bottom: 72, left: 430 }
+    return { top: 112, right: 64, bottom: 96, left: 430 }
   }
-  return { top: 88, right: 44, bottom: 44, left: 44 }
+  return { top: 94, right: 44, bottom: 48, left: 44 }
 }
 
 export function LiveMapCanvas({
@@ -146,26 +161,33 @@ export function LiveMapCanvas({
   communities,
   selectedId,
   hoveredId,
+  rippledId,
   onSelect,
   onHover,
+  onUserViewportChange,
   userLocation,
   flyToUserKey,
+  flyToTarget,
+  disableAutoFit = false,
   nowMs,
   className = '',
 }: LiveMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
-  const markersRef = useRef<Map<string, { marker: Marker; button: HTMLButtonElement; isToday: boolean }>>(
-    new Map(),
-  )
+  const markersRef = useRef<
+    Map<string, { marker: Marker; button: HTMLButtonElement; isToday: boolean }>
+  >(new Map())
   const userMarkerRef = useRef<Marker | null>(null)
   const onSelectRef = useRef(onSelect)
   const onHoverRef = useRef(onHover)
+  const onViewportRef = useRef(onUserViewportChange)
+  const programmaticMoveRef = useRef(false)
   const [mapReady, setMapReady] = useState(false)
   const [mapError, setMapError] = useState<string | null>(null)
 
   onSelectRef.current = onSelect
   onHoverRef.current = onHover
+  onViewportRef.current = onUserViewportChange
 
   // Initialize MapLibre once
   useEffect(() => {
@@ -209,6 +231,23 @@ export function LiveMapCanvas({
       }
     })
 
+    const emitBoundsIfUser = () => {
+      if (programmaticMoveRef.current) {
+        programmaticMoveRef.current = false
+        return
+      }
+      const b = map.getBounds()
+      onViewportRef.current?.({
+        north: b.getNorth(),
+        south: b.getSouth(),
+        east: b.getEast(),
+        west: b.getWest(),
+      })
+    }
+
+    map.on('dragend', emitBoundsIfUser)
+    map.on('zoomend', emitBoundsIfUser)
+
     const markers = markersRef.current
     const resizeObserver = new ResizeObserver(() => {
       map.resize()
@@ -228,13 +267,27 @@ export function LiveMapCanvas({
     }
   }, [])
 
-  // Stable key for camera fitting when the visible pin set changes
-  const pinSetSignature = useMemo(() => {
+  // Stable key for marker DOM rebuild (includes live headcounts/beacons so badges refresh cleanly)
+  const pinDataSignature = useMemo(() => {
+    if (mode === 'live') {
+      return `live:${liveEvents
+        .map(
+          (e) =>
+            `${e.id}:${e.confirmedRsvpCount + e.pulseCount}:${e.spotsLeft ?? ''}:${e.latestBeacon?.status ?? ''}`,
+        )
+        .join('|')}`
+    }
+    return `clubs:${communities.map((c) => c.slug).join('|')}`
+  }, [mode, liveEvents, communities])
+
+  // Separate ID-only signature so updating a pulse count doesn't jank camera zoom
+  const pinIdsSignature = useMemo(() => {
     if (mode === 'live') {
       return `live:${liveEvents.map((e) => e.id).join('|')}`
     }
     return `clubs:${communities.map((c) => c.slug).join('|')}`
   }, [mode, liveEvents, communities])
+  const lastFittedIdsRef = useRef<string>('')
 
   // Render live event markers or club markers
   useEffect(() => {
@@ -252,6 +305,12 @@ export function LiveMapCanvas({
     if (mode === 'live') {
       for (const item of liveEvents) {
         const info = getEventTimeInfo(item.startsAtIso, nowMs)
+        const totalGoing = item.confirmedRsvpCount + item.pulseCount
+        const hasUrgentSpots =
+          item.spotsLeft !== null && item.spotsLeft > 0 && item.spotsLeft <= 5
+        const isAmberBeacon =
+          item.latestBeacon?.status === 'SHELTERED' || item.latestBeacon?.status === 'DELAYED'
+
         const button = document.createElement('button')
         button.type = 'button'
         button.className = info.isLivePulse
@@ -259,9 +318,11 @@ export function LiveMapCanvas({
           : 'sb-live-pin'
         button.setAttribute('aria-label', `${item.clubName}: ${item.title} (${info.relativeLabel})`)
 
-        if (info.isLivePulse) {
+        if (info.isLivePulse || item.latestBeacon) {
           const dot = document.createElement('span')
-          dot.className = 'sb-live-pin__dot'
+          dot.className = isAmberBeacon
+            ? 'sb-live-pin__dot sb-live-pin__dot--amber'
+            : 'sb-live-pin__dot'
           dot.setAttribute('aria-hidden', 'true')
           button.appendChild(dot)
         }
@@ -269,6 +330,18 @@ export function LiveMapCanvas({
         const compact = document.createElement('span')
         compact.textContent = info.compactPinLabel
         button.appendChild(compact)
+
+        if (hasUrgentSpots) {
+          const meta = document.createElement('span')
+          meta.className = 'sb-live-pin__meta sb-live-pin__meta--urgent'
+          meta.textContent = `${item.spotsLeft} left`
+          button.appendChild(meta)
+        } else if (totalGoing > 0) {
+          const meta = document.createElement('span')
+          meta.className = 'sb-live-pin__meta'
+          meta.textContent = `${totalGoing}`
+          button.appendChild(meta)
+        }
 
         const full = document.createElement('span')
         full.className = 'sb-live-pin__full'
@@ -286,7 +359,11 @@ export function LiveMapCanvas({
           .setLngLat([item.longitude, item.latitude])
           .addTo(map)
 
-        marker.getElement().style.zIndex = info.isLivePulse ? '20' : '10'
+        marker.getElement().style.zIndex = info.isLivePulse
+          ? '20'
+          : hasUrgentSpots || totalGoing > 0
+            ? '15'
+            : '10'
         markersRef.current.set(item.id, { marker, button, isToday: info.isLivePulse })
         bounds.extend([item.longitude, item.latitude])
         count++
@@ -321,7 +398,14 @@ export function LiveMapCanvas({
       }
     }
 
-    if (count > 0 && !userLocation) {
+    if (
+      count > 0 &&
+      !userLocation &&
+      !disableAutoFit &&
+      lastFittedIdsRef.current !== pinIdsSignature
+    ) {
+      lastFittedIdsRef.current = pinIdsSignature
+      programmaticMoveRef.current = true
       if (count === 1) {
         const center = bounds.getCenter()
         map.easeTo({
@@ -339,24 +423,26 @@ export function LiveMapCanvas({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, pinSetSignature])
+  }, [mapReady, pinDataSignature])
 
-  // Sync hovered & selected pin highlight + gentle pan to selected
+  // Sync hovered, selected & ripple highlight
   useEffect(() => {
     const map = mapRef.current
     for (const [id, entry] of markersRef.current.entries()) {
       const isSelected = id === selectedId
       const isHovered = id === hoveredId
+      const isRippled = id === rippledId
 
       if (mode === 'live') {
         entry.button.classList.toggle('sb-live-pin--selected', isSelected)
         entry.button.classList.toggle('sb-live-pin--hovered', isHovered && !isSelected)
+        entry.button.classList.toggle('sb-live-pin--rippled', isRippled)
       } else {
         entry.button.classList.toggle('sb-pin-btn--selected', isSelected)
         entry.button.classList.toggle('sb-pin-btn--hovered', isHovered && !isSelected)
       }
 
-      entry.marker.getElement().style.zIndex = isSelected
+      entry.marker.getElement().style.zIndex = isSelected || isRippled
         ? '45'
         : isHovered
           ? '35'
@@ -369,6 +455,7 @@ export function LiveMapCanvas({
       const target = markersRef.current.get(selectedId)
       if (target) {
         const lngLat = target.marker.getLngLat()
+        programmaticMoveRef.current = true
         map.easeTo({
           center: [lngLat.lng, lngLat.lat],
           zoom: Math.max(map.getZoom(), 13.2),
@@ -377,7 +464,20 @@ export function LiveMapCanvas({
         })
       }
     }
-  }, [selectedId, hoveredId, mode])
+  }, [selectedId, hoveredId, rippledId, mode])
+
+  // Corridor quick-jump flyTo
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !mapReady || !flyToTarget) return
+    programmaticMoveRef.current = true
+    map.flyTo({
+      center: [flyToTarget.lng, flyToTarget.lat],
+      zoom: flyToTarget.zoom,
+      padding: getCameraPadding(),
+      duration: 650,
+    })
+  }, [mapReady, flyToTarget])
 
   // User GPS pulsing dot + flyTo on Near Me click
   useEffect(() => {
@@ -396,6 +496,7 @@ export function LiveMapCanvas({
         .addTo(map)
       userMarkerRef.current.getElement().style.zIndex = '30'
 
+      programmaticMoveRef.current = true
       map.flyTo({
         center: [userLocation.lng, userLocation.lat],
         zoom: 13.4,

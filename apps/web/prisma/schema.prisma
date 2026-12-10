@@ -4107,3 +4107,33 @@ model EventRsvp {
   @@index([hostedEventId, email])
   @@map("event_rsvps")
 }
+
+// =====================================================
+// LIVE MAP INTERACTIVITY (1-Tap "I'm going" & Weather Beacons)
+// =====================================================
+
+model SessionPulse {
+  id            String   @id @default(cuid())
+  occurrenceKey String   @map("occurrence_key") @db.VarChar(200)
+  visitorToken  String   @map("visitor_token") @db.VarChar(80)
+  firstName     String   @map("first_name") @db.VarChar(60)
+  goingSolo     Boolean  @default(false) @map("going_solo")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@unique([occurrenceKey, visitorToken])
+  @@index([occurrenceKey])
+  @@map("session_pulses")
+}
+
+model SessionStatusBeacon {
+  id            String   @id @default(cuid())
+  occurrenceKey String   @map("occurrence_key") @db.VarChar(200)
+  status        String   @db.VarChar(30) // ON_DRY | SHELTERED | DELAYED
+  note          String?  @db.VarChar(160)
+  reportedBy    String   @map("reported_by") @db.VarChar(60)
+  visitorToken  String   @map("visitor_token") @db.VarChar(80)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([occurrenceKey, createdAt])
+  @@map("session_status_beacons")
+}

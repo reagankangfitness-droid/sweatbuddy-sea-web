@@ -5,8 +5,10 @@ import {
   formatDistanceKm,
   getEventTimeInfo,
   haversineKm,
+  isWithinBounds,
   matchesTimeFilter,
   resolveSgVenueCoordinates,
+  SG_CORRIDORS,
 } from '@/lib/live-map'
 import type { SessionOccurrence } from '@/lib/weekly-sessions'
 
@@ -152,5 +154,61 @@ describe('Live Singapore map helpers', () => {
     expect(events[1]?.hostedEventSlug).toBe('ecp-pilates-xyz1')
     expect(events[1]?.isFull).toBe(true)
     expect(events[1]?.waitlistCount).toBe(2)
+  })
+
+  it('hydrates live pulse counts, beacons, and filters coordinates by map bounds', () => {
+    const occ: SessionOccurrence = {
+      id: 'sess-2',
+      slug: 'running-department',
+      kind: 'RECURRING',
+      date: '2026-12-10',
+      start: '19:00',
+      title: 'Evening 5K',
+      place: 'Marina Barrage',
+      startsAt: new Date('2026-12-10T11:00:00.000Z'),
+    }
+
+    const events = buildLiveMapEvents({
+      occurrences: [occ],
+      communities: [SAMPLE_CLUB],
+      hostedEvents: [],
+      pulsesByKey: {
+        'sess-2-2026-12-10': {
+          pulseCount: 5,
+          soloCount: 2,
+          recentNames: ['Alex', 'Jamie'],
+        },
+      },
+      beaconsByKey: {
+        'sess-2-2026-12-10': {
+          status: 'ON_DRY',
+          note: 'Clear skies at Barrage',
+          reportedBy: 'Alex',
+          createdAt: '2026-12-10T10:30:00.000Z',
+        },
+      },
+    })
+
+    expect(events[0]?.pulseCount).toBe(5)
+    expect(events[0]?.soloCount).toBe(2)
+    expect(events[0]?.latestBeacon?.status).toBe('ON_DRY')
+
+    const marina = SG_CORRIDORS.find((c) => c.slug === 'marina-bay')!
+    expect(
+      isWithinBounds(marina.lat, marina.lng, {
+        north: 1.32,
+        south: 1.25,
+        east: 103.9,
+        west: 103.82,
+      }),
+    ).toBe(true)
+    expect(
+      isWithinBounds(1.42, 103.75, {
+        north: 1.32,
+        south: 1.25,
+        east: 103.9,
+        west: 103.82,
+      }),
+    ).toBe(false)
   })
 })

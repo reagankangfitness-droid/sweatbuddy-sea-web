@@ -11,6 +11,51 @@ import {
 
 export type LiveTimeFilter = 'all' | 'today' | 'tomorrow' | 'weekend'
 
+export type LiveBeaconStatus = 'ON_DRY' | 'SHELTERED' | 'DELAYED'
+
+export interface LiveStatusBeacon {
+  status: LiveBeaconStatus
+  note: string | null
+  reportedBy: string
+  createdAt: string
+}
+
+export interface LivePulseSummary {
+  pulseCount: number
+  soloCount: number
+  recentNames: string[]
+}
+
+export interface LiveMapBounds {
+  north: number
+  south: number
+  east: number
+  west: number
+}
+
+export interface SgCorridor {
+  slug: string
+  label: string
+  lat: number
+  lng: number
+  zoom: number
+}
+
+export const SG_CORRIDORS: SgCorridor[] = [
+  { slug: 'marina-bay', label: 'Marina Bay', lat: 1.2834, lng: 103.8607, zoom: 13.6 },
+  { slug: 'east-coast', label: 'East Coast', lat: 1.3008, lng: 103.912, zoom: 13.3 },
+  { slug: 'kallang', label: 'Kallang', lat: 1.3055, lng: 103.8732, zoom: 13.8 },
+  { slug: 'cbd', label: 'CBD / River', lat: 1.2845, lng: 103.8475, zoom: 13.8 },
+  { slug: 'macritchie', label: 'MacRitchie', lat: 1.3446, lng: 103.8198, zoom: 13.3 },
+  { slug: 'sentosa', label: 'Sentosa', lat: 1.2542, lng: 103.8226, zoom: 13.6 },
+  { slug: 'west', label: 'West', lat: 1.318, lng: 103.758, zoom: 12.8 },
+  { slug: 'punggol', label: 'North-East', lat: 1.384, lng: 103.896, zoom: 12.9 },
+]
+
+export function isWithinBounds(lat: number, lng: number, bounds: LiveMapBounds): boolean {
+  return lat <= bounds.north && lat >= bounds.south && lng <= bounds.east && lng >= bounds.west
+}
+
 export interface LiveMapEvent {
   id: string
   /** 'hosted' = native /e/[slug], 'directory' = club session or ingested event */
@@ -40,6 +85,12 @@ export interface LiveMapEvent {
   externalUrl: string | null
   joinPlatform: string | null
   isOneOff: boolean
+  /** Live interactive signals */
+  confirmedRsvpCount: number
+  pulseCount: number
+  soloCount: number
+  recentNames: string[]
+  latestBeacon: LiveStatusBeacon | null
 }
 
 export interface RawUpcomingHostedEvent {
@@ -264,8 +315,10 @@ export function buildLiveMapEvents(params: {
   occurrences: SessionOccurrence[]
   communities: DirectoryCommunity[]
   hostedEvents: RawUpcomingHostedEvent[]
+  pulsesByKey?: Record<string, LivePulseSummary>
+  beaconsByKey?: Record<string, LiveStatusBeacon>
 }): LiveMapEvent[] {
-  const { occurrences, communities, hostedEvents } = params
+  const { occurrences, communities, hostedEvents, pulsesByKey = {}, beaconsByKey = {} } = params
   const communityBySlug = new Map(communities.map((c) => [c.slug, c]))
   const hostedById = new Map(hostedEvents.map((e) => [e.id, e]))
   const includedHostedIds = new Set<string>()
@@ -297,8 +350,12 @@ export function buildLiveMapEvents(params: {
     const spotsLeft =
       capacity !== null && capacity > 0 ? Math.max(0, capacity - activeCount) : null
 
+    const occKey = `${occ.id}-${occ.date}`
+    const pulse = pulsesByKey[occKey]
+    const beacon = beaconsByKey[occKey] ?? null
+
     events.push({
-      id: `${occ.id}-${occ.date}`,
+      id: occKey,
       source: bridgedHosted || occ.hostedEventSlug ? 'hosted' : 'directory',
       title: occ.title || club?.name || occ.hostName || 'Community Session',
       clubName: club?.name || occ.hostName || 'Singapore Community',
@@ -325,6 +382,11 @@ export function buildLiveMapEvents(params: {
       externalUrl: occ.eventUrl ?? club?.primaryJoinUrl ?? null,
       joinPlatform: occ.eventUrl ? inferPlatformFromUrl(occ.eventUrl) : club?.joinPlatform ?? null,
       isOneOff: occ.kind === 'ONE_OFF',
+      confirmedRsvpCount: bridgedHosted?.confirmedCount ?? 0,
+      pulseCount: pulse?.pulseCount ?? 0,
+      soloCount: pulse?.soloCount ?? 0,
+      recentNames: pulse?.recentNames ?? [],
+      latestBeacon: beacon,
     })
   }
 
@@ -348,8 +410,12 @@ export function buildLiveMapEvents(params: {
         ? Math.max(0, hosted.capacity - activeCount)
         : null
 
+    const hostedKey = `hosted-${hosted.id}`
+    const pulse = pulsesByKey[hostedKey]
+    const beacon = beaconsByKey[hostedKey] ?? null
+
     events.push({
-      id: `hosted-${hosted.id}`,
+      id: hostedKey,
       source: 'hosted',
       title: hosted.title,
       clubName: club?.name || hosted.hostName,
@@ -373,6 +439,11 @@ export function buildLiveMapEvents(params: {
       externalUrl: null,
       joinPlatform: 'sweatbuddies',
       isOneOff: true,
+      confirmedRsvpCount: hosted.confirmedCount,
+      pulseCount: pulse?.pulseCount ?? 0,
+      soloCount: pulse?.soloCount ?? 0,
+      recentNames: pulse?.recentNames ?? [],
+      latestBeacon: beacon,
     })
   }
 

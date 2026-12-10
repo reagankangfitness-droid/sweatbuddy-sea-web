@@ -6,13 +6,20 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronUp,
   Clock,
+  CloudRain,
+  Hand,
   LocateFixed,
   MapPin,
+  Pause,
+  Play,
   Plus,
+  Radio,
   Search,
+  Sun,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -28,17 +35,33 @@ import {
   formatDistanceKm,
   getEventTimeInfo,
   haversineKm,
+  isWithinBounds,
   matchesTimeFilter,
+  SG_CORRIDORS,
+  type LiveBeaconStatus,
+  type LiveMapBounds,
   type LiveMapEvent,
+  type LiveStatusBeacon,
   type LiveTimeFilter,
 } from '@/lib/live-map'
 import { CommunityCover } from '@/components/directory/CommunityCover'
-import { LiveMapCanvas, type UserCoordinates } from '@/components/directory/LiveMapCanvas'
+import {
+  LiveMapCanvas,
+  type MapCameraTarget,
+  type UserCoordinates,
+} from '@/components/directory/LiveMapCanvas'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 
+export interface ScrubberDay {
+  date: string
+  label: string
+  subLabel: string
+}
+
 interface LiveRadarHomeProps {
   liveEvents: LiveMapEvent[]
+  scrubberDays: ScrubberDay[]
   communities: DirectoryCommunity[]
   serverNowMs: number
   initialMode?: 'live' | 'clubs'
@@ -51,8 +74,51 @@ interface LiveRadarHomeProps {
   initialFree?: boolean
 }
 
+const VISITOR_TOKEN_KEY = 'sb_visitor_token'
+const VISITOR_NAME_KEY = 'sb_visitor_name'
+const MY_PULSES_KEY = 'sb_my_pulses'
+
+function getOrCreateVisitorToken(): string {
+  try {
+    const existing = window.localStorage.getItem(VISITOR_TOKEN_KEY)
+    if (existing && existing.length >= 8) return existing
+    const created = `sbv_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`
+    window.localStorage.setItem(VISITOR_TOKEN_KEY, created)
+    return created
+  } catch {
+    return `sbv_${Date.now().toString(36)}`
+  }
+}
+
+function formatBeaconMeta(beacon: LiveStatusBeacon, nowMs: number) {
+  const minsAgo = Math.max(0, Math.round((nowMs - new Date(beacon.createdAt).getTime()) / 60_000))
+  const agoLabel =
+    minsAgo < 2 ? 'just now' : minsAgo < 60 ? `${minsAgo}m ago` : `${Math.floor(minsAgo / 60)}h ago`
+
+  if (beacon.status === 'ON_DRY') {
+    return {
+      label: 'Dry & On',
+      tone: 'emerald' as const,
+      agoLabel,
+    }
+  }
+  if (beacon.status === 'SHELTERED') {
+    return {
+      label: 'Moved to shelter',
+      tone: 'amber' as const,
+      agoLabel,
+    }
+  }
+  return {
+    label: 'Delayed 15m',
+    tone: 'amber' as const,
+    agoLabel,
+  }
+}
+
 export function LiveRadarHome({
-  liveEvents,
+  liveEvents: initialLiveEvents,
+  scrubberDays,
   communities,
   serverNowMs,
   initialMode = 'live',
@@ -64,8 +130,11 @@ export function LiveRadarHome({
   initialSolo = false,
   initialFree = false,
 }: LiveRadarHomeProps) {
+  const [eventsState, setEventsState] = useState<LiveMapEvent[]>(initialLiveEvents)
   const [mode, setMode] = useState<'live' | 'clubs'>(initialMode)
   const [timeFilter, setTimeFilter] = useState<LiveTimeFilter>('all')
+  const [scrubberDate, setScrubberDate] = useState<string | null>(null)
+  const [isPlayingScrubber, setIsPlayingScrubber] = useState(false)
   const [category, setCategory] = useState<string | null>(initialCategory)
   const [query, setQuery] = useState(initialQuery)
 
@@ -75,13 +144,51 @@ export function LiveRadarHome({
   const [solo, setSolo] = useState(initialSolo)
   const [free, setFree] = useState(initialFree)
 
+  // Map interactivity state
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const [rippledId, setRippledId] = useState<string | null>(null)
+  const [activeCorridor, setActiveCorridor] = useState<string | null>(null)
+  const [flyToTarget, setFlyToTarget] = useState<MapCameraTarget | null>(null)
+  const [pendingViewportBounds, setPendingViewportBounds] = useState<LiveMapBounds | null>(null)
+  const [activeBounds, setActiveBounds] = useState<LiveMapBounds | null>(null)
   const [userLocation, setUserLocation] = useState<UserCoordinates | null>(null)
   const [locating, setLocating] = useState(false)
   const [flyToUserKey, setFlyToUserKey] = useState(0)
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false)
   const [nowMs, setNowMs] = useState(serverNowMs)
+
+  // Anonymous visitor identity & 1-tap "I'm going" + Live Beacon state
+  const [visitorToken, setVisitorToken] = useState<string>('')
+  const [visitorName, setVisitorName] = useState<string>('')
+  const [myPulses, setMyPulses] = useState<Record<string, { goingSolo: boolean }>>({})
+  const [pulsePromptEventId, setPulsePromptEventId] = useState<string | null>(null)
+  const [draftName, setDraftName] = useState('')
+  const [draftSolo, setDraftSolo] = useState(false)
+  const [pulseBusyId, setPulseBusyId] = useState<string | null>(null)
+
+  const [beaconOpenEventId, setBeaconOpenEventId] = useState<string | null>(null)
+  const [beaconNote, setBeaconNote] = useState('')
+  const [beaconBusyId, setBeaconBusyId] = useState<string | null>(null)
+
+  // Hydrate visitor identity from localStorage once on mount
+  useEffect(() => {
+    const token = getOrCreateVisitorToken()
+    setVisitorToken(token)
+    try {
+      const savedName = window.localStorage.getItem(VISITOR_NAME_KEY) || ''
+      if (savedName) {
+        setVisitorName(savedName)
+        setDraftName(savedName)
+      }
+      const savedPulses = window.localStorage.getItem(MY_PULSES_KEY)
+      if (savedPulses) {
+        setMyPulses(JSON.parse(savedPulses) as Record<string, { goingSolo: boolean }>)
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [])
 
   // Tick live countdowns every 60 seconds
   useEffect(() => {
@@ -91,12 +198,37 @@ export function LiveRadarHome({
     return () => window.clearInterval(interval)
   }, [])
 
+  // Interactive 7-day scrubber playback loop
+  useEffect(() => {
+    if (!isPlayingScrubber || scrubberDays.length === 0) return
+    const timer = window.setInterval(() => {
+      setScrubberDate((current) => {
+        const idx = current ? scrubberDays.findIndex((d) => d.date === current) : -1
+        const nextIdx = (idx + 1) % scrubberDays.length
+        return scrubberDays[nextIdx].date
+      })
+    }, 1600)
+    return () => window.clearInterval(timer)
+  }, [isPlayingScrubber, scrubberDays])
+
+  // Counts per day for scrubber activity bars
+  const dayCounts = useMemo(() => {
+    const map: Record<string, number> = {}
+    let max = 1
+    for (const ev of eventsState) {
+      if (category && ev.category !== category) continue
+      map[ev.date] = (map[ev.date] ?? 0) + 1
+      if (map[ev.date] > max) max = map[ev.date]
+    }
+    return { map, max }
+  }, [eventsState, category])
+
   // Counts for Today / Tomorrow / Weekend pills
   const timeCounts = useMemo(() => {
     let today = 0
     let tomorrow = 0
     let weekend = 0
-    for (const ev of liveEvents) {
+    for (const ev of eventsState) {
       if (category && ev.category !== category) continue
       const info = getEventTimeInfo(ev.startsAtIso, nowMs)
       if (info.isToday) today++
@@ -104,14 +236,21 @@ export function LiveRadarHome({
       if (info.isWeekend) weekend++
     }
     return { today, tomorrow, weekend }
-  }, [liveEvents, category, nowMs])
+  }, [eventsState, category, nowMs])
 
   // Filtered & optionally distance-sorted live events
   const filteredEvents = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const list = liveEvents.filter((ev) => {
+    const list = eventsState.filter((ev) => {
       if (category && ev.category !== category) return false
-      if (!matchesTimeFilter(ev.startsAtIso, timeFilter, nowMs)) return false
+      if (scrubberDate) {
+        if (ev.date !== scrubberDate) return false
+      } else if (!matchesTimeFilter(ev.startsAtIso, timeFilter, nowMs)) {
+        return false
+      }
+      if (activeBounds && !isWithinBounds(ev.latitude, ev.longitude, activeBounds)) {
+        return false
+      }
       if (!q) return true
       return (
         ev.title.toLowerCase().includes(q) ||
@@ -130,7 +269,7 @@ export function LiveRadarHome({
     }
 
     return list
-  }, [liveEvents, category, timeFilter, query, nowMs, userLocation])
+  }, [eventsState, category, scrubberDate, timeFilter, activeBounds, query, nowMs, userLocation])
 
   // Filtered clubs (for 'All clubs' mode)
   const filteredClubs = useMemo(() => {
@@ -142,7 +281,7 @@ export function LiveRadarHome({
       beginner,
       solo,
       free,
-    })
+    }).filter((c) => !activeBounds || isWithinBounds(c.latitude, c.longitude, activeBounds))
 
     if (userLocation) {
       return [...list].sort((a, b) => {
@@ -153,7 +292,18 @@ export function LiveRadarHome({
     }
 
     return list
-  }, [communities, query, category, region, initialWhen, beginner, solo, free, userLocation])
+  }, [
+    communities,
+    query,
+    category,
+    region,
+    initialWhen,
+    beginner,
+    solo,
+    free,
+    activeBounds,
+    userLocation,
+  ])
 
   const selectedEvent = useMemo(
     () => (mode === 'live' ? filteredEvents.find((e) => e.id === selectedId) ?? null : null),
@@ -165,7 +315,6 @@ export function LiveRadarHome({
     [mode, filteredClubs, selectedId],
   )
 
-  // Clear selection if filtered out
   useEffect(() => {
     if (!selectedId) return
     if (mode === 'live' && !filteredEvents.some((e) => e.id === selectedId)) {
@@ -174,6 +323,180 @@ export function LiveRadarHome({
       setSelectedId(null)
     }
   }, [mode, filteredEvents, filteredClubs, selectedId])
+
+  function persistMyPulses(next: Record<string, { goingSolo: boolean }>) {
+    setMyPulses(next)
+    try {
+      window.localStorage.setItem(MY_PULSES_KEY, JSON.stringify(next))
+    } catch {
+      // ignore
+    }
+  }
+
+  function triggerRipple(eventId: string) {
+    setRippledId(eventId)
+    window.setTimeout(() => {
+      setRippledId((curr) => (curr === eventId ? null : curr))
+    }, 900)
+  }
+
+  async function submitPulse(
+    eventId: string,
+    opts: { action: 'join' | 'leave'; firstName?: string; goingSolo?: boolean },
+  ) {
+    const token = visitorToken || getOrCreateVisitorToken()
+    if (!visitorToken) setVisitorToken(token)
+
+    const cleanName = (opts.firstName ?? visitorName).trim()
+    if (opts.action === 'join' && !cleanName) {
+      setPulsePromptEventId(eventId)
+      return
+    }
+
+    if (opts.action === 'join' && cleanName !== visitorName) {
+      setVisitorName(cleanName)
+      setDraftName(cleanName)
+      try {
+        window.localStorage.setItem(VISITOR_NAME_KEY, cleanName)
+      } catch {
+        // ignore
+      }
+    }
+
+    setPulseBusyId(eventId)
+    try {
+      const response = await fetch('/api/live/pulse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          occurrenceKey: eventId,
+          visitorToken: token,
+          firstName: cleanName || undefined,
+          goingSolo: Boolean(opts.goingSolo),
+          action: opts.action,
+        }),
+      })
+      const data = (await response.json()) as {
+        ok?: boolean
+        error?: string
+        pulseCount?: number
+        soloCount?: number
+        recentNames?: string[]
+        isGoing?: boolean
+        goingSolo?: boolean
+      }
+
+      if (!response.ok || !data.ok) {
+        toast.error(data.error || 'Could not update your status right now.')
+        return
+      }
+
+      setEventsState((prev) =>
+        prev.map((ev) =>
+          ev.id === eventId
+            ? {
+                ...ev,
+                pulseCount: data.pulseCount ?? ev.pulseCount,
+                soloCount: data.soloCount ?? ev.soloCount,
+                recentNames: data.recentNames ?? ev.recentNames,
+              }
+            : ev,
+        ),
+      )
+
+      const nextPulses = { ...myPulses }
+      if (data.isGoing) {
+        nextPulses[eventId] = { goingSolo: Boolean(data.goingSolo) }
+        triggerRipple(eventId)
+        toast.success(
+          data.goingSolo
+            ? "You're on the map (going solo — others can spot you!)"
+            : "You're on the live map!",
+        )
+      } else {
+        delete nextPulses[eventId]
+        toast('Removed from live headcount')
+      }
+      persistMyPulses(nextPulses)
+      setPulsePromptEventId(null)
+    } catch {
+      toast.error('Network error while updating status.')
+    } finally {
+      setPulseBusyId(null)
+    }
+  }
+
+  function handlePulseButtonClick(eventId: string) {
+    if (myPulses[eventId]) {
+      void submitPulse(eventId, { action: 'leave' })
+      return
+    }
+    // If first-time visitor, prompt cleanly for First Name + Going Solo toggle
+    if (!visitorName) {
+      setPulsePromptEventId(eventId)
+      return
+    }
+    // Returning visitor: show quick inline solo toggle OR instant 1-tap join
+    void submitPulse(eventId, { action: 'join', firstName: visitorName, goingSolo: draftSolo })
+  }
+
+  async function submitBeacon(eventId: string, status: LiveBeaconStatus) {
+    const token = visitorToken || getOrCreateVisitorToken()
+    if (!visitorToken) setVisitorToken(token)
+    const reporter = (visitorName || draftName || 'Regular').trim()
+
+    setBeaconBusyId(eventId)
+    try {
+      const response = await fetch('/api/live/beacon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          occurrenceKey: eventId,
+          visitorToken: token,
+          reportedBy: reporter,
+          status,
+          note: beaconNote.trim() || undefined,
+        }),
+      })
+      const data = (await response.json()) as {
+        ok?: boolean
+        error?: string
+        beacon?: LiveStatusBeacon
+      }
+
+      if (!response.ok || !data.ok || !data.beacon) {
+        toast.error(data.error || 'Could not post live update.')
+        return
+      }
+
+      setEventsState((prev) =>
+        prev.map((ev) => (ev.id === eventId ? { ...ev, latestBeacon: data.beacon ?? null } : ev)),
+      )
+      triggerRipple(eventId)
+      setBeaconOpenEventId(null)
+      setBeaconNote('')
+      toast.success('Live session status updated on the map')
+    } catch {
+      toast.error('Network error while posting status.')
+    } finally {
+      setBeaconBusyId(null)
+    }
+  }
+
+  function handleCorridorJump(corridorSlug: string) {
+    const corridor = SG_CORRIDORS.find((c) => c.slug === corridorSlug)
+    if (!corridor) return
+    setIsPlayingScrubber(false)
+    setActiveBounds(null)
+    setPendingViewportBounds(null)
+    setActiveCorridor(corridor.slug)
+    setFlyToTarget({
+      lat: corridor.lat,
+      lng: corridor.lng,
+      zoom: corridor.zoom,
+      key: Date.now(),
+    })
+  }
 
   function handleNearMe() {
     if (userLocation) {
@@ -191,7 +514,6 @@ export function LiveRadarHome({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords
-        // Verify user is roughly in/near Singapore; otherwise still sort & let them know
         const inSg =
           latitude > 1.1 && latitude < 1.52 && longitude > 103.55 && longitude < 104.15
         if (!inSg) {
@@ -199,6 +521,9 @@ export function LiveRadarHome({
           setLocating(false)
           return
         }
+        setActiveCorridor(null)
+        setActiveBounds(null)
+        setPendingViewportBounds(null)
         setUserLocation({ lat: latitude, lng: longitude })
         setFlyToUserKey((k) => k + 1)
         setLocating(false)
@@ -213,6 +538,7 @@ export function LiveRadarHome({
   }
 
   function switchMode(nextMode: 'live' | 'clubs') {
+    setIsPlayingScrubber(false)
     setMode(nextMode)
     setSelectedId(null)
     setHoveredId(null)
@@ -221,16 +547,18 @@ export function LiveRadarHome({
   const distanceFor = (lat: number, lng: number) =>
     userLocation ? formatDistanceKm(haversineKm(userLocation.lat, userLocation.lng, lat, lng)) : null
 
+  const activeScrubberDay = scrubberDays.find((d) => d.date === scrubberDate) ?? null
+
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
       <SiteHeader />
 
       {/* OPTION A: Full-Bleed Live Map + Floating Desktop Rail / Mobile Bottom Sheet */}
-      <div className="relative flex flex-1 flex-col lg:h-[calc(100dvh-64px)] lg:min-h-[620px] lg:overflow-hidden">
-        {/* Map Stage: full-bleed on desktop; top 52dvh on mobile (shrinks when sheet expanded) */}
+      <div className="relative flex flex-1 flex-col lg:h-[calc(100dvh-64px)] lg:min-h-[640px] lg:overflow-hidden">
+        {/* Map Stage */}
         <div
           className={`relative w-full transition-all duration-300 lg:absolute lg:inset-0 lg:h-full ${
-            mobileSheetExpanded ? 'h-[26dvh] min-h-[180px]' : 'h-[52dvh] min-h-[300px]'
+            mobileSheetExpanded ? 'h-[26dvh] min-h-[180px]' : 'h-[54dvh] min-h-[320px]'
           }`}
         >
           <LiveMapCanvas
@@ -239,17 +567,22 @@ export function LiveRadarHome({
             communities={filteredClubs}
             selectedId={selectedId}
             hoveredId={hoveredId}
+            rippledId={rippledId}
             onSelect={setSelectedId}
             onHover={setHoveredId}
+            onUserViewportChange={(bounds) => setPendingViewportBounds(bounds)}
             userLocation={userLocation}
             flyToUserKey={flyToUserKey}
+            flyToTarget={flyToTarget}
+            disableAutoFit={Boolean(activeBounds || activeCorridor || isPlayingScrubber)}
             nowMs={nowMs}
           />
 
-          {/* Floating Top Filter Bar (Overlaid across the map) */}
+          {/* Floating Top Controls: Time + Category + SG Corridor Quick-Jump */}
           <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col gap-2 lg:left-[428px] lg:right-4 lg:top-4">
+            {/* Row 1: Mode (mobile) + Time + Category */}
             <div className="no-scrollbar pointer-events-auto flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {/* Mobile mode switch pill */}
+              {/* Mobile mode switch */}
               <div className="inline-flex shrink-0 items-center rounded-full border border-black/10 bg-white/95 p-0.5 shadow-md backdrop-blur-md lg:hidden">
                 <button
                   type="button"
@@ -272,7 +605,7 @@ export function LiveRadarHome({
                 </button>
               </div>
 
-              {/* Time pills in Live mode */}
+              {/* Time pills */}
               {mode === 'live' && (
                 <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/10 bg-white/95 p-1 shadow-md backdrop-blur-md">
                   {(
@@ -300,9 +633,13 @@ export function LiveRadarHome({
                     <button
                       key={pill.key}
                       type="button"
-                      onClick={() => setTimeFilter(pill.key)}
+                      onClick={() => {
+                        setIsPlayingScrubber(false)
+                        setScrubberDate(null)
+                        setTimeFilter(pill.key)
+                      }}
                       className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
-                        timeFilter === pill.key
+                        !scrubberDate && timeFilter === pill.key
                           ? 'bg-[#0A0A0A] text-white'
                           : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
                       }`}
@@ -345,9 +682,133 @@ export function LiveRadarHome({
                 ))}
               </div>
             </div>
+
+            {/* Row 2: 1-Tap Singapore MRT / Corridor Quick-Jump Chips + Search This Area */}
+            <div className="no-scrollbar pointer-events-auto flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {pendingViewportBounds && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveBounds(pendingViewportBounds)
+                    setPendingViewportBounds(null)
+                    toast('Filtered to visible map area')
+                  }}
+                  className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-[#0A0A0A] bg-[#0A0A0A] px-3 text-[11px] font-semibold text-white shadow-md transition-transform active:scale-95"
+                >
+                  <Search className="h-3 w-3" />
+                  Search this area
+                </button>
+              )}
+
+              {activeBounds && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveBounds(null)
+                    setPendingViewportBounds(null)
+                    setActiveCorridor(null)
+                  }}
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border border-black/20 bg-white px-2.5 text-[11px] font-semibold text-[#0A0A0A] shadow-sm hover:border-[#0A0A0A]"
+                >
+                  <X className="h-3 w-3" />
+                  Reset area
+                </button>
+              )}
+
+              {SG_CORRIDORS.map((corridor) => (
+                <button
+                  key={corridor.slug}
+                  type="button"
+                  onClick={() => handleCorridorJump(corridor.slug)}
+                  className={`inline-flex h-7 shrink-0 items-center rounded-full border px-2.5 text-[11px] font-medium shadow-sm backdrop-blur-md transition-colors ${
+                    activeCorridor === corridor.slug
+                      ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                      : 'border-black/10 bg-white/90 text-[#404040] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
+                  }`}
+                >
+                  {corridor.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Floating Near Me GPS Button (Bottom-Right of Map, clear of zoom controls) */}
+          {/* Interactive 7-Day Live Scrubber (Desktop bottom-center of map, hidden while preview card open) */}
+          {mode === 'live' && !selectedEvent && scrubberDays.length > 0 && (
+            <div className="pointer-events-none absolute bottom-5 left-[428px] right-28 z-20 hidden justify-center lg:flex">
+              <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/95 px-2 py-1.5 shadow-[0_10px_34px_rgba(10,10,10,0.14)] backdrop-blur-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isPlayingScrubber) {
+                      setIsPlayingScrubber(false)
+                    } else {
+                      if (!scrubberDate) setScrubberDate(scrubberDays[0].date)
+                      setIsPlayingScrubber(true)
+                    }
+                  }}
+                  aria-label={isPlayingScrubber ? 'Pause week playback' : 'Play week timeline'}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-white transition-transform hover:scale-105"
+                >
+                  {isPlayingScrubber ? (
+                    <Pause className="h-3.5 w-3.5" />
+                  ) : (
+                    <Play className="ml-0.5 h-3.5 w-3.5" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlayingScrubber(false)
+                    setScrubberDate(null)
+                    setTimeFilter('all')
+                  }}
+                  className={`h-8 rounded-full px-3 text-[11px] font-semibold transition-colors ${
+                    scrubberDate === null
+                      ? 'bg-[#0A0A0A] text-white'
+                      : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
+                  }`}
+                >
+                  All 7d
+                </button>
+
+                {scrubberDays.map((day) => {
+                  const count = dayCounts.map[day.date] ?? 0
+                  const heightPct = Math.max(20, Math.round((count / dayCounts.max) * 100))
+                  const isActive = scrubberDate === day.date
+
+                  return (
+                    <button
+                      key={day.date}
+                      type="button"
+                      onClick={() => {
+                        setIsPlayingScrubber(false)
+                        setScrubberDate(isActive ? null : day.date)
+                      }}
+                      title={`${day.label} (${day.subLabel}): ${count} sessions`}
+                      className={`group flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-all ${
+                        isActive
+                          ? 'bg-[#0A0A0A] text-white shadow-sm'
+                          : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
+                      }`}
+                    >
+                      <span>{day.label}</span>
+                      <span className="flex h-3.5 w-1.5 items-end overflow-hidden rounded-full bg-black/10">
+                        <span
+                          style={{ height: `${count === 0 ? 0 : heightPct}%` }}
+                          className={`w-full rounded-full transition-all ${
+                            isActive ? 'bg-emerald-400' : 'bg-[#0A0A0A]'
+                          }`}
+                        />
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Floating Near Me GPS Button */}
           <div className="absolute bottom-7 right-14 z-20 lg:bottom-8 lg:right-14">
             <button
               type="button"
@@ -360,17 +821,30 @@ export function LiveRadarHome({
               }`}
             >
               <LocateFixed className={`h-3.5 w-3.5 ${locating ? 'animate-pulse' : ''}`} />
-              {locating ? 'Locating…' : userLocation ? 'Near me' : 'Near me'}
+              {locating ? 'Locating…' : 'Near me'}
             </button>
           </div>
 
           {/* Floating Selected Event / Club Map Preview Card */}
           {selectedEvent && (
-            <div className="absolute bottom-16 left-3 right-3 z-30 lg:bottom-6 lg:left-[428px] lg:right-auto lg:w-[380px]">
+            <div className="absolute bottom-16 left-3 right-3 z-30 lg:bottom-6 lg:left-[428px] lg:right-auto lg:w-[400px]">
               <SelectedLiveEventCard
                 event={selectedEvent}
                 nowMs={nowMs}
                 distanceLabel={distanceFor(selectedEvent.latitude, selectedEvent.longitude)}
+                isGoing={Boolean(myPulses[selectedEvent.id])}
+                pulseBusy={pulseBusyId === selectedEvent.id}
+                onTogglePulse={() => handlePulseButtonClick(selectedEvent.id)}
+                beaconOpen={beaconOpenEventId === selectedEvent.id}
+                beaconBusy={beaconBusyId === selectedEvent.id}
+                beaconNote={beaconNote}
+                onBeaconNoteChange={setBeaconNote}
+                onToggleBeaconForm={() =>
+                  setBeaconOpenEventId((curr) =>
+                    curr === selectedEvent.id ? null : selectedEvent.id,
+                  )
+                }
+                onSubmitBeacon={(status) => void submitBeacon(selectedEvent.id, status)}
                 onClose={() => setSelectedId(null)}
               />
             </div>
@@ -418,7 +892,7 @@ export function LiveRadarHome({
             </button>
           </div>
 
-          {/* Rail Header: Segmented Switch + Live Telemetry + Search */}
+          {/* Rail Header */}
           <div className="border-b border-black/10 px-4 pb-3.5 pt-2 lg:px-5 lg:pt-4">
             {/* Desktop Mode Switcher */}
             <div className="hidden items-center gap-1 rounded-full bg-[#F6F6F5] p-1 lg:grid lg:grid-cols-2">
@@ -435,7 +909,7 @@ export function LiveRadarHome({
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                 </span>
-                Live sessions ({liveEvents.length})
+                Live sessions ({eventsState.length})
               </button>
               <button
                 type="button"
@@ -460,13 +934,15 @@ export function LiveRadarHome({
                       <span className="truncate">
                         {filteredEvents.length}{' '}
                         {filteredEvents.length === 1 ? 'session' : 'sessions'}{' '}
-                        {timeFilter === 'today'
-                          ? 'happening today'
-                          : timeFilter === 'tomorrow'
-                            ? 'tomorrow'
-                            : timeFilter === 'weekend'
-                              ? 'this weekend'
-                              : 'live this week'}
+                        {activeScrubberDay
+                          ? `on ${activeScrubberDay.label} (${activeScrubberDay.subLabel})`
+                          : timeFilter === 'today'
+                            ? 'happening today'
+                            : timeFilter === 'tomorrow'
+                              ? 'tomorrow'
+                              : timeFilter === 'weekend'
+                                ? 'this weekend'
+                                : 'live this week'}
                       </span>
                     </>
                   ) : (
@@ -477,13 +953,15 @@ export function LiveRadarHome({
                   )}
                 </h1>
                 <p className="mt-0.5 text-xs text-[#737373]">
-                  {userLocation
-                    ? 'Sorted nearest to you · Singapore'
-                    : mode === 'live'
-                      ? timeCounts.today > 0
-                        ? `${timeCounts.today} happening today · Tap a pin or RSVP directly`
-                        : 'Independent run clubs, racquet sports, social fitness & Pilates'
-                      : 'Verified schedules & direct official join links'}
+                  {activeBounds
+                    ? 'Filtered to visible map area'
+                    : userLocation
+                      ? 'Sorted nearest to you · Singapore'
+                      : mode === 'live'
+                        ? timeCounts.today > 0
+                          ? `${timeCounts.today} happening today · Tap "I'm going" to pulse live`
+                          : 'Tap "I\'m going" on any session to join the live map'
+                        : 'Verified schedules & direct official join links'}
                 </p>
               </div>
               {userLocation && (
@@ -496,6 +974,70 @@ export function LiveRadarHome({
                 </button>
               )}
             </div>
+
+            {/* Mobile 7-Day Scrubber Strip */}
+            {mode === 'live' && scrubberDays.length > 0 && (
+              <div className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isPlayingScrubber) {
+                      setIsPlayingScrubber(false)
+                    } else {
+                      if (!scrubberDate) setScrubberDate(scrubberDays[0].date)
+                      setIsPlayingScrubber(true)
+                    }
+                  }}
+                  aria-label={isPlayingScrubber ? 'Pause timeline' : 'Play week timeline'}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-white"
+                >
+                  {isPlayingScrubber ? (
+                    <Pause className="h-3 w-3" />
+                  ) : (
+                    <Play className="ml-0.5 h-3 w-3" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlayingScrubber(false)
+                    setScrubberDate(null)
+                    setTimeFilter('all')
+                  }}
+                  className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold ${
+                    scrubberDate === null
+                      ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                      : 'border-black/15 bg-white text-[#404040]'
+                  }`}
+                >
+                  All 7d
+                </button>
+                {scrubberDays.map((day) => {
+                  const count = dayCounts.map[day.date] ?? 0
+                  const isActive = scrubberDate === day.date
+                  return (
+                    <button
+                      key={day.date}
+                      type="button"
+                      onClick={() => {
+                        setIsPlayingScrubber(false)
+                        setScrubberDate(isActive ? null : day.date)
+                      }}
+                      className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold ${
+                        isActive
+                          ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                          : 'border-black/15 bg-white text-[#404040]'
+                      }`}
+                    >
+                      {day.label}
+                      {count > 0 && (
+                        <span className="ml-1 font-mono text-[10px] opacity-70">{count}</span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
 
             {/* Search input */}
             <div className="relative mt-3">
@@ -566,6 +1108,13 @@ export function LiveRadarHome({
                     const info = getEventTimeInfo(ev.startsAtIso, nowMs)
                     const active = selectedId === ev.id
                     const dist = distanceFor(ev.latitude, ev.longitude)
+                    const totalGoing = ev.confirmedRsvpCount + ev.pulseCount
+                    const isMyPulse = Boolean(myPulses[ev.id])
+                    const showNamePrompt = pulsePromptEventId === ev.id
+                    const showBeaconPicker = beaconOpenEventId === ev.id
+                    const beaconMeta = ev.latestBeacon
+                      ? formatBeaconMeta(ev.latestBeacon, nowMs)
+                      : null
 
                     return (
                       <div
@@ -580,7 +1129,6 @@ export function LiveRadarHome({
                         }`}
                       >
                         <div className="flex gap-3">
-                          {/* Compact Thumbnail */}
                           <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F6F6F5]">
                             <CommunityCover
                               src={ev.coverImage}
@@ -592,7 +1140,6 @@ export function LiveRadarHome({
                           </div>
 
                           <div className="min-w-0 flex-1">
-                            {/* Relative Countdown + Distance + Category */}
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
                                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
@@ -627,39 +1174,207 @@ export function LiveRadarHome({
                           </div>
                         </div>
 
-                        {/* Card Footer Action Row */}
-                        <div className="mt-3 flex items-center justify-between gap-2 border-t border-black/5 pt-2.5">
-                          <div className="font-mono text-[11px] text-[#525252]">
-                            {ev.hostedEventSlug ? (
-                              ev.isFull ? (
+                        {/* Live Social Proof + Weather Beacon Strip */}
+                        {(totalGoing > 0 || beaconMeta) && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                            {totalGoing > 0 && (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F6F6F5] px-2.5 py-0.5 font-medium text-[#0A0A0A]">
+                                {ev.recentNames.length > 0 && (
+                                  <span className="flex -space-x-1">
+                                    {ev.recentNames.slice(0, 3).map((name, idx) => (
+                                      <span
+                                        key={`${name}-${idx}`}
+                                        className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-white bg-[#0A0A0A] font-mono text-[9px] font-bold uppercase text-white"
+                                      >
+                                        {name.charAt(0)}
+                                      </span>
+                                    ))}
+                                  </span>
+                                )}
                                 <span>
-                                  Full · {ev.waitlistCount > 0 ? `${ev.waitlistCount} waiting` : 'Waitlist open'}
+                                  <strong>{totalGoing}</strong> going
+                                  {ev.soloCount > 0 ? ` · ${ev.soloCount} solo` : ''}
                                 </span>
-                              ) : ev.spotsLeft !== null ? (
-                                <span className="font-semibold text-[#0A0A0A]">
-                                  {ev.spotsLeft} {ev.spotsLeft === 1 ? 'spot' : 'spots'} left
-                                </span>
+                              </span>
+                            )}
+
+                            {beaconMeta && ev.latestBeacon && (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium ${
+                                  beaconMeta.tone === 'emerald'
+                                    ? 'bg-emerald-50 text-emerald-800'
+                                    : 'bg-amber-50 text-amber-800'
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    beaconMeta.tone === 'emerald'
+                                      ? 'bg-emerald-500'
+                                      : 'bg-amber-500'
+                                  }`}
+                                />
+                                {beaconMeta.label}
+                                {ev.latestBeacon.note ? ` · ${ev.latestBeacon.note}` : ''}
+                                <span className="opacity-70">({beaconMeta.agoLabel})</span>
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Inline 1-Line First-Name + Going Solo Prompt */}
+                        {showNamePrompt && (
+                          <form
+                            onClick={(e) => e.stopPropagation()}
+                            onSubmit={(e) => {
+                              e.preventDefault()
+                              void submitPulse(ev.id, {
+                                action: 'join',
+                                firstName: draftName,
+                                goingSolo: draftSolo,
+                              })
+                            }}
+                            className="mt-2.5 rounded-xl border border-black/15 bg-[#F6F6F5] p-2.5"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                required
+                                autoFocus
+                                value={draftName}
+                                onChange={(e) => setDraftName(e.target.value)}
+                                placeholder="Your first name"
+                                className="h-8 min-w-0 flex-1 rounded-full border border-black/15 bg-white px-3 text-xs text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
+                              />
+                              <button
+                                type="submit"
+                                disabled={pulseBusyId === ev.id}
+                                className="h-8 shrink-0 rounded-full bg-[#0A0A0A] px-3 text-xs font-semibold text-white disabled:opacity-50"
+                              >
+                                {pulseBusyId === ev.id ? '…' : 'Count me in'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPulsePromptEventId(null)}
+                                aria-label="Cancel"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#737373] hover:text-[#0A0A0A]"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                            <label className="mt-2 flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[#404040]">
+                              <input
+                                type="checkbox"
+                                checked={draftSolo}
+                                onChange={(e) => setDraftSolo(e.target.checked)}
+                                className="h-3.5 w-3.5 accent-[#0A0A0A]"
+                              />
+                              Going solo (lets other solo folks know they won&apos;t be alone)
+                            </label>
+                          </form>
+                        )}
+
+                        {/* Inline Live Weather / Status Beacon Picker */}
+                        {showBeaconPicker && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-2.5 rounded-xl border border-black/15 bg-[#F6F6F5] p-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#525252]">
+                                Post live ground update
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setBeaconOpenEventId(null)}
+                                className="text-[#737373] hover:text-[#0A0A0A]"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              value={beaconNote}
+                              onChange={(e) => setBeaconNote(e.target.value)}
+                              placeholder="Optional note (e.g. Dry at Barrage shelter)"
+                              className="mt-1.5 h-8 w-full rounded-full border border-black/15 bg-white px-3 text-xs text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
+                            />
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                disabled={beaconBusyId === ev.id}
+                                onClick={() => void submitBeacon(ev.id, 'ON_DRY')}
+                                className="inline-flex h-7 items-center gap-1 rounded-full bg-emerald-600 px-2.5 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              >
+                                <Sun className="h-3 w-3" />
+                                Dry &amp; On
+                              </button>
+                              <button
+                                type="button"
+                                disabled={beaconBusyId === ev.id}
+                                onClick={() => void submitBeacon(ev.id, 'SHELTERED')}
+                                className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-500 px-2.5 text-[11px] font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
+                              >
+                                <CloudRain className="h-3 w-3" />
+                                Sheltered
+                              </button>
+                              <button
+                                type="button"
+                                disabled={beaconBusyId === ev.id}
+                                onClick={() => void submitBeacon(ev.id, 'DELAYED')}
+                                className="inline-flex h-7 items-center gap-1 rounded-full border border-black/15 bg-white px-2.5 text-[11px] font-semibold text-[#0A0A0A] hover:border-[#0A0A0A] disabled:opacity-50"
+                              >
+                                <Clock className="h-3 w-3" />
+                                Delayed 15m
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Card Footer Action Row */}
+                        <div
+                          className="mt-3 flex items-center justify-between gap-2 border-t border-black/5 pt-2.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={pulseBusyId === ev.id}
+                              onClick={() => handlePulseButtonClick(ev.id)}
+                              className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-all disabled:opacity-50 ${
+                                isMyPulse
+                                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                                  : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F6F6F5]'
+                              }`}
+                            >
+                              {isMyPulse ? (
+                                <>
+                                  <Check className="h-3 w-3 stroke-[2.5]" />
+                                  Going
+                                </>
                               ) : (
-                                <span>Open RSVP</span>
-                              )
-                            ) : (
-                              <span>{ev.timeLabel}</span>
+                                <>
+                                  <Hand className="h-3 w-3" />
+                                  I&apos;m going
+                                </>
+                              )}
+                            </button>
+
+                            {info.isToday && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setBeaconOpenEventId((curr) => (curr === ev.id ? null : ev.id))
+                                }
+                                title="Post live weather or meeting spot update"
+                                className="inline-flex h-8 items-center gap-1 rounded-full border border-black/10 px-2.5 text-[11px] font-medium text-[#525252] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+                              >
+                                <Radio className="h-3 w-3" />
+                                Status
+                              </button>
                             )}
                           </div>
 
-                          <div
-                            className="flex items-center gap-1.5"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {ev.clubSlug && (
-                              <Link
-                                href={`/communities/${ev.clubSlug}`}
-                                className="rounded-full px-2.5 py-1.5 text-xs font-medium text-[#525252] transition-colors hover:bg-black/5 hover:text-[#0A0A0A]"
-                              >
-                                Club
-                              </Link>
-                            )}
-
+                          <div className="flex items-center gap-1.5">
                             {ev.hostedEventSlug ? (
                               <Link
                                 href={`/e/${ev.hostedEventSlug}`}
@@ -667,9 +1382,11 @@ export function LiveRadarHome({
                               >
                                 {ev.isFull
                                   ? 'Waitlist'
-                                  : ev.priceCents && ev.priceCents > 0
-                                    ? `Ticket · ${formatSgd(ev.priceCents)}`
-                                    : 'RSVP'}
+                                  : ev.spotsLeft !== null && ev.spotsLeft <= 5
+                                    ? `RSVP · ${ev.spotsLeft} left`
+                                    : ev.priceCents && ev.priceCents > 0
+                                      ? `Ticket · ${formatSgd(ev.priceCents)}`
+                                      : 'RSVP'}
                                 <ArrowRight className="h-3 w-3" />
                               </Link>
                             ) : ev.externalUrl ? (
@@ -677,7 +1394,7 @@ export function LiveRadarHome({
                                 href={ev.externalUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex h-8 items-center gap-1 rounded-full border border-black/15 bg-white px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] hover:bg-[#F6F6F5]"
+                                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A0A0A] px-3 text-xs font-semibold text-white transition-opacity hover:opacity-85"
                               >
                                 {formatJoinPlatform(ev.joinPlatform)}
                                 <ArrowUpRight className="h-3 w-3" />
@@ -692,23 +1409,26 @@ export function LiveRadarHome({
               ) : (
                 <div className="rounded-2xl border border-black/10 bg-[#F6F6F5] px-5 py-10 text-center">
                   <p className="text-sm font-semibold text-[#0A0A0A]">
-                    No sessions match this window
+                    No sessions in this area or window
                   </p>
                   <p className="mt-1 text-xs text-[#525252]">
-                    Try expanding to the full week or browsing all {communities.length} Singapore
-                    clubs.
+                    Reset the map bounds or expand to the full 7-day schedule.
                   </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
+                        setIsPlayingScrubber(false)
+                        setScrubberDate(null)
                         setTimeFilter('all')
+                        setActiveBounds(null)
+                        setActiveCorridor(null)
                         setCategory(null)
                         setQuery('')
                       }}
                       className="rounded-full bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-white"
                     >
-                      Show full week
+                      Show all Singapore
                     </button>
                     <button
                       type="button"
@@ -791,6 +1511,8 @@ export function LiveRadarHome({
                   onClick={() => {
                     setCategory(null)
                     setRegion(null)
+                    setActiveBounds(null)
+                    setActiveCorridor(null)
                     setBeginner(false)
                     setSolo(false)
                     setFree(false)
@@ -861,14 +1583,34 @@ function SelectedLiveEventCard({
   event,
   nowMs,
   distanceLabel,
+  isGoing,
+  pulseBusy,
+  onTogglePulse,
+  beaconOpen,
+  beaconBusy,
+  beaconNote,
+  onBeaconNoteChange,
+  onToggleBeaconForm,
+  onSubmitBeacon,
   onClose,
 }: {
   event: LiveMapEvent
   nowMs: number
   distanceLabel: string | null
+  isGoing: boolean
+  pulseBusy: boolean
+  onTogglePulse: () => void
+  beaconOpen: boolean
+  beaconBusy: boolean
+  beaconNote: string
+  onBeaconNoteChange: (val: string) => void
+  onToggleBeaconForm: () => void
+  onSubmitBeacon: (status: LiveBeaconStatus) => void
   onClose: () => void
 }) {
   const info = getEventTimeInfo(event.startsAtIso, nowMs)
+  const totalGoing = event.confirmedRsvpCount + event.pulseCount
+  const beaconMeta = event.latestBeacon ? formatBeaconMeta(event.latestBeacon, nowMs) : null
 
   return (
     <div className="rounded-2xl border border-black/15 bg-white p-4 shadow-[0_18px_48px_rgba(10,10,10,0.22)]">
@@ -911,7 +1653,42 @@ function SelectedLiveEventCard({
             <span className="truncate">{event.place}</span>
           </p>
 
+          {(totalGoing > 0 || beaconMeta) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+              {totalGoing > 0 && (
+                <span className="font-medium text-[#0A0A0A]">
+                  {totalGoing} going{event.soloCount > 0 ? ` · ${event.soloCount} solo` : ''}
+                </span>
+              )}
+              {beaconMeta && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    beaconMeta.tone === 'emerald'
+                      ? 'bg-emerald-50 text-emerald-800'
+                      : 'bg-amber-50 text-amber-800'
+                  }`}
+                >
+                  {beaconMeta.label} · {beaconMeta.agoLabel}
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={pulseBusy}
+              onClick={onTogglePulse}
+              className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors ${
+                isGoing
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                  : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+              }`}
+            >
+              {isGoing ? <Check className="h-3 w-3" /> : <Hand className="h-3 w-3" />}
+              {isGoing ? 'Going' : "I'm going"}
+            </button>
+
             {event.hostedEventSlug ? (
               <Link
                 href={`/e/${event.hostedEventSlug}`}
@@ -920,7 +1697,7 @@ function SelectedLiveEventCard({
                 {event.isFull
                   ? 'Join waitlist'
                   : event.priceCents && event.priceCents > 0
-                    ? `Get ticket · ${formatSgd(event.priceCents)}`
+                    ? `Ticket · ${formatSgd(event.priceCents)}`
                     : '1-Tap RSVP'}
                 <ArrowRight className="h-3 w-3" />
               </Link>
@@ -931,22 +1708,63 @@ function SelectedLiveEventCard({
                 rel="noopener noreferrer"
                 className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A0A0A] px-3.5 text-xs font-semibold text-white hover:opacity-85"
               >
-                Join via {formatJoinPlatform(event.joinPlatform)}
+                {formatJoinPlatform(event.joinPlatform)}
                 <ArrowUpRight className="h-3 w-3" />
               </a>
             ) : null}
 
-            {event.clubSlug && (
-              <Link
-                href={`/communities/${event.clubSlug}`}
-                className="inline-flex h-8 items-center rounded-full border border-black/15 px-3 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
-              >
-                Club details
-              </Link>
-            )}
+            <button
+              type="button"
+              onClick={onToggleBeaconForm}
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-black/10 px-2.5 text-[11px] font-medium text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+            >
+              <Radio className="h-3 w-3" />
+              Update
+            </button>
           </div>
         </div>
       </div>
+
+      {beaconOpen && (
+        <div className="mt-3 border-t border-black/10 pt-3">
+          <input
+            type="text"
+            value={beaconNote}
+            onChange={(e) => onBeaconNoteChange(e.target.value)}
+            placeholder="Quick ground note (e.g. Dry at Barrage)"
+            className="h-8 w-full rounded-full border border-black/15 bg-[#F6F6F5] px-3 text-xs text-[#0A0A0A] focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              disabled={beaconBusy}
+              onClick={() => onSubmitBeacon('ON_DRY')}
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-emerald-600 px-2.5 text-[11px] font-semibold text-white"
+            >
+              <Sun className="h-3 w-3" />
+              Dry &amp; On
+            </button>
+            <button
+              type="button"
+              disabled={beaconBusy}
+              onClick={() => onSubmitBeacon('SHELTERED')}
+              className="inline-flex h-7 items-center gap-1 rounded-full bg-amber-500 px-2.5 text-[11px] font-semibold text-white"
+            >
+              <CloudRain className="h-3 w-3" />
+              Sheltered
+            </button>
+            <button
+              type="button"
+              disabled={beaconBusy}
+              onClick={() => onSubmitBeacon('DELAYED')}
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-black/15 bg-white px-2.5 text-[11px] font-semibold text-[#0A0A0A]"
+            >
+              <Clock className="h-3 w-3" />
+              Delayed 15m
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

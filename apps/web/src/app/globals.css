@@ -248,6 +248,65 @@
   animation: sb-pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
 }
 
+.sb-live-pin__dot--amber {
+  background: #f59e0b;
+}
+
+.sb-live-pin--today .sb-live-pin__dot--amber::after {
+  background: #f59e0b;
+}
+
+.sb-live-pin__meta {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #047857;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.sb-live-pin--today .sb-live-pin__meta,
+.sb-live-pin:hover .sb-live-pin__meta,
+.sb-live-pin--hovered .sb-live-pin__meta,
+.sb-live-pin--selected .sb-live-pin__meta {
+  background: rgba(255, 255, 255, 0.18);
+  color: #6ee7b7;
+}
+
+.sb-live-pin__meta--urgent {
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+
+.sb-live-pin--today .sb-live-pin__meta--urgent,
+.sb-live-pin:hover .sb-live-pin__meta--urgent,
+.sb-live-pin--hovered .sb-live-pin__meta--urgent,
+.sb-live-pin--selected .sb-live-pin__meta--urgent {
+  background: rgba(251, 191, 36, 0.24);
+  color: #fde68a;
+}
+
+@keyframes sb-confirm-ripple {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 14px rgba(16, 185, 129, 0);
+    transform: scale(1.12);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+    transform: scale(1);
+  }
+}
+
+.sb-live-pin--rippled {
+  animation: sb-confirm-ripple 750ms ease-out;
+}
+
 .sb-live-pin__full {
   display: none;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;

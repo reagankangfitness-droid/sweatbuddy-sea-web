@@ -152,14 +152,15 @@ export function HeaderAccountMenu() {
       <>
         <button
           type="button"
+          aria-label="Sign in"
           onClick={() => {
             setAuthModalOpen(true)
             setAuthError(null)
           }}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-black/15 bg-white px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] sm:h-10 sm:px-3.5 sm:text-sm"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-black/15 bg-white px-2.5 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] sm:h-10 sm:px-3.5 sm:text-sm"
         >
           <User className="h-3.5 w-3.5 sm:hidden" />
-          <span className="whitespace-nowrap">Sign in</span>
+          <span className="hidden whitespace-nowrap min-[400px]:inline">Sign in</span>
         </button>
 
         {authModalOpen && (
@@ -291,7 +292,7 @@ export function HeaderAccountMenu() {
         onClick={() => setMenuOpen((prev) => !prev)}
         aria-expanded={menuOpen}
         aria-label="Open account menu"
-        className={`inline-flex h-9 items-center gap-2 rounded-full border pl-1 pr-2.5 text-xs font-semibold transition-colors sm:h-10 sm:pr-3 ${
+        className={`inline-flex h-9 items-center gap-2 rounded-full border p-1 text-xs font-semibold transition-colors sm:h-10 sm:pl-1 sm:pr-3 ${
           pathname.startsWith('/me') || pathname === '/host'
             ? 'border-[#0A0A0A] bg-[#F6F6F5] text-[#0A0A0A]'
             : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'

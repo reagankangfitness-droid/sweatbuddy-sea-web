@@ -550,14 +550,14 @@ export function LiveRadarHome({
   const activeScrubberDay = scrubberDays.find((d) => d.date === scrubberDate) ?? null
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-white text-[#0A0A0A]">
       <SiteHeader />
 
       {/* OPTION A: Full-Bleed Live Map + Floating Desktop Rail / Mobile Bottom Sheet */}
-      <div className="relative flex flex-1 flex-col lg:h-[calc(100dvh-64px)] lg:min-h-[640px] lg:overflow-hidden">
+      <div className="relative flex flex-1 flex-col overflow-x-clip lg:h-[calc(100dvh-64px)] lg:min-h-[640px] lg:overflow-hidden">
         {/* Map Stage */}
         <div
-          className={`relative w-full transition-all duration-300 lg:absolute lg:inset-0 lg:h-full ${
+          className={`relative w-full overflow-hidden transition-all duration-300 lg:absolute lg:inset-0 lg:h-full ${
             mobileSheetExpanded ? 'h-[26dvh] min-h-[180px]' : 'h-[54dvh] min-h-[320px]'
           }`}
         >
@@ -740,8 +740,8 @@ export function LiveRadarHome({
 
           {/* Interactive 7-Day Live Scrubber (Desktop bottom-center of map, hidden while preview card open) */}
           {mode === 'live' && !selectedEvent && scrubberDays.length > 0 && (
-            <div className="pointer-events-none absolute bottom-5 left-[428px] right-28 z-20 hidden justify-center lg:flex">
-              <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-white/95 px-2 py-1.5 shadow-[0_10px_34px_rgba(10,10,10,0.14)] backdrop-blur-xl">
+            <div className="pointer-events-none absolute bottom-5 left-[416px] right-[168px] z-20 hidden justify-center lg:flex">
+              <div className="no-scrollbar pointer-events-auto inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-black/10 bg-white/95 px-1.5 py-1.5 shadow-[0_10px_34px_rgba(10,10,10,0.14)] backdrop-blur-xl xl:gap-1.5 xl:px-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -769,7 +769,7 @@ export function LiveRadarHome({
                     setScrubberDate(null)
                     setTimeFilter('all')
                   }}
-                  className={`h-8 rounded-full px-3 text-[11px] font-semibold transition-colors ${
+                  className={`h-8 shrink-0 rounded-full px-2.5 text-[11px] font-semibold transition-colors xl:px-3 ${
                     scrubberDate === null
                       ? 'bg-[#0A0A0A] text-white'
                       : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
@@ -792,7 +792,7 @@ export function LiveRadarHome({
                         setScrubberDate(isActive ? null : day.date)
                       }}
                       title={`${day.label} (${day.subLabel}): ${count} sessions`}
-                      className={`group flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold transition-all ${
+                      className={`group flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold transition-all xl:gap-1.5 xl:px-2.5 ${
                         isActive
                           ? 'bg-[#0A0A0A] text-white shadow-sm'
                           : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
@@ -815,12 +815,12 @@ export function LiveRadarHome({
           )}
 
           {/* Floating Near Me GPS Button */}
-          <div className="absolute bottom-7 right-14 z-20 lg:bottom-8 lg:right-14">
+          <div className="absolute bottom-7 right-14 z-20 lg:bottom-6 lg:right-14">
             <button
               type="button"
               onClick={handleNearMe}
               disabled={locating}
-              className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold shadow-lg backdrop-blur-md transition-all ${
+              className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-lg backdrop-blur-md transition-all sm:px-4 ${
                 userLocation
                   ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
                   : 'border-black/15 bg-white/95 text-[#0A0A0A] hover:border-[#0A0A0A]'
@@ -833,7 +833,7 @@ export function LiveRadarHome({
 
           {/* Floating Selected Event / Club Map Preview Card */}
           {selectedEvent && (
-            <div className="absolute bottom-16 left-3 right-3 z-30 lg:bottom-6 lg:left-[428px] lg:right-auto lg:w-[400px]">
+            <div className="fixed inset-x-3 bottom-3 z-40 max-h-[72dvh] overflow-y-auto rounded-2xl lg:absolute lg:bottom-6 lg:left-[428px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[400px] lg:overflow-visible">
               <SelectedLiveEventCard
                 event={selectedEvent}
                 nowMs={nowMs}
@@ -857,7 +857,7 @@ export function LiveRadarHome({
           )}
 
           {selectedClub && (
-            <div className="absolute bottom-16 left-3 right-3 z-30 lg:bottom-6 lg:left-[428px] lg:right-auto lg:w-[380px]">
+            <div className="fixed inset-x-3 bottom-3 z-40 max-h-[72dvh] overflow-y-auto rounded-2xl lg:absolute lg:bottom-6 lg:left-[428px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[380px] lg:overflow-visible">
               <SelectedClubCard
                 club={selectedClub}
                 distanceLabel={distanceFor(selectedClub.latitude, selectedClub.longitude)}
@@ -869,7 +869,7 @@ export function LiveRadarHome({
 
         {/* DESKTOP FLOATING LEFT RAIL + MOBILE SCROLLABLE BOTTOM SHEET */}
         <aside
-          className="relative z-20 -mt-5 flex flex-1 flex-col rounded-t-3xl border-t border-black/10 bg-white shadow-[0_-10px_35px_rgba(10,10,10,0.1)] lg:pointer-events-auto lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:w-[396px] lg:rounded-3xl lg:border lg:bg-white/95 lg:shadow-[0_18px_50px_rgba(10,10,10,0.14)] lg:backdrop-blur-xl"
+          className="relative z-20 -mt-5 flex w-full min-w-0 max-w-full flex-1 flex-col rounded-t-3xl border-t border-black/10 bg-white shadow-[0_-10px_35px_rgba(10,10,10,0.1)] lg:pointer-events-auto lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:w-[396px] lg:rounded-3xl lg:border lg:bg-white/95 lg:shadow-[0_18px_50px_rgba(10,10,10,0.14)] lg:backdrop-blur-xl"
           aria-label="Live Singapore sessions feed"
         >
           {/* Mobile sheet drag handle + expand toggle */}

@@ -45,7 +45,7 @@
   }
 }
 
-/* Editorial MapLibre Club Markers */
+/* Editorial Monochrome MapLibre Club Markers */
 .sb-pin-btn {
   position: relative;
   display: inline-flex;
@@ -57,7 +57,7 @@
   padding: 0;
   border-radius: 9999px;
   border: 2px solid #ffffff;
-  background: var(--sb-sport-color, #0a0a0a);
+  background: #0a0a0a;
   color: #ffffff;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   font-size: 12px;
@@ -84,9 +84,16 @@
   width: 22px;
   height: 22px;
   border-radius: 9999px;
-  background: var(--sb-sport-color, #0a0a0a);
+  background: #0a0a0a;
   color: #ffffff;
   flex-shrink: 0;
+}
+
+.sb-pin-btn:hover .sb-pin-btn__icon,
+.sb-pin-btn--hovered .sb-pin-btn__icon,
+.sb-pin-btn--selected .sb-pin-btn__icon {
+  background: #ffffff;
+  color: #0a0a0a;
 }
 
 .sb-pin-btn__label {
@@ -247,9 +254,18 @@
   width: 22px;
   height: 22px;
   border-radius: 9999px;
-  background: var(--sb-sport-color, #0a0a0a);
+  background: #0a0a0a;
   color: #ffffff;
   flex-shrink: 0;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.sb-live-pin--today .sb-live-pin__media,
+.sb-live-pin:hover .sb-live-pin__media,
+.sb-live-pin--hovered .sb-live-pin__media,
+.sb-live-pin--selected .sb-live-pin__media {
+  background: #ffffff;
+  color: #0a0a0a;
 }
 
 .sb-live-pin--today .sb-live-pin__media,
@@ -264,7 +280,14 @@
   height: 100%;
   border-radius: 9999px;
   object-fit: cover;
-  border: 1.5px solid var(--sb-sport-color, #10b981);
+  border: 1.5px solid rgba(10, 10, 10, 0.16);
+}
+
+.sb-live-pin--today .sb-live-pin__photo,
+.sb-live-pin:hover .sb-live-pin__photo,
+.sb-live-pin--hovered .sb-live-pin__photo,
+.sb-live-pin--selected .sb-live-pin__photo {
+  border-color: rgba(255, 255, 255, 0.9);
 }
 
 .sb-live-pin--has-photo .sb-live-pin__photo {

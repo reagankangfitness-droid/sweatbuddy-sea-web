@@ -431,7 +431,6 @@ export function LiveMapCanvas({
         ]
           .filter(Boolean)
           .join(' ')
-        button.style.setProperty('--sb-sport-color', sport.color)
         button.setAttribute(
           'aria-label',
           `${activityTag} — ${item.clubName}: ${item.title} (${info.relativeLabel})`,
@@ -528,7 +527,6 @@ export function LiveMapCanvas({
         const button = document.createElement('button')
         button.type = 'button'
         button.className = 'sb-pin-btn'
-        button.style.setProperty('--sb-sport-color', sport.color)
         button.setAttribute('aria-label', `${club.name} in ${club.usualArea}`)
 
         const iconWrap = document.createElement('span')

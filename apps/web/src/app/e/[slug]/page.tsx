@@ -47,6 +47,7 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
     notFound()
   }
 
+  // If a hold/offer expired while guests are waiting, cascade FIFO promotion before rendering
   if (event.waitlistCount > 0 && event.spotsLeft !== null && event.spotsLeft > 0) {
     await reconcileAndBackfillEvent(event.id, getAppBaseUrl())
     event = (await getPublicHostedEventBySlug(slug)) ?? event
@@ -67,71 +68,71 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
         : `${event.spotsLeft} of ${event.capacity} spots left`
 
   return (
-    <div className="flex min-h-screen flex-col text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-10">
-        <div className="mb-6 flex items-center justify-between gap-4 border-b border-black/20 pb-3">
+        <div className="mb-6 flex items-center justify-between gap-4">
           <Link
             href="/this-week"
-            className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:text-[#0038FF]"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
             This week in Singapore
           </Link>
-          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#525252]">
-            [{getCategoryLabel(event.category)}] // SG
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">
+            {getCategoryLabel(event.category)}
           </span>
         </div>
 
         {query.checkout === 'cancelled' && (
-          <div className="mb-6 rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-[#EBEAE4] px-4 py-3 font-mono text-xs text-[#0A0A0A]">
-            [CHECKOUT CANCELLED] No charge was made. You can reserve again below while spots last.
+          <div className="mb-6 rounded-2xl border border-black/15 bg-[#F6F6F5] px-4 py-3 text-sm text-[#404040]">
+            Checkout was cancelled—no charge was made. You can reserve again below while spots last.
           </div>
         )}
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
-          {/* Event Details Sheet */}
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_390px] lg:items-start lg:gap-12">
+          {/* Event Details */}
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-[2px] border border-[#0A0A0A] bg-[#0A0A0A] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#CCFF00]">
-                [{getCategoryLabel(event.category)}]
+              <span className="rounded-full bg-[#0A0A0A] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-white">
+                {getCategoryLabel(event.category)}
               </span>
-              <span className="rounded-[2px] border border-[#0A0A0A] bg-[#CCFF00] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]">
+              <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#0A0A0A]">
                 {formatSgd(event.priceCents)}
               </span>
-              <span className="rounded-[2px] border border-[#0A0A0A] bg-white px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-[#0A0A0A]">
+              <span className="rounded-full border border-black/10 px-3 py-1 font-mono text-[11px] text-[#525252]">
                 {capacityLabel}
               </span>
             </div>
 
-            <h1 className="mt-4 text-3xl font-bold uppercase tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
+            <h1 className="mt-4 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
               {event.title}
             </h1>
 
-            <p className="mt-2 font-mono text-xs uppercase tracking-wider text-[#525252]">
-              HOSTED BY{' '}
+            <p className="mt-2 text-sm text-[#525252]">
+              Hosted by{' '}
               {event.communitySlug ? (
                 <Link
                   href={`/communities/${event.communitySlug}`}
-                  className="font-bold text-[#0038FF] underline underline-offset-4 hover:text-[#0A0A0A]"
+                  className="font-semibold text-[#0A0A0A] underline underline-offset-4"
                 >
                   {event.hostName}
                 </Link>
               ) : (
-                <span className="font-bold text-[#0A0A0A]">{event.hostName}</span>
+                <span className="font-semibold text-[#0A0A0A]">{event.hostName}</span>
               )}
             </p>
 
-            {/* Key Logistics Modules */}
+            {/* Key logistics cards */}
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <div className="zine-box p-4">
-                <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#525252]">
+              <div className="rounded-2xl border border-black/10 bg-white p-4">
+                <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
                   <Calendar className="h-3.5 w-3.5 text-[#0A0A0A]" />
                   Date &amp; time
                 </p>
-                <p className="mt-2 text-sm font-bold text-[#0A0A0A]">{dateLabel}</p>
-                <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-[#404040]">
+                <p className="mt-2 text-sm font-semibold text-[#0A0A0A]">{dateLabel}</p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#525252]">
                   <Clock className="h-3.5 w-3.5" />
                   {timeLabel}
                 </p>
@@ -141,52 +142,50 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
                 href={mapsHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="zine-box group p-4 transition-transform hover:-translate-x-[1px] hover:-translate-y-[1px]"
+                className="group rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-[#0A0A0A]"
               >
-                <p className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-[#525252]">
+                <p className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
                   <span className="flex items-center gap-1.5">
                     <MapPin className="h-3.5 w-3.5 text-[#0A0A0A]" />
                     Meeting spot
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-[#0A0A0A]" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#737373] group-hover:text-[#0A0A0A]" />
                 </p>
-                <p className="mt-2 text-sm font-bold text-[#0A0A0A] group-hover:text-[#0038FF] group-hover:underline">
+                <p className="mt-2 text-sm font-semibold text-[#0A0A0A] group-hover:underline">
                   {event.locationName}
                 </p>
-                <p className="mt-0.5 font-mono text-[11px] uppercase text-[#525252]">
-                  Open Google Maps →
-                </p>
+                <p className="mt-0.5 text-xs text-[#525252]">Open directions in Google Maps</p>
               </a>
             </div>
 
-            {/* Telemetry Capacity Strip */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-[#0A0A0A] px-4 py-3 font-mono text-xs font-bold uppercase tracking-wider text-white">
-              <span className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#CCFF00]" />
-                <span>{capacityLabel}</span>
+            {/* Spots remaining callout */}
+            <div className="mt-3 flex items-center justify-between rounded-2xl bg-[#F6F6F5] px-4 py-3 text-sm">
+              <span className="flex items-center gap-2 font-medium text-[#0A0A0A]">
+                <Users className="h-4 w-4" />
+                {capacityLabel}
               </span>
               {event.pendingCount > 0 && !event.isFull && (
-                <span className="text-[11px] text-[#CCFF00]">
-                  [{event.pendingCount} CHECKING OUT]
+                <span className="font-mono text-[11px] text-[#737373]">
+                  {event.pendingCount} checking out
                 </span>
               )}
             </div>
 
             {/* Description */}
             {event.description && (
-              <section className="zine-box mt-6 p-5">
-                <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#525252]">
-                  {'// SESSION BRIEF'}
+              <section className="mt-8 border-t border-black/10 pt-6">
+                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">
+                  About this session
                 </h2>
-                <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#262626]">
+                <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#404040]">
                   {event.description}
                 </p>
               </section>
             )}
           </div>
 
-          {/* Right / Mobile Ticket Booth */}
-          <div className="lg:sticky lg:top-28">
+          {/* Right / Mobile RSVP Card */}
+          <div className="lg:sticky lg:top-24">
             <EventRsvpForm
               slug={event.slug}
               priceCents={event.priceCents}

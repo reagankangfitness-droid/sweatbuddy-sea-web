@@ -135,30 +135,30 @@ export function DirectoryExplorer({
   }
 
   return (
-    <div className="flex min-h-screen flex-col text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
       <SiteHeader />
 
-      {/* 2001 Sport-Tech Filter Console */}
-      <section className="sticky top-[90px] z-30 border-b-2 border-[#0A0A0A] bg-[#F6F5F0]/95 backdrop-blur-sm">
+      {/* Search + Category + Filter Bar */}
+      <section className="sticky top-16 z-30 border-b border-black/10 bg-white/95 backdrop-blur-md">
         <div className="mx-auto max-w-[1440px] px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             {/* Search input */}
             <div className="relative flex-1 lg:max-w-md">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0A0A0A]" />
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
               <input
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="SEARCH CLUBS, AREAS, PACE..."
+                placeholder="Search clubs, areas, pace, or activities..."
                 aria-label="Search Singapore fitness communities"
-                className="h-10 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white pl-10 pr-9 font-mono text-xs text-[#0A0A0A] placeholder:text-[#737373] shadow-[2px_2px_0_#0A0A0A] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+                className="h-11 w-full rounded-full border border-black/15 bg-[#F6F6F5] pl-10 pr-9 text-sm text-[#0A0A0A] placeholder:text-[#737373] transition-colors focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[2px] text-[#0A0A0A] hover:bg-[#CCFF00]"
+                  className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-[#737373] hover:bg-black/5 hover:text-[#0A0A0A]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -170,13 +170,13 @@ export function DirectoryExplorer({
               <button
                 type="button"
                 onClick={() => setCategory(null)}
-                className={`inline-flex h-9 shrink-0 items-center rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-all ${
+                className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-xs font-semibold transition-colors sm:h-9 ${
                   category === null
-                    ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
-                    : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
+                    ? 'bg-[#0A0A0A] text-white'
+                    : 'bg-[#F6F6F5] text-[#525252] hover:bg-[#EAEAE8] hover:text-[#0A0A0A]'
                 }`}
               >
-                All [{communities.length}]
+                All ({communities.length})
               </button>
               {DIRECTORY_CATEGORIES.map((item) => {
                 const active = category === item.slug
@@ -186,14 +186,16 @@ export function DirectoryExplorer({
                     key={item.slug}
                     type="button"
                     onClick={() => setCategory(active ? null : item.slug)}
-                    className={`inline-flex h-9 shrink-0 items-center rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-all ${
+                    className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-xs font-semibold transition-colors sm:h-9 ${
                       active
-                        ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
-                        : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
+                        ? 'bg-[#0A0A0A] text-white'
+                        : 'bg-[#F6F6F5] text-[#525252] hover:bg-[#EAEAE8] hover:text-[#0A0A0A]'
                     }`}
                   >
                     {item.shortLabel}
-                    <span className="ml-1.5 opacity-80">[{count}]</span>
+                    <span className={`ml-1.5 font-mono text-[10px] ${active ? 'text-white/75' : 'text-[#737373]'}`}>
+                      {count}
+                    </span>
                   </button>
                 )
               })}
@@ -203,18 +205,21 @@ export function DirectoryExplorer({
           {/* Secondary Filter Strip */}
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
+              {/* Mobile collapsible toggle */}
               <button
                 type="button"
                 onClick={() => setFiltersOpen((prev) => !prev)}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider sm:hidden ${
+                className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-4 text-xs font-semibold sm:hidden ${
                   activeFilterCount > 0 || filtersOpen
-                    ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
-                    : 'bg-white text-[#0A0A0A]'
+                    ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                    : 'border-black/15 bg-white text-[#0A0A0A]'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 Filters
-                {activeFilterCount > 0 && <span>[{activeFilterCount}]</span>}
+                {activeFilterCount > 0 && (
+                  <span className="font-mono text-[10px]">({activeFilterCount})</span>
+                )}
               </button>
 
               <div
@@ -227,13 +232,13 @@ export function DirectoryExplorer({
                     aria-label="Filter by Singapore area"
                     value={region ?? ''}
                     onChange={(event) => setRegion(event.target.value || null)}
-                    className={`h-8 appearance-none rounded-[2px] border border-[#0A0A0A] pl-3 pr-7 font-mono text-[11px] font-bold uppercase tracking-wider outline-none transition-colors ${
+                    className={`h-9 appearance-none rounded-full border pl-3.5 pr-8 text-xs font-medium outline-none transition-colors ${
                       region
-                        ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
-                        : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
+                        ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                        : 'border-black/15 bg-white text-[#0A0A0A] hover:border-black/40'
                     }`}
                   >
-                    <option value="">Area: All</option>
+                    <option value="">All areas</option>
                     {SINGAPORE_REGIONS.map((item) => (
                       <option key={item.slug} value={item.slug} className="text-[#0A0A0A]">
                         {item.label}
@@ -241,8 +246,8 @@ export function DirectoryExplorer({
                     ))}
                   </select>
                   <ChevronDown
-                    className={`pointer-events-none absolute right-2 h-3.5 w-3.5 ${
-                      region ? 'text-white' : 'text-[#0A0A0A]'
+                    className={`pointer-events-none absolute right-2.5 h-3.5 w-3.5 ${
+                      region ? 'text-white' : 'text-[#525252]'
                     }`}
                   />
                 </div>
@@ -252,13 +257,13 @@ export function DirectoryExplorer({
                     aria-label="Filter by schedule time"
                     value={when ?? ''}
                     onChange={(event) => setWhen(event.target.value || null)}
-                    className={`h-8 appearance-none rounded-[2px] border border-[#0A0A0A] pl-3 pr-7 font-mono text-[11px] font-bold uppercase tracking-wider outline-none transition-colors ${
+                    className={`h-9 appearance-none rounded-full border pl-3.5 pr-8 text-xs font-medium outline-none transition-colors ${
                       when
-                        ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
-                        : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
+                        ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                        : 'border-black/15 bg-white text-[#0A0A0A] hover:border-black/40'
                     }`}
                   >
-                    <option value="">Time: Any</option>
+                    <option value="">Anytime</option>
                     {TIME_OF_DAY_OPTIONS.map((item) => (
                       <option key={item.slug} value={item.slug} className="text-[#0A0A0A]">
                         {item.label}
@@ -266,14 +271,14 @@ export function DirectoryExplorer({
                     ))}
                   </select>
                   <ChevronDown
-                    className={`pointer-events-none absolute right-2 h-3.5 w-3.5 ${
-                      when ? 'text-white' : 'text-[#0A0A0A]'
+                    className={`pointer-events-none absolute right-2.5 h-3.5 w-3.5 ${
+                      when ? 'text-white' : 'text-[#525252]'
                     }`}
                   />
                 </div>
 
                 <FilterPill active={beginner} onClick={() => setBeginner((prev) => !prev)}>
-                  First-timer
+                  First-timer friendly
                 </FilterPill>
                 <FilterPill active={solo} onClick={() => setSolo((prev) => !prev)}>
                   Solo-friendly
@@ -286,9 +291,9 @@ export function DirectoryExplorer({
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="h-8 px-2 font-mono text-[11px] font-bold uppercase text-[#0038FF] underline underline-offset-4 hover:text-[#0A0A0A]"
+                    className="h-9 px-2.5 text-xs font-semibold text-[#525252] underline underline-offset-4 hover:text-[#0A0A0A]"
                   >
-                    Reset
+                    Clear all
                   </button>
                 )}
               </div>
@@ -296,18 +301,15 @@ export function DirectoryExplorer({
 
             {/* Result count + Desktop Map toggle */}
             <div className="flex items-center gap-3">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#525252]">
-                INDEX:{' '}
-                <span className="bg-[#0A0A0A] px-1.5 py-0.5 text-[#CCFF00]">
-                  {String(filtered.length).padStart(2, '0')}
-                </span>{' '}
-                {filtered.length === 1 ? 'CLUB' : 'CLUBS'}
+              <p className="font-mono text-xs text-[#525252]">
+                <span className="font-semibold text-[#0A0A0A]">{filtered.length}</span>{' '}
+                {filtered.length === 1 ? 'community' : 'communities'}
               </p>
 
               <button
                 type="button"
                 onClick={() => setDesktopShowMap((prev) => !prev)}
-                className="hidden h-8 items-center gap-1.5 rounded-[2px] border border-[#0A0A0A] bg-white px-3 font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A] transition-colors hover:bg-[#CCFF00] lg:inline-flex"
+                className="hidden h-9 items-center gap-1.5 rounded-full border border-black/15 bg-white px-3.5 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] lg:inline-flex"
               >
                 {desktopShowMap ? (
                   <>
@@ -327,35 +329,25 @@ export function DirectoryExplorer({
       </section>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-14">
-        {/* 2001 Zine Masthead Strip */}
-        <div className="mb-6 flex flex-col gap-2 border-b-2 border-[#0A0A0A] pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-12">
+        {/* Editorial title strip */}
+        <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#525252]">
-              ISSUE 01 // SINGAPORE GRASSROOTS DIRECTORY
-            </p>
-            <h1 className="mt-1 text-2xl font-bold uppercase tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
+            <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
               {category
-                ? `Singapore ${getCategoryLabel(category)} Index`
-                : 'Singapore Fitness Index'}
+                ? `Singapore ${getCategoryLabel(category)} Communities`
+                : 'Singapore Fitness Communities'}
             </h1>
-            <p className="mt-1.5 text-sm text-[#404040]">
-              Independent &amp; outdoor crews only—verified schedules, meeting points, and direct
-              RSVP / join links.
+            <p className="mt-1 text-sm text-[#525252]">
+              Independent &amp; outdoor groups only—verified schedules, meeting spots, and direct
+              join links.
             </p>
           </div>
-          <Link
-            href="/this-week"
-            className="zine-btn inline-flex h-10 w-fit items-center gap-2 bg-white px-4 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#CCFF00]"
-          >
-            This week&apos;s board
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
         </div>
 
         {/* Mobile Map View */}
         {mobileView === 'map' && (
-          <div className="zine-box relative h-[calc(100dvh-268px)] min-h-[360px] overflow-hidden lg:hidden">
+          <div className="relative h-[calc(100dvh-248px)] min-h-[360px] overflow-hidden rounded-2xl border border-black/10 lg:hidden">
             <DirectoryMap
               communities={filtered}
               selectedSlug={selectedSlug}
@@ -382,7 +374,7 @@ export function DirectoryExplorer({
           <div className="min-w-0">
             {filtered.length > 0 ? (
               <div
-                className={`grid gap-6 sm:grid-cols-2 ${
+                className={`grid gap-x-6 gap-y-9 sm:grid-cols-2 ${
                   desktopShowMap ? 'lg:grid-cols-2' : 'lg:grid-cols-3 xl:grid-cols-4'
                 }`}
               >
@@ -397,11 +389,8 @@ export function DirectoryExplorer({
                 ))}
               </div>
             ) : (
-              <div className="zine-box px-6 py-16 text-center">
-                <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#525252]">
-                  [0 RESULTS]
-                </p>
-                <p className="mt-2 text-lg font-bold tracking-tight text-[#0A0A0A]">
+              <div className="rounded-2xl border border-black/10 bg-[#F6F6F5] px-6 py-16 text-center">
+                <p className="text-lg font-semibold tracking-tight text-[#0A0A0A]">
                   No communities match these filters
                 </p>
                 <p className="mx-auto mt-2 max-w-sm text-sm text-[#525252]">
@@ -411,15 +400,15 @@ export function DirectoryExplorer({
                   <button
                     type="button"
                     onClick={resetAllFilters}
-                    className="zine-btn bg-[#0A0A0A] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#CCFF00]"
+                    className="rounded-full bg-[#0A0A0A] px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-85"
                   >
                     Reset filters
                   </button>
                   <Link
                     href="/host"
-                    className="zine-btn bg-[#CCFF00] px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A]"
+                    className="rounded-full border border-black/15 bg-white px-5 py-2.5 text-sm font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
                   >
-                    + Host a session
+                    Host a session
                   </Link>
                 </div>
               </div>
@@ -428,7 +417,7 @@ export function DirectoryExplorer({
 
           {desktopShowMap && (
             <aside className="hidden lg:block">
-              <div className="zine-box sticky top-[210px] h-[calc(100vh-234px)] min-h-[480px] overflow-hidden">
+              <div className="sticky top-[196px] h-[calc(100vh-220px)] min-h-[480px] overflow-hidden rounded-2xl border border-black/10">
                 <DirectoryMap
                   communities={filtered}
                   selectedSlug={selectedSlug}
@@ -448,7 +437,7 @@ export function DirectoryExplorer({
         </div>
       </main>
 
-      {/* Mobile Floating Map / List Toggle */}
+      {/* Mobile Floating Map / List Toggle Pill (Airbnb-style) */}
       <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center lg:hidden">
         <button
           type="button"
@@ -456,17 +445,17 @@ export function DirectoryExplorer({
             setMobileView((prev) => (prev === 'list' ? 'map' : 'list'))
             setSelectedSlug(null)
           }}
-          className="zine-btn pointer-events-auto inline-flex items-center gap-2 bg-[#0A0A0A] px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#CCFF00]"
+          className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#0A0A0A] px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(10,10,10,0.28)] transition-transform active:scale-95"
         >
           {mobileView === 'list' ? (
             <>
               <MapIcon className="h-4 w-4" />
-              Open map
+              Show map
             </>
           ) : (
             <>
               <List className="h-4 w-4" />
-              Open list
+              Show list
             </>
           )}
         </button>
@@ -491,13 +480,13 @@ function FilterPill({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`h-8 rounded-[2px] border border-[#0A0A0A] px-3 font-mono text-[11px] font-bold uppercase tracking-wider transition-all ${
+      className={`h-9 rounded-full border px-3.5 text-xs font-medium transition-colors ${
         active
-          ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
-          : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
+          ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+          : 'border-black/15 bg-white text-[#0A0A0A] hover:border-black/40'
       }`}
     >
-      {active ? `[✓ ${children}]` : children}
+      {children}
     </button>
   )
 }
@@ -510,11 +499,11 @@ function MapPreviewCard({
   onClose: () => void
 }) {
   return (
-    <div className="zine-box-lg absolute inset-x-3 bottom-3 z-30 p-3.5 sm:inset-x-4 sm:bottom-4">
+    <div className="absolute inset-x-3 bottom-3 z-30 rounded-2xl border border-black/15 bg-white p-3.5 shadow-[0_16px_40px_rgba(10,10,10,0.2)] sm:inset-x-4 sm:bottom-4">
       <div className="flex gap-3.5">
         <Link
           href={`/communities/${community.slug}`}
-          className="relative h-20 w-24 shrink-0 overflow-hidden rounded-[2px] border border-[#0A0A0A] bg-[#EBEAE4]"
+          className="relative h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-[#F6F6F5]"
         >
           <CommunityCover
             src={community.coverImage}
@@ -529,7 +518,7 @@ function MapPreviewCard({
           <div className="flex items-start justify-between gap-2">
             <Link
               href={`/communities/${community.slug}`}
-              className="truncate text-sm font-bold text-[#0A0A0A] hover:text-[#0038FF] hover:underline"
+              className="truncate text-sm font-semibold text-[#0A0A0A] hover:underline"
             >
               {community.name}
             </Link>
@@ -537,33 +526,33 @@ function MapPreviewCard({
               type="button"
               onClick={onClose}
               aria-label="Close preview"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-transparent text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#CCFF00]"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#737373] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <p className="mt-1 flex items-center gap-1 truncate font-mono text-[11px] text-[#404040]">
-            <Clock className="h-3 w-3 shrink-0 text-[#0A0A0A]" />
+          <p className="mt-1 flex items-center gap-1 truncate text-xs text-[#525252]">
+            <Clock className="h-3 w-3 shrink-0 text-[#737373]" />
             <span className="truncate">{community.usualSchedule}</span>
           </p>
           <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-[#525252]">
-            <MapPin className="h-3 w-3 shrink-0 text-[#0A0A0A]" />
+            <MapPin className="h-3 w-3 shrink-0 text-[#737373]" />
             <span className="truncate">{community.meetingPoint || community.usualArea}</span>
           </p>
 
           <div className="mt-2.5 flex items-center gap-2">
             <Link
               href={`/communities/${community.slug}`}
-              className="zine-btn inline-flex items-center bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#CCFF00]"
+              className="inline-flex items-center rounded-full bg-[#0A0A0A] px-3 py-1 text-xs font-semibold text-white hover:opacity-85"
             >
-              Details
+              View details
             </Link>
             <a
               href={community.primaryJoinUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="zine-btn inline-flex items-center gap-1 bg-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#CCFF00]"
+              className="inline-flex items-center gap-1 rounded-full border border-black/15 px-3 py-1 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
             >
               {formatJoinPlatform(community.joinPlatform)}
               <ArrowUpRight className="h-3 w-3" />

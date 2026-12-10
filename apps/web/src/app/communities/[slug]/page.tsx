@@ -87,27 +87,27 @@ export default async function CommunityDetailPage({ params }: PageProps) {
   )
 
   return (
-    <div className="flex min-h-screen flex-col pb-24 text-[#0A0A0A] lg:pb-0">
+    <div className="flex min-h-screen flex-col bg-white pb-24 text-[#0A0A0A] lg:pb-0">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
         {/* Breadcrumb / Back */}
-        <div className="mb-5 flex items-center justify-between gap-4 border-b border-black/20 pb-3">
+        <div className="mb-5 flex items-center justify-between gap-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:text-[#0038FF]"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            All SG clubs
+            <ArrowLeft className="h-4 w-4" />
+            All Singapore communities
           </Link>
 
-          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#525252]">
-            [{getCategoryLabel(community.category)}] // {getRegionLabel(community.region)}
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">
+            {getCategoryLabel(community.category)} · {getRegionLabel(community.region)}
           </span>
         </div>
 
         {/* Hero Cover */}
-        <div className="zine-box-lg relative aspect-[4/3] w-full overflow-hidden bg-[#EBEAE4] sm:aspect-[16/9] lg:aspect-[21/9]">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#F6F6F5] sm:aspect-[16/9] lg:aspect-[21/9]">
           <CommunityCover
             src={community.coverImage}
             name={community.name}
@@ -133,25 +133,25 @@ export default async function CommunityDetailPage({ params }: PageProps) {
           <div>
             {/* Heading & badges */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-[2px] border border-[#0A0A0A] bg-[#0A0A0A] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#CCFF00]">
-                [{getCategoryLabel(community.category)}]
+              <span className="rounded-full bg-[#0A0A0A] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-white">
+                {getCategoryLabel(community.category)}
               </span>
               {community.beginnerFriendly && (
-                <span className="rounded-[2px] border border-[#0A0A0A] bg-white px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-[#0A0A0A]">
-                  First-timer ok
+                <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-medium text-[#0A0A0A]">
+                  First-timer friendly
                 </span>
               )}
               {community.soloFriendly && (
-                <span className="rounded-[2px] border border-[#0A0A0A] bg-white px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-[#0A0A0A]">
-                  Solo ok
+                <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-medium text-[#0A0A0A]">
+                  Solo-friendly
                 </span>
               )}
-              <span className="rounded-[2px] border border-[#0A0A0A] bg-[#CCFF00] px-2.5 py-1 font-mono text-[11px] font-bold uppercase text-[#0A0A0A]">
+              <span className="rounded-full border border-black/10 px-3 py-1 text-xs font-medium text-[#525252]">
                 {formatPriceBadge(community.priceType)}
               </span>
             </div>
 
-            <h1 className="mt-4 text-3xl font-bold uppercase tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
+            <h1 className="mt-4 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
               {community.name}
             </h1>
 
@@ -197,10 +197,10 @@ export default async function CommunityDetailPage({ params }: PageProps) {
 
             {/* Best for & What to expect */}
             {(community.bestFor || community.whatToExpect) && (
-              <section className="mt-8 space-y-4 border-t-2 border-[#0A0A0A] pt-8">
+              <section className="mt-8 space-y-4 border-t border-black/10 pt-8">
                 {community.bestFor && (
-                  <div className="rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-[#EBEAE4] p-5">
-                    <p className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A0A0A]">
+                  <div className="rounded-2xl bg-[#F6F6F5] p-5">
+                    <p className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#525252]">
                       <Users className="h-3.5 w-3.5 text-[#0A0A0A]" />
                       Best for
                     </p>
@@ -209,8 +209,8 @@ export default async function CommunityDetailPage({ params }: PageProps) {
                 )}
 
                 {community.whatToExpect && (
-                  <div className="zine-box p-5">
-                    <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#525252]">
+                  <div className="rounded-2xl border border-black/10 bg-white p-5">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">
                       What to expect on your first session
                     </p>
                     <p className="mt-2 text-sm leading-6 text-[#404040]">
@@ -242,9 +242,9 @@ export default async function CommunityDetailPage({ params }: PageProps) {
 
           {/* Right Sticky Action Column (Desktop) */}
           <aside className="hidden lg:block">
-            <div className="zine-box-lg sticky top-28 p-6">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#525252]">
-                {'// HOW TO JOIN'}
+            <div className="sticky top-24 rounded-2xl border border-black/10 bg-white p-6 shadow-[0_8px_30px_rgba(10,10,10,0.06)]">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">
+                How to join
               </p>
               <p className="mt-2 text-sm leading-6 text-[#404040]">
                 Go directly to {community.name}&apos;s official{' '}
@@ -257,7 +257,7 @@ export default async function CommunityDetailPage({ params }: PageProps) {
                   href={community.primaryJoinUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="zine-btn inline-flex h-12 w-full items-center justify-center gap-2 bg-[#CCFF00] px-5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#CCFF00]"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-85"
                 >
                   <span>Join via {formatJoinPlatform(community.joinPlatform)}</span>
                   <ArrowUpRight className="h-4 w-4" />
@@ -386,12 +386,12 @@ function FactCard({
   value: string
 }) {
   return (
-    <div className="zine-box p-4">
-      <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-[#525252]">
+    <div className="rounded-2xl border border-black/10 bg-white p-4">
+      <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
         {icon}
         <span>{label}</span>
       </div>
-      <p className="mt-2 text-sm font-semibold leading-snug text-[#0A0A0A]">{value}</p>
+      <p className="mt-2 text-sm font-medium leading-snug text-[#0A0A0A]">{value}</p>
     </div>
   )
 }

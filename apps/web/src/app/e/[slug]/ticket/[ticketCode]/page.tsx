@@ -78,15 +78,15 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
   const qrValue = `${getAppBaseUrl()}/e/${event.slug}/ticket/${rsvp.ticketCode}`
 
   return (
-    <div className="flex min-h-screen flex-col text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col bg-[#F6F6F5] text-[#0A0A0A]">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
         <Link
           href={`/e/${event.slug}`}
-          className="mb-5 inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:text-[#0038FF]"
+          className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="h-4 w-4" />
           Back to event details
         </Link>
 
@@ -103,17 +103,15 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
           promotedFromWaitlist={Boolean(rsvp.promotedAt)}
         />
 
-        {/* Event summary stub */}
-        <div className="zine-box mt-5 p-5">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#525252]">
-            {'// SESSION DETAILS'}
+        {/* Event summary card */}
+        <div className="mt-5 rounded-2xl border border-black/10 bg-white p-5">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+            Session details
           </p>
-          <h1 className="mt-1 text-lg font-bold uppercase tracking-tight text-[#0A0A0A]">
+          <h1 className="mt-1 text-lg font-semibold tracking-tight text-[#0A0A0A]">
             {event.title}
           </h1>
-          <p className="mt-0.5 font-mono text-[11px] uppercase text-[#525252]">
-            Hosted by {hostName}
-          </p>
+          <p className="mt-0.5 text-xs text-[#525252]">Hosted by {hostName}</p>
 
           <dl className="mt-4 space-y-2.5 border-t border-black/10 pt-4 text-sm">
             <div className="flex items-start gap-2.5">

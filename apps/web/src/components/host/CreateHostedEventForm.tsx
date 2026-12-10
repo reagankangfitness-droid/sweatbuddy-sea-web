@@ -106,24 +106,25 @@ export function CreateHostedEventForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="zine-box-lg p-6 sm:p-8" noValidate>
+    <form
+      onSubmit={handleSubmit}
+      className="rounded-2xl border border-black/10 bg-white p-6 sm:p-8"
+      noValidate
+    >
       {error && (
         <div
           role="alert"
-          className="mb-6 rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-[#EBEAE4] px-4 py-3 font-mono text-xs font-bold text-[#0A0A0A]"
+          className="mb-6 rounded-xl border border-black/20 bg-[#F6F6F5] px-4 py-3 text-sm text-[#0A0A0A]"
         >
-          [!] {error}
+          {error}
         </div>
       )}
 
       <div className="space-y-6">
         {/* Title */}
         <div>
-          <label
-            htmlFor="event-title"
-            className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
-          >
-            Session title *
+          <label htmlFor="event-title" className="block text-xs font-semibold text-[#0A0A0A]">
+            Session title <span className="text-[#737373]">*</span>
           </label>
           <input
             id="event-title"
@@ -132,15 +133,13 @@ export function CreateHostedEventForm({
             placeholder="Saturday Easy 5K + Coffee at Marina Barrage"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="mt-1.5 h-11 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#737373] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+            className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
           />
         </div>
 
         {/* Category pills */}
         <div>
-          <span className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]">
-            Category
-          </span>
+          <span className="block text-xs font-semibold text-[#0A0A0A]">Category</span>
           <div className="mt-2 flex flex-wrap gap-2">
             {DIRECTORY_CATEGORIES.map((cat) => {
               const active = category === cat.slug
@@ -149,10 +148,10 @@ export function CreateHostedEventForm({
                   key={cat.slug}
                   type="button"
                   onClick={() => setCategory(cat.slug)}
-                  className={`h-10 rounded-[2px] border-[1.5px] border-[#0A0A0A] px-3.5 font-mono text-xs font-bold uppercase tracking-wider transition-all ${
+                  className={`h-10 rounded-full px-4 text-xs font-semibold transition-colors ${
                     active
-                      ? 'bg-[#0038FF] text-white shadow-[2px_2px_0_#0A0A0A]'
-                      : 'bg-white text-[#0A0A0A] hover:bg-[#E6ECFF] hover:text-[#0038FF]'
+                      ? 'bg-[#0A0A0A] text-white'
+                      : 'border border-black/15 bg-white text-[#404040] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
                   }`}
                 >
                   {cat.label}
@@ -165,11 +164,8 @@ export function CreateHostedEventForm({
         {/* Date & Time (SGT) */}
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label
-              htmlFor="event-date"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
-            >
-              Date (SGT) *
+            <label htmlFor="event-date" className="block text-xs font-semibold text-[#0A0A0A]">
+              Date (SGT) <span className="text-[#737373]">*</span>
             </label>
             <input
               id="event-date"
@@ -177,16 +173,13 @@ export function CreateHostedEventForm({
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white px-3.5 font-mono text-sm text-[#0A0A0A] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
             />
           </div>
 
           <div>
-            <label
-              htmlFor="event-start"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
-            >
-              Start time *
+            <label htmlFor="event-start" className="block text-xs font-semibold text-[#0A0A0A]">
+              Start time <span className="text-[#737373]">*</span>
             </label>
             <input
               id="event-start"
@@ -194,23 +187,20 @@ export function CreateHostedEventForm({
               required
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white px-3.5 font-mono text-sm text-[#0A0A0A] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
             />
           </div>
 
           <div>
-            <label
-              htmlFor="event-end"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
-            >
-              End time <span className="font-normal text-[#737373]">(opt)</span>
+            <label htmlFor="event-end" className="block text-xs font-semibold text-[#0A0A0A]">
+              End time <span className="font-normal text-[#737373]">(optional)</span>
             </label>
             <input
               id="event-end"
               type="time"
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white px-3.5 font-mono text-sm text-[#0A0A0A] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
             />
           </div>
         </div>
@@ -218,11 +208,8 @@ export function CreateHostedEventForm({
         {/* Location */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label
-              htmlFor="event-location"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
-            >
-              Meeting spot / venue *
+            <label htmlFor="event-location" className="block text-xs font-semibold text-[#0A0A0A]">
+              Meeting spot / venue <span className="text-[#737373]">*</span>
             </label>
             <input
               id="event-location"
@@ -231,16 +218,16 @@ export function CreateHostedEventForm({
               placeholder="Marina Barrage Green Roof"
               value={locationName}
               onChange={(e) => setLocationName(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#737373] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="event-location-url"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
+              className="block text-xs font-semibold text-[#0A0A0A]"
             >
-              Google Maps link <span className="font-normal text-[#737373]">(opt)</span>
+              Google Maps link <span className="font-normal text-[#737373]">(optional)</span>
             </label>
             <input
               id="event-location-url"
@@ -248,7 +235,7 @@ export function CreateHostedEventForm({
               placeholder="https://maps.google.com/..."
               value={locationUrl}
               onChange={(e) => setLocationUrl(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#737373] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
             />
           </div>
         </div>
@@ -256,11 +243,8 @@ export function CreateHostedEventForm({
         {/* Capacity & Price */}
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label
-              htmlFor="event-capacity"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
-            >
-              Capacity cap <span className="font-normal text-[#737373]">(auto-waitlist)</span>
+            <label htmlFor="event-capacity" className="block text-xs font-semibold text-[#0A0A0A]">
+              Capacity cap <span className="font-normal text-[#737373]">(blank = unlimited)</span>
             </label>
             <input
               id="event-capacity"
@@ -271,19 +255,16 @@ export function CreateHostedEventForm({
               placeholder="25"
               value={capacity}
               onChange={(e) => setCapacity(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white px-3.5 font-mono text-sm text-[#0A0A0A] placeholder:text-[#737373] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
             />
           </div>
 
           <div>
-            <label
-              htmlFor="event-price"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
-            >
+            <label htmlFor="event-price" className="block text-xs font-semibold text-[#0A0A0A]">
               Ticket price (SGD) <span className="font-normal text-[#737373]">(0 = Free)</span>
             </label>
             <div className="relative mt-1.5">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-[#525252]">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-xs text-[#737373]">
                 S$
               </span>
               <input
@@ -295,24 +276,21 @@ export function CreateHostedEventForm({
                 inputMode="decimal"
                 value={priceDollars}
                 onChange={(e) => setPriceDollars(e.target.value)}
-                className="h-11 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white pl-9 pr-3.5 font-mono text-sm text-[#0A0A0A] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+                className="h-11 w-full rounded-xl border border-black/15 bg-white pl-9 pr-3.5 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
               />
             </div>
-            <p className="mt-1.5 font-mono text-[10px] uppercase text-[#525252]">
+            <p className="mt-1.5 text-[11px] text-[#737373]">
               {isPaid
-                ? 'Card & PayNow in SGD · 15-min checkout hold + auto-waitlist'
-                : 'Free instant QR bib pass + .ics calendar file'}
+                ? 'Checkout supports Card & PayNow in SGD. Holds spots for 15 minutes during payment.'
+                : 'Free RSVP issues an instant QR ticket and .ics calendar pass.'}
             </p>
           </div>
         </div>
 
         {/* Description */}
         <div>
-          <label
-            htmlFor="event-description"
-            className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
-          >
-            What to expect / bring <span className="font-normal text-[#737373]">(opt)</span>
+          <label htmlFor="event-description" className="block text-xs font-semibold text-[#0A0A0A]">
+            What to expect / bring <span className="font-normal text-[#737373]">(optional)</span>
           </label>
           <textarea
             id="event-description"
@@ -320,24 +298,21 @@ export function CreateHostedEventForm({
             placeholder="Pace groups from 5:30 to 7:00/km, bag drop available, post-run kopi nearby."
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="mt-1.5 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white px-3.5 py-2.5 text-sm text-[#0A0A0A] placeholder:text-[#737373] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+            className="mt-1.5 w-full rounded-xl border border-black/15 bg-white px-3.5 py-2.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
           />
         </div>
 
         {/* Optional directory club link */}
         {communities.length > 0 && (
           <div>
-            <label
-              htmlFor="event-community"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A]"
-            >
-              Link to directory club <span className="font-normal text-[#737373]">(opt)</span>
+            <label htmlFor="event-community" className="block text-xs font-semibold text-[#0A0A0A]">
+              Link to directory club <span className="font-normal text-[#737373]">(optional)</span>
             </label>
             <select
               id="event-community"
               value={communitySlug}
               onChange={(e) => setCommunitySlug(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-[2px] border-[1.5px] border-[#0A0A0A] bg-white px-3.5 text-sm text-[#0A0A0A] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
             >
               <option value="">Standalone event (no directory club)</option>
               {communities.map((club) => (
@@ -350,21 +325,21 @@ export function CreateHostedEventForm({
         )}
 
         {/* Liability Waiver collapsible */}
-        <div className="rounded-[2px] border border-[#0A0A0A] bg-[#F6F5F0] p-4">
+        <div className="rounded-xl border border-black/10 bg-[#F6F6F5] p-4">
           <button
             type="button"
             onClick={() => setShowWaiverEditor((prev) => !prev)}
             className="flex w-full items-center justify-between text-left"
           >
             <div>
-              <p className="font-mono text-xs font-bold uppercase text-[#0A0A0A]">
-                [✓] 1-tap liability waiver included
+              <p className="text-xs font-semibold text-[#0A0A0A]">
+                1-tap liability waiver (included)
               </p>
               <p className="mt-0.5 text-xs text-[#525252]">
-                Every attendee must accept before confirming. Timestamp logged on roster &amp; CSV.
+                Every attendee must accept before confirming. Timestamp logged on roster.
               </p>
             </div>
-            <span className="ml-3 inline-flex items-center gap-1 font-mono text-xs font-bold uppercase text-[#0038FF]">
+            <span className="ml-3 inline-flex items-center gap-1 text-xs font-medium text-[#0A0A0A]">
               {showWaiverEditor ? 'Hide' : 'Edit'}
               {showWaiverEditor ? (
                 <ChevronUp className="h-4 w-4" />
@@ -379,7 +354,7 @@ export function CreateHostedEventForm({
               rows={4}
               value={waiverText}
               onChange={(e) => setWaiverText(e.target.value)}
-              className="mt-3 w-full rounded-[2px] border border-[#0A0A0A] bg-white p-3 text-xs leading-relaxed text-[#262626] focus:outline-none focus:ring-2 focus:ring-[#CCFF00]"
+              className="mt-3 w-full rounded-xl border border-black/15 bg-white p-3 text-xs leading-relaxed text-[#262626] focus:border-[#0A0A0A] focus:outline-none"
             />
           )}
         </div>
@@ -388,7 +363,7 @@ export function CreateHostedEventForm({
       <button
         type="submit"
         disabled={submitting}
-        className="zine-btn mt-8 inline-flex h-12 w-full items-center justify-center gap-2 bg-[#CCFF00] px-6 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#CCFF00] disabled:opacity-50"
+        className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0A] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#262626] disabled:opacity-50"
       >
         {submitting ? 'Publishing event...' : 'Publish event & get share link'}
         {!submitting && <ArrowRight className="h-4 w-4" />}

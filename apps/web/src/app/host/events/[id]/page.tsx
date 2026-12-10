@@ -65,44 +65,44 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
 
   return (
-    <div className="flex min-h-screen flex-col text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-12">
-        <div className="mb-6 flex items-center justify-between gap-4 border-b border-black/20 pb-3">
+        <div className="mb-6 flex items-center justify-between gap-4">
           <Link
             href="/host"
-            className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:text-[#0038FF]"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
             All hosted events
           </Link>
-          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#525252]">
-            {'// DOOR CHECK-IN ROSTER'}
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">
+            Door check-in roster
           </span>
         </div>
 
-        <div className="mb-6 border-b-2 border-[#0A0A0A] pb-6">
+        <div className="mb-6 border-b border-black/10 pb-6">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-[2px] border border-[#0A0A0A] bg-[#0A0A0A] px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#CCFF00]">
-              [{getCategoryLabel(event.category)}]
+            <span className="rounded-full bg-[#0A0A0A] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+              {getCategoryLabel(event.category)}
             </span>
-            <span className="rounded-[2px] border border-[#0A0A0A] bg-[#CCFF00] px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#0A0A0A]">
+            <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#0A0A0A]">
               {formatSgd(event.priceCents)}
             </span>
           </div>
 
-          <h1 className="mt-3 text-2xl font-bold uppercase tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
+          <h1 className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
             {event.title}
           </h1>
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-[#404040]">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#525252]">
             <span className="inline-flex items-center gap-1.5">
-              <Calendar className="h-4 w-4 text-[#0A0A0A]" />
+              <Calendar className="h-4 w-4 text-[#737373]" />
               {dateLabel} · {timeLabel}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <MapPin className="h-4 w-4 text-[#0A0A0A]" />
+              <MapPin className="h-4 w-4 text-[#737373]" />
               {event.locationName}
             </span>
           </div>

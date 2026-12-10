@@ -35,16 +35,16 @@ export default async function HostNewEventPage() {
 
   if (!host) {
     return (
-      <div className="flex min-h-screen flex-col text-[#0A0A0A]">
+      <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
         <SiteHeader />
 
         <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-20 pt-10 sm:px-6 lg:pt-16">
           <div className="mb-6">
             <Link
               href="/host"
-              className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:text-[#0038FF]"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-4 w-4" />
               Back to host overview
             </Link>
           </div>
@@ -66,31 +66,31 @@ export default async function HostNewEventPage() {
     .catch(() => [])
 
   return (
-    <div className="flex min-h-screen flex-col text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-12">
-        <div className="mb-6 flex items-center justify-between gap-4 border-b border-black/20 pb-3">
+        <div className="mb-6 flex items-center justify-between gap-4">
           <Link
             href="/host"
-            className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase tracking-wider text-[#0A0A0A] hover:text-[#0038FF]"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
             Your events
           </Link>
-          <span className="font-mono text-[11px] text-[#525252]">{host.email}</span>
+          <span className="font-mono text-[11px] text-[#737373]">{host.email}</span>
         </div>
 
         <div className="mb-6">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#525252]">
-            {'// 60-SECOND SETUP'}
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
+            60-second setup
           </p>
-          <h1 className="mt-1.5 text-3xl font-bold uppercase tracking-[-0.03em] text-[#0A0A0A]">
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A]">
             Create a hosted session
           </h1>
-          <p className="mt-2 text-sm text-[#404040]">
-            Publish an instant mobile RSVP page with 1-tap liability waivers, auto-waitlist
-            backfill, QR bib passes, and optional SGD PayNow/Card checkout.
+          <p className="mt-2 text-sm text-[#525252]">
+            Publish an instant mobile RSVP page with 1-tap liability waivers, QR tickets, and
+            optional SGD PayNow/Card checkout.
           </p>
         </div>
 

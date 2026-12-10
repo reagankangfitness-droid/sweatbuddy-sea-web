@@ -18,7 +18,7 @@ export const DIRECTORY_CATEGORIES: DirectoryCategory[] = [
     slug: 'racquet-sports',
     label: 'Racquet Sports',
     shortLabel: 'Racquet sports',
-    description: 'Community-run pickleball, padel mixers, social badminton, and open tennis.',
+    description: 'Community-run pickleball, padel mixers, and open tennis.',
     fallbackImage: '/images/community-bonds.jpg',
   },
   {

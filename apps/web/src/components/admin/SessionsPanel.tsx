@@ -25,6 +25,8 @@ interface SessionRow {
   reason: string | null
   createdBy: string
   confirmedAt: string | null
+  hostName?: string | null
+  category?: string | null
 }
 
 type FormState = Partial<SessionRow> & { id?: string }
@@ -115,7 +117,9 @@ export function SessionsPanel({ communities }: { communities: DirectoryCommunity
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="font-mono text-[10px] uppercase tracking-wider text-[#737373]">{label}</p>
-                    <p className="font-semibold">{nameOf.get(d.communitySlug) ?? d.communitySlug}</p>
+                    <p className="font-semibold">
+                      {nameOf.get(d.communitySlug) ?? (d.hostName ? `${d.hostName} (not listed${d.category ? `, ${d.category}` : ''})` : d.communitySlug)}
+                    </p>
                     {d.kind === 'CANCELLATION' ? (
                       <p className="text-sm text-[#404040]">
                         {target ? `${target.title}, ${when(target)}` : 'Session'} → cancelled on {d.eventDate}

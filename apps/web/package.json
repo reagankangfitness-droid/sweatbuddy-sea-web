@@ -36,7 +36,7 @@
     "deploy:alias:prod": "vercel alias set \"$VERCEL_DEPLOYMENT_URL\" www.sweatbuddies.co && vercel alias set \"$VERCEL_DEPLOYMENT_URL\" sweatbuddies.co && vercel alias set \"$VERCEL_DEPLOYMENT_URL\" sweatbuddy.vercel.app"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.71.2",
+    "@anthropic-ai/sdk": "^1.19.0",
     "@clerk/nextjs": "^6.39.1",
     "@hookform/resolvers": "^5.2.2",
     "@prisma/client": "^5.22.0",

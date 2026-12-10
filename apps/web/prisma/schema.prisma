@@ -3996,6 +3996,8 @@ model DirectorySession {
   sourceUrl     String?   @db.VarChar(500)
   reason        String?   @db.Text // why the agent/admin proposed this
   createdBy     String    @default("admin") @db.VarChar(20) // seed | admin | agent
+  hostName      String?   @db.VarChar(200) // organiser, when communitySlug is "unlisted"
+  category      String?   @db.VarChar(40) // directory category, when communitySlug is "unlisted"
   confirmedAt   DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -4006,6 +4008,27 @@ model DirectorySession {
   @@index([communitySlug])
   @@index([hostedEventId])
   @@map("directory_sessions")
+}
+
+// One row per community post the event reader has looked at. Stores a hash, never the message text.
+model IngestedPost {
+  id            String   @id @default(cuid())
+  postKey       String   @unique @db.VarChar(200) // "telegram:<channel>/<messageId>"
+  source        String   @db.VarChar(20) // telegram
+  channel       String   @db.VarChar(100)
+  messageId     Int
+  communitySlug String   @db.VarChar(160)
+  postUrl       String   @db.VarChar(500)
+  postedAt      DateTime
+  contentHash   String   @db.VarChar(64)
+  outcome       String   @db.VarChar(20) // SKIPPED | NO_EVENT | PUBLISHED | REVIEW | DELETED | ERROR
+  detail        String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([source, channel, messageId])
+  @@index([outcome])
+  @@map("ingested_posts")
 }
 
 // =====================================================

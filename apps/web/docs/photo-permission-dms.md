@@ -41,4 +41,3 @@ Send one DM per club. Swap the photo if a club prefers another, and remove it if
 | Founders Running Club Singapore | Meetup organiser | founders-running-club-singapore |
 | The Cage Padel Tribe | Playtomic club page | the-cage-padel-tribe |
 | Pickleball Players Singapore | Reclub club admin | pickleball-players-singapore |
-| Badminton@Serangoon | Meetup organiser | badminton-serangoon |

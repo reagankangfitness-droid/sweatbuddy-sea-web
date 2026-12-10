@@ -25,6 +25,9 @@ export interface ScheduleRow {
   hostedEventId?: string | null
   hostedEventSlug?: string | null
   hostedEventPriceCents?: number | null
+  sourceUrl?: string | null
+  hostName?: string | null
+  category?: string | null
 }
 
 export interface SessionOccurrence {
@@ -42,6 +45,10 @@ export interface SessionOccurrence {
   hostedEventId?: string
   hostedEventSlug?: string
   hostedEventPriceCents?: number
+  /** One-off events link to their own page (the Meetup, Luma or Telegram post they came from). */
+  eventUrl?: string
+  hostName?: string
+  category?: string
 }
 
 export interface SessionDay {
@@ -176,6 +183,9 @@ export function getUpcomingSessions(rows: ScheduleRow[], now: Date = new Date(),
           typeof row.hostedEventPriceCents === 'number'
             ? row.hostedEventPriceCents
             : undefined,
+        eventUrl: row.kind === 'ONE_OFF' && row.sourceUrl ? row.sourceUrl : undefined,
+        hostName: row.hostName ?? undefined,
+        category: row.category ?? undefined,
       })
     }
 

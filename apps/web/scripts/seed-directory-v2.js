@@ -986,46 +986,6 @@ const COMMUNITIES = [
       "reclub",
       "social"
     ]
-  },
-  {
-    "slug": "badminton-serangoon",
-    "name": "Badminton@Serangoon",
-    "category": "racquet-sports",
-    "region": "north-east",
-    "usualArea": "Serangoon",
-    "meetingPoint": "Braddell Heights Community Club, 50 Serangoon Ave 2 (indoor hall)",
-    "latitude": 1.35,
-    "longitude": 103.8705,
-    "usualSchedule": "Tue & Fri 7:30–9:30 PM; Sat 2:30 PM; Sun 10:30 AM & 12:30 PM",
-    "scheduleDays": [
-      "tue",
-      "fri",
-      "sat",
-      "sun"
-    ],
-    "scheduleTimeOfDay": [
-      "evening",
-      "weekend"
-    ],
-    "paceOrLevel": "Tue/Sat/Sun: high beginner to low intermediate. Fri: mid to high intermediate",
-    "priceType": "paid",
-    "priceDetails": "S$10 per 2-hour session",
-    "beginnerFriendly": true,
-    "soloFriendly": true,
-    "joinPlatform": "meetup",
-    "communityLink": "https://www.meetup.com/badminton-serangoon/",
-    "sourceUrl": "https://www.meetup.com/badminton-serangoon/",
-    "sourceLabel": "Meetup group",
-    "coverImage": null,
-    "description": "An independent Meetup badminton group (970+ members) playing social doubles several times a week at a community club in Serangoon.",
-    "bestFor": "Solo players who can already rally and want regular doubles games.",
-    "whatToExpect": "RSVP on Meetup for a session that matches your level. Played indoors in a community club hall.",
-    "vibeTags": [
-      "badminton",
-      "doubles",
-      "indoor",
-      "meetup"
-    ]
   }
 ]
 

@@ -27,6 +27,16 @@ const DAY_LABELS: Record<string, string> = {
   sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday',
 }
 
+// One-off events link straight to the page where people sign up.
+function eventLinkLabel(url: string): string {
+  if (/meetup\.com/.test(url)) return 'Meetup'
+  if (/lu\.ma|luma\.com/.test(url)) return 'Luma'
+  if (/eventbrite\./.test(url)) return 'Eventbrite'
+  if (/yourtessera\.com/.test(url)) return 'Tickets'
+  if (/t\.me\//.test(url)) return 'Telegram'
+  return 'Details'
+}
+
 function dayHeading(date: string, weekday: string, index: number) {
   const [, m, d] = date.split('-').map(Number)
   const month = new Date(Date.UTC(2000, m - 1, 1)).toLocaleString('en-SG', { month: 'short', timeZone: 'UTC' })
@@ -48,7 +58,9 @@ export default async function ThisWeekPage({
     ...day,
     sessions: day.sessions.filter((s) => {
       const club = bySlug.get(s.slug)
-      return club && (!activeCategory || club.category === activeCategory)
+      // Approved events from organisers that are not listed communities carry their own name and category.
+      if (!club && !s.hostName) return false
+      return !activeCategory || (club?.category ?? s.category) === activeCategory
     }),
   }))
   const total = days.reduce((n, d) => n + d.sessions.length, 0)
@@ -125,7 +137,8 @@ export default async function ThisWeekPage({
                 ) : (
                   <ul className="divide-y divide-black/5">
                     {day.sessions.map((s) => {
-                      const club = bySlug.get(s.slug)!
+                      const club = bySlug.get(s.slug)
+                      const categorySlug = club?.category ?? s.category
                       return (
                         <li key={`${s.id}-${s.date}`} className="grid grid-cols-[84px_1fr] gap-3 py-4 sm:grid-cols-[96px_1fr_auto] sm:items-center">
                           <div className="font-mono text-sm font-semibold">
@@ -133,12 +146,18 @@ export default async function ThisWeekPage({
                             {formatSessionTime(s.start, s.end)}
                           </div>
                           <div className="min-w-0">
-                            <Link href={`/communities/${club.slug}`} className="font-semibold hover:underline">
-                              {club.name}
-                            </Link>
-                            <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-[#737373]">
-                              {getCategoryLabel(club.category)}
-                            </span>
+                            {club ? (
+                              <Link href={`/communities/${club.slug}`} className="font-semibold hover:underline">
+                                {club.name}
+                              </Link>
+                            ) : (
+                              <span className="font-semibold">{s.hostName}</span>
+                            )}
+                            {categorySlug && (
+                              <span className="ml-2 font-mono text-[10px] uppercase tracking-wider text-[#737373]">
+                                {getCategoryLabel(categorySlug)}
+                              </span>
+                            )}
                             <p className="mt-0.5 text-sm text-[#404040]">
                               {s.kind === 'ONE_OFF' && (
                                 <span className="mr-1.5 rounded-full bg-[#0A0A0A] px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-white">
@@ -165,17 +184,17 @@ export default async function ThisWeekPage({
                                 : 'RSVP'}
                               <ArrowRight className="h-3.5 w-3.5" />
                             </Link>
-                          ) : (
+                          ) : s.eventUrl || club ? (
                             <a
-                              href={club.primaryJoinUrl}
+                              href={s.eventUrl ?? club!.primaryJoinUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="col-start-2 inline-flex w-fit items-center gap-1 rounded-full border border-black/15 px-3.5 py-2 text-sm font-medium hover:border-[#0A0A0A] hover:bg-[#F6F6F5] sm:col-start-3"
                             >
-                              {formatJoinPlatform(club.joinPlatform)}
+                              {s.eventUrl ? eventLinkLabel(s.eventUrl) : formatJoinPlatform(club!.joinPlatform)}
                               <ArrowUpRight className="h-3.5 w-3.5" />
                             </a>
-                          )}
+                          ) : null}
                         </li>
                       )
                     })}

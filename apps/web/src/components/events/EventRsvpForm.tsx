@@ -13,6 +13,11 @@ interface EventRsvpFormProps {
   isFull: boolean
   waitlistCount: number
   isCancelled: boolean
+  defaultAttendee?: {
+    name?: string | null
+    email?: string | null
+    phone?: string | null
+  }
 }
 
 export function EventRsvpForm({
@@ -22,11 +27,12 @@ export function EventRsvpForm({
   isFull,
   waitlistCount,
   isCancelled,
+  defaultAttendee,
 }: EventRsvpFormProps) {
   const router = useRouter()
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
+  const [name, setName] = useState(defaultAttendee?.name ?? '')
+  const [email, setEmail] = useState(defaultAttendee?.email ?? '')
+  const [phone, setPhone] = useState(defaultAttendee?.phone ?? '')
   const [goingSolo, setGoingSolo] = useState(false)
   const [waiverAccepted, setWaiverAccepted] = useState(false)
   const [waiverExpanded, setWaiverExpanded] = useState(false)

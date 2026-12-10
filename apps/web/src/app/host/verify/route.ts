@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import {
   HOST_COOKIE_NAME,
+  allocateUniqueHostHandle,
   createHostSessionToken,
   getHostCookieOptions,
+  sanitizeAccountNextPath,
   verifyHostMagicToken,
 } from '@/lib/host-auth'
 
@@ -14,12 +16,22 @@ export async function GET(request: NextRequest) {
   const payload = verifyHostMagicToken(token)
 
   if (!payload) {
-    return NextResponse.redirect(new URL('/host?error=expired', request.url))
+    return NextResponse.redirect(new URL('/me?error=expired', request.url))
   }
 
   const existing = await prisma.host.findUnique({
     where: { email: payload.email },
   })
+
+  const handleSeed =
+    existing?.clubName ||
+    payload.clubName ||
+    existing?.name ||
+    payload.name ||
+    payload.email.split('@')[0] ||
+    'sweatbuddy'
+
+  const assignedHandle = existing?.handle ?? (await allocateUniqueHostHandle(handleSeed))
 
   const host = existing
     ? await prisma.host.update({
@@ -27,6 +39,7 @@ export async function GET(request: NextRequest) {
         data: {
           name: existing.name || payload.name || null,
           clubName: existing.clubName || payload.clubName || null,
+          handle: assignedHandle,
         },
       })
     : await prisma.host.create({
@@ -34,11 +47,11 @@ export async function GET(request: NextRequest) {
           email: payload.email,
           name: payload.name || null,
           clubName: payload.clubName || null,
+          handle: assignedHandle,
         },
       })
 
-  const redirectPath =
-    payload.next && payload.next.startsWith('/host') ? payload.next : '/host/new'
+  const redirectPath = sanitizeAccountNextPath(payload.next)
   const response = NextResponse.redirect(new URL(redirectPath, request.url))
   response.cookies.set(
     HOST_COOKIE_NAME,

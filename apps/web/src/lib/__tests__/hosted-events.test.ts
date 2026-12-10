@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   createHostMagicToken,
   createHostSessionToken,
+  sanitizeAccountNextPath,
+  slugifyHostHandle,
   verifyHostMagicToken,
   verifyHostSessionToken,
 } from '@/lib/host-auth'
@@ -179,5 +181,15 @@ describe('Host utility wedge helpers', () => {
     expect(msg).toContain('All paces · No-drop · Bag drop · Coffee after')
     expect(msg).toContain('Dry & On!')
     expect(msg).toContain('https://web-kappa-two-24.vercel.app/e/marina-5k')
+  })
+
+  it('validates unified /me and /host redirect paths and normalizes public handles', () => {
+    expect(sanitizeAccountNextPath('/me')).toBe('/me')
+    expect(sanitizeAccountNextPath('/me?tab=profile')).toBe('/me?tab=profile')
+    expect(sanitizeAccountNextPath('/host/new?autopublish=1')).toBe('/host/new?autopublish=1')
+    expect(sanitizeAccountNextPath('https://evil.example')).toBe('/host/new')
+
+    expect(slugifyHostHandle('@Marina Sunrise Crew!')).toBe('marina-sunrise-crew')
+    expect(slugifyHostHandle('  ECP__Runners 2026 ')).toBe('ecp-runners-2026')
   })
 })

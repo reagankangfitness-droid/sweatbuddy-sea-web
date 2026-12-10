@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react'
 import { getCategoryLabel } from '@/lib/directory-constants'
+import { getCurrentHost } from '@/lib/host-auth'
 import {
   formatSgEventDateTime,
   formatSgd,
@@ -43,7 +44,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function PublicHostedEventPage({ params, searchParams }: PageProps) {
-  const [{ slug }, query] = await Promise.all([params, searchParams])
+  const [{ slug }, query, currentAccount] = await Promise.all([
+    params,
+    searchParams,
+    getCurrentHost().catch(() => null),
+  ])
   let event = await getPublicHostedEventBySlug(slug)
 
   if (!event) {
@@ -172,7 +177,14 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0A0A] text-xs font-bold text-white">
                     {event.hostName.charAt(0).toUpperCase()}
                   </span>
-                  {event.communitySlug ? (
+                  {event.hostHandle ? (
+                    <Link
+                      href={`/h/${event.hostHandle}`}
+                      className="text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
+                    >
+                      {event.hostName}
+                    </Link>
+                  ) : event.communitySlug ? (
                     <Link
                       href={`/communities/${event.communitySlug}`}
                       className="text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
@@ -327,6 +339,15 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
               isFull={event.isFull}
               waitlistCount={event.waitlistCount}
               isCancelled={event.status === 'CANCELLED'}
+              defaultAttendee={
+                currentAccount
+                  ? {
+                      name: currentAccount.name,
+                      email: currentAccount.email,
+                      phone: currentAccount.phone,
+                    }
+                  : undefined
+              }
             />
 
             {/* About Session */}

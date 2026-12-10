@@ -184,6 +184,7 @@ export interface PublicHostedEventView {
   waiverText: string
   status: string
   hostName: string
+  hostHandle: string | null
   confirmedCount: number
   soloCount: number
   recentAttendees: Array<{ firstName: string; goingSolo: boolean }>
@@ -204,7 +205,7 @@ export async function getPublicHostedEventBySlug(
     where: { slug },
     include: {
       host: {
-        select: { name: true, clubName: true, email: true },
+        select: { name: true, clubName: true, email: true, handle: true },
       },
       rsvps: {
         where: {
@@ -280,6 +281,7 @@ export async function getPublicHostedEventBySlug(
     waiverText: event.waiverText,
     status: event.status,
     hostName: event.host.clubName || event.host.name || 'Community Host',
+    hostHandle: event.host.handle ?? null,
     confirmedCount,
     soloCount,
     recentAttendees,

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Bookmark, CalendarDays, Plus } from 'lucide-react'
 import { useSavedCommunities } from '@/lib/saved-communities'
+import { HeaderAccountMenu } from '@/components/account/HeaderAccountMenu'
 
 export function SiteHeader() {
   const pathname = usePathname()
@@ -27,13 +28,13 @@ export function SiteHeader() {
         <nav className="flex items-center gap-1.5 sm:gap-2" aria-label="Primary navigation">
           <Link
             href="/"
-            className={`hidden rounded-full px-3 py-2 text-sm sm:px-3.5 font-medium transition-colors sm:inline-flex ${
+            className={`hidden rounded-full px-3 py-2 text-sm sm:px-3.5 font-medium transition-colors md:inline-flex ${
               pathname === '/'
                 ? 'bg-[#F6F6F5] text-[#0A0A0A]'
                 : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
             }`}
           >
-            Directory
+            Live Map
           </Link>
 
           <Link
@@ -76,7 +77,7 @@ export function SiteHeader() {
             href="/host/new"
             aria-label="Host a session"
             className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors sm:h-10 sm:px-4 sm:text-sm ${
-              pathname.startsWith('/host')
+              pathname === '/host/new'
                 ? 'bg-[#262626] text-white'
                 : 'bg-[#0A0A0A] text-white hover:bg-[#262626]'
             }`}
@@ -85,6 +86,8 @@ export function SiteHeader() {
             <span className="whitespace-nowrap sm:hidden">Host</span>
             <span className="hidden whitespace-nowrap sm:inline">Host a session</span>
           </Link>
+
+          <HeaderAccountMenu />
         </nav>
       </div>
     </header>

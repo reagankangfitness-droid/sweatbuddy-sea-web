@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { sendEmail } from '@/lib/email'
-import { createHostMagicToken } from '@/lib/host-auth'
+import { createHostMagicToken, sanitizeAccountNextPath } from '@/lib/host-auth'
 import { getAppBaseUrl } from '@/lib/hosted-events'
 
 export const runtime = 'nodejs'
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
   }
 
   const email = parsed.data.email.toLowerCase()
-  const nextPath = parsed.data.next?.startsWith('/host') ? parsed.data.next : '/host/new'
+  const nextPath = sanitizeAccountNextPath(parsed.data.next)
 
   const token = createHostMagicToken({
     email,

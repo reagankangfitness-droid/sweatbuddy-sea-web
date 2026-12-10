@@ -39,6 +39,51 @@ export interface HostMagicPayload {
   exp: number
 }
 
+export function sanitizeAccountNextPath(next: string | null | undefined): string {
+  if (!next) return '/host/new'
+  const trimmed = next.trim()
+  if (
+    trimmed === '/host' ||
+    trimmed.startsWith('/host/') ||
+    trimmed.startsWith('/host?') ||
+    trimmed === '/me' ||
+    trimmed.startsWith('/me/') ||
+    trimmed.startsWith('/me?')
+  ) {
+    return trimmed
+  }
+  return '/host/new'
+}
+
+export function slugifyHostHandle(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/^@+/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+}
+
+export async function allocateUniqueHostHandle(seed: string): Promise<string> {
+  const base = slugifyHostHandle(seed) || 'sweatbuddy'
+  const existing = await prisma.host.findUnique({
+    where: { handle: base },
+    select: { id: true },
+  })
+  if (!existing) return base
+
+  for (let i = 2; i <= 20; i++) {
+    const candidate = `${base}-${i}`
+    const conflict = await prisma.host.findUnique({
+      where: { handle: candidate },
+      select: { id: true },
+    })
+    if (!conflict) return candidate
+  }
+  return `${base}-${Math.floor(1000 + Math.random() * 9000)}`
+}
+
 export function createHostMagicToken(input: {
   email: string
   name?: string
@@ -49,7 +94,7 @@ export function createHostMagicToken(input: {
     email: input.email.trim().toLowerCase(),
     name: input.name?.trim() || undefined,
     clubName: input.clubName?.trim() || undefined,
-    next: input.next?.startsWith('/host') ? input.next : '/host/new',
+    next: sanitizeAccountNextPath(input.next),
     exp: Date.now() + MAGIC_LINK_TTL_MS,
   }
   const encoded = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url')
@@ -135,6 +180,10 @@ export async function getCurrentHost(request?: NextRequest) {
       email: true,
       name: true,
       clubName: true,
+      handle: true,
+      bio: true,
+      instagram: true,
+      homeArea: true,
       phone: true,
     },
   })

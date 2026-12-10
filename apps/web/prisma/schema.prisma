@@ -4040,6 +4040,10 @@ model Host {
   email     String   @unique @db.VarChar(255)
   name      String?  @db.VarChar(160)
   clubName  String?  @map("club_name") @db.VarChar(160)
+  handle    String?  @unique @db.VarChar(60)
+  bio       String?  @db.Text
+  instagram String?  @db.VarChar(100)
+  homeArea  String?  @map("home_area") @db.VarChar(80)
   phone     String?  @db.VarChar(40)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

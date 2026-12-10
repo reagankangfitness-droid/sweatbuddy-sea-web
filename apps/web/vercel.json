@@ -3,7 +3,7 @@
   "regions": [
     "sin1"
   ],
-  "buildCommand": "prisma generate && next build",
+  "buildCommand": "prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy; fi && next build",
   "outputDirectory": ".next",
   "crons": [
     {

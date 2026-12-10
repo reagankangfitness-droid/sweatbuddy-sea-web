@@ -7,7 +7,8 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 300
 
 // Daily read of Meetup, Eventbrite, Luma and Tessera (Vercel Cron sends "Authorization: Bearer <CRON_SECRET>").
-// Add ?dry=1 to see what a run would publish without writing anything.
+// It only writes when INGEST_EVENTS_LIVE=1 is set; until then every run is a rehearsal whose
+// report shows what would have been published. Add ?dry=1 to force a rehearsal at any time.
 export async function GET(request: NextRequest) {
   const header = request.headers.get('authorization') ?? ''
   const provided = header.startsWith('Bearer ') ? header.slice(7) : ''
@@ -15,8 +16,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const dryRun = request.nextUrl.searchParams.get('dry') === '1'
+  const dryRun = request.nextUrl.searchParams.get('dry') === '1' || process.env.INGEST_EVENTS_LIVE !== '1'
   const report = await syncPlatformEvents({ dryRun })
+  console.info('[ingest-events]', JSON.stringify(report))
   if (report.changed) revalidatePath('/this-week')
   return NextResponse.json(report)
 }

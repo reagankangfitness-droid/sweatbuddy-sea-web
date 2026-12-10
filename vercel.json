@@ -3,9 +3,13 @@
   "framework": "nextjs",
   "regions": ["sin1"],
   "installCommand": "cd apps/web && npm install",
-  "buildCommand": "cd apps/web && prisma generate && next build",
+  "buildCommand": "cd apps/web && prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy; fi && next build",
   "outputDirectory": "apps/web/.next",
   "crons": [
+    {
+      "path": "/api/cron/ingest-events",
+      "schedule": "0 22 * * *"
+    },
     {
       "path": "/api/cron/daily-jobs",
       "schedule": "0 8 * * *"

@@ -34,6 +34,7 @@ import { formatSgd } from '@/lib/hosted-events'
 import {
   formatDistanceKm,
   getEventTimeInfo,
+  getSportVisualMeta,
   haversineKm,
   isWithinBounds,
   matchesTimeFilter,
@@ -575,6 +576,9 @@ export function LiveRadarHome({
             flyToUserKey={flyToUserKey}
             flyToTarget={flyToTarget}
             disableAutoFit={Boolean(activeBounds || activeCorridor || isPlayingScrubber)}
+            isSingleDayView={Boolean(
+              scrubberDate || timeFilter === 'today' || timeFilter === 'tomorrow',
+            )}
             nowMs={nowMs}
           />
 
@@ -666,20 +670,29 @@ export function LiveRadarHome({
                 >
                   All
                 </button>
-                {DIRECTORY_CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.slug}
-                    type="button"
-                    onClick={() => setCategory(category === cat.slug ? null : cat.slug)}
-                    className={`h-7 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors ${
-                      category === cat.slug
-                        ? 'bg-[#0A0A0A] text-white'
-                        : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
-                    }`}
-                  >
-                    {cat.shortLabel}
-                  </button>
-                ))}
+                {DIRECTORY_CATEGORIES.map((cat) => {
+                  const sport = getSportVisualMeta(cat.slug)
+                  const active = category === cat.slug
+                  return (
+                    <button
+                      key={cat.slug}
+                      type="button"
+                      onClick={() => setCategory(active ? null : cat.slug)}
+                      className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'bg-[#0A0A0A] text-white'
+                          : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
+                      }`}
+                    >
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: sport.color }}
+                        aria-hidden="true"
+                      />
+                      {cat.shortLabel}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 

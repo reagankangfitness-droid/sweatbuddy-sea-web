@@ -26,6 +26,74 @@ export interface LivePulseSummary {
   recentNames: string[]
 }
 
+export type SportGlyphKind = 'running' | 'racquet' | 'pilates' | 'social'
+
+export interface SportVisualMeta {
+  shortTag: string
+  color: string
+  bgTint: string
+  glyph: SportGlyphKind
+}
+
+const SPORT_VISUAL_MAP: Record<string, SportVisualMeta> = {
+  running: {
+    shortTag: 'Run',
+    color: '#EA580C',
+    bgTint: 'rgba(234, 88, 12, 0.14)',
+    glyph: 'running',
+  },
+  'racquet-sports': {
+    shortTag: 'Racquet',
+    color: '#0D9488',
+    bgTint: 'rgba(13, 148, 136, 0.14)',
+    glyph: 'racquet',
+  },
+  pilates: {
+    shortTag: 'Pilates',
+    color: '#9333EA',
+    bgTint: 'rgba(147, 51, 234, 0.14)',
+    glyph: 'pilates',
+  },
+  'social-fitness': {
+    shortTag: 'Sweat',
+    color: '#2563EB',
+    bgTint: 'rgba(37, 99, 235, 0.14)',
+    glyph: 'social',
+  },
+}
+
+export function getSportVisualMeta(category: string | null | undefined): SportVisualMeta {
+  const normalized = normalizeCategorySlug(category)
+  return SPORT_VISUAL_MAP[normalized] ?? SPORT_VISUAL_MAP['social-fitness']
+}
+
+/**
+ * Derive an ultra-scannable 1-word activity label for map pins (e.g. "Padel",
+ * "Pickleball", "Pilates", "Run", "Flow") so users immediately know what each
+ * pin is without hovering or clicking.
+ */
+export function getActivityShortLabel(input: {
+  category: string
+  title?: string | null
+  clubName?: string | null
+}): string {
+  const haystack = `${input.title ?? ''} ${input.clubName ?? ''}`.toLowerCase()
+  if (haystack.includes('padel')) return 'Padel'
+  if (haystack.includes('pickleball')) return 'Pickleball'
+  if (haystack.includes('tennis')) return 'Tennis'
+  if (haystack.includes('badminton')) return 'Badminton'
+  if (haystack.includes('pilates')) return 'Pilates'
+  if (haystack.includes('yoga')) return 'Yoga'
+  if (haystack.includes('hyrox')) return 'Hyrox'
+  if (haystack.includes('cold plunge') || haystack.includes('ice bath')) return 'Plunge'
+  if (haystack.includes('breathwork')) return 'Breath'
+  if (haystack.includes('calisthenics') || haystack.includes('caliversity')) return 'Calisthenics'
+  if (haystack.includes('trail')) return 'Trail'
+  if (haystack.includes('track')) return 'Track'
+  if (haystack.includes('chill movement')) return 'Chill'
+  return getSportVisualMeta(input.category).shortTag
+}
+
 export interface LiveMapBounds {
   north: number
   south: number
@@ -258,26 +326,34 @@ export function getEventTimeInfo(startsAtIso: string, nowMs: number) {
     timeZone: 'Asia/Singapore',
   })
 
+  const shortTimeCompact = shortTime.replace(':00 ', '').replace(' ', '').toLowerCase()
+
   let relativeLabel: string
   let compactPinLabel: string
+  let singleDayTimeLabel: string
 
   if (isHappeningNow) {
     relativeLabel = 'Happening now'
     compactPinLabel = 'LIVE'
+    singleDayTimeLabel = 'LIVE'
   } else if (diffMin > 0 && diffMin < 60) {
     relativeLabel = `In ${diffMin}m · ${shortTime}`
     compactPinLabel = `${diffMin}m`
+    singleDayTimeLabel = `${diffMin}m`
   } else if (isToday && diffMin > 0) {
     const hrs = Math.floor(diffMin / 60)
     const rem = diffMin % 60
     relativeLabel = rem >= 15 ? `In ${hrs}h ${rem}m · ${shortTime}` : `In ${hrs}h · ${shortTime}`
-    compactPinLabel = shortTime.replace(':00 ', '').replace(' ', '').toLowerCase()
+    compactPinLabel = shortTimeCompact
+    singleDayTimeLabel = shortTimeCompact
   } else if (isTomorrow) {
     relativeLabel = `Tomorrow · ${shortTime}`
-    compactPinLabel = `Tmr ${shortTime.replace(':00 ', '').replace(' ', '').toLowerCase()}`
+    compactPinLabel = `Tmr ${shortTimeCompact}`
+    singleDayTimeLabel = shortTimeCompact
   } else {
     relativeLabel = `${shortWeekday} · ${shortTime}`
-    compactPinLabel = `${shortWeekday} ${shortTime.replace(':00 ', '').replace(' ', '').toLowerCase()}`
+    compactPinLabel = `${shortWeekday} ${shortTimeCompact}`
+    singleDayTimeLabel = shortTimeCompact
   }
 
   return {
@@ -288,6 +364,7 @@ export function getEventTimeInfo(startsAtIso: string, nowMs: number) {
     isWeekend,
     relativeLabel,
     compactPinLabel,
+    singleDayTimeLabel,
   }
 }
 

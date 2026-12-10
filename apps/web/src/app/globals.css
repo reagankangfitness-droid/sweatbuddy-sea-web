@@ -45,18 +45,19 @@
   }
 }
 
-/* Editorial Monochrome MapLibre Markers & Popups */
+/* Editorial MapLibre Club Markers */
 .sb-pin-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  gap: 6px;
+  min-width: 26px;
+  height: 26px;
   padding: 0;
   border-radius: 9999px;
-  border: 2.5px solid #ffffff;
-  background: #0a0a0a;
+  border: 2px solid #ffffff;
+  background: var(--sb-sport-color, #0a0a0a);
   color: #ffffff;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   font-size: 12px;
@@ -65,19 +66,27 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 3px 10px rgba(10, 10, 10, 0.28);
-  transition: transform 140ms ease, background-color 140ms ease, box-shadow 140ms ease, width 140ms ease, padding 140ms ease;
+  box-shadow: 0 3px 10px rgba(10, 10, 10, 0.24);
+  transition: transform 140ms ease, background-color 140ms ease, box-shadow 140ms ease, padding 140ms ease;
 }
 
 .sb-pin-btn::before {
   content: '';
   position: absolute;
-  inset: -11px;
+  inset: -9px;
   border-radius: 9999px;
 }
 
-.sb-pin-btn__dot {
-  display: none;
+.sb-pin-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--sb-sport-color, #0a0a0a);
+  color: #ffffff;
+  flex-shrink: 0;
 }
 
 .sb-pin-btn__label {
@@ -90,14 +99,13 @@
 .sb-pin-btn:hover,
 .sb-pin-btn--hovered,
 .sb-pin-btn--selected {
-  width: auto;
-  height: auto;
-  padding: 7px 12px;
+  height: 30px;
+  padding: 0 11px 0 3px;
   border-width: 1.5px;
   border-color: #ffffff;
   background: #0a0a0a;
   color: #ffffff;
-  transform: scale(1.04);
+  transform: scale(1.05);
   box-shadow: 0 10px 26px rgba(10, 10, 10, 0.34);
 }
 
@@ -199,13 +207,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 10px;
+  height: 30px;
+  padding: 0 9px 0 4px;
   border-radius: 9999px;
-  border: 1.5px solid rgba(10, 10, 10, 0.16);
+  border: 1.5px solid rgba(10, 10, 10, 0.14);
   background: rgba(255, 255, 255, 0.97);
   color: #0a0a0a;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
@@ -223,26 +231,77 @@
 }
 
 .sb-live-pin--today {
+  height: 32px;
+  padding: 0 10px 0 3px;
   border-color: #ffffff;
   background: #0a0a0a;
   color: #ffffff;
-  box-shadow: 0 6px 20px rgba(10, 10, 10, 0.28);
+  box-shadow: 0 6px 22px rgba(10, 10, 10, 0.3);
+}
+
+.sb-live-pin__media {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: var(--sb-sport-color, #0a0a0a);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.sb-live-pin--today .sb-live-pin__media,
+.sb-live-pin--selected .sb-live-pin__media {
+  width: 24px;
+  height: 24px;
+}
+
+.sb-live-pin__photo {
+  display: none;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  object-fit: cover;
+  border: 1.5px solid var(--sb-sport-color, #10b981);
+}
+
+.sb-live-pin--has-photo .sb-live-pin__photo {
+  display: block;
+}
+
+.sb-live-pin--has-photo .sb-live-pin__glyph {
+  display: none;
+}
+
+.sb-live-pin__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .sb-live-pin__dot {
-  position: relative;
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
   display: inline-block;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 9999px;
+  border: 1.5px solid #ffffff;
   background: #10b981;
   flex-shrink: 0;
+}
+
+.sb-live-pin--today .sb-live-pin__dot {
+  border-color: #0a0a0a;
 }
 
 .sb-live-pin--today .sb-live-pin__dot::after {
   content: '';
   position: absolute;
-  inset: -1px;
+  inset: -2px;
   border-radius: 9999px;
   background: #10b981;
   animation: sb-pulse-ring 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
@@ -254,6 +313,30 @@
 
 .sb-live-pin--today .sb-live-pin__dot--amber::after {
   background: #f59e0b;
+}
+
+.sb-live-pin__activity {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.sb-live-pin__sep {
+  opacity: 0.45;
+  margin: 0 -2px;
+}
+
+.sb-live-pin__time {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.sb-live-pin--today .sb-live-pin__time,
+.sb-live-pin:hover .sb-live-pin__time,
+.sb-live-pin--hovered .sb-live-pin__time,
+.sb-live-pin--selected .sb-live-pin__time {
+  opacity: 0.9;
 }
 
 .sb-live-pin__meta {
@@ -310,17 +393,23 @@
 .sb-live-pin__full {
   display: none;
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
-  font-weight: 600;
-  max-width: 170px;
+  font-weight: 500;
+  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
+  opacity: 0.85;
+}
+
+.sb-live-pin--zoomed .sb-live-pin__full {
+  display: inline-block;
+  max-width: 112px;
 }
 
 .sb-live-pin:hover,
 .sb-live-pin--hovered,
 .sb-live-pin--selected {
-  height: 32px;
-  padding: 0 12px;
+  height: 34px;
+  padding: 0 11px 0 4px;
   border-color: #ffffff;
   background: #0a0a0a;
   color: #ffffff;
@@ -332,6 +421,8 @@
 .sb-live-pin--hovered .sb-live-pin__full,
 .sb-live-pin--selected .sb-live-pin__full {
   display: inline-block;
+  max-width: 165px;
+  opacity: 1;
 }
 
 .sb-user-dot {

@@ -11,9 +11,12 @@ import { Loader2, RefreshCw } from 'lucide-react'
 import type { DirectoryCommunity } from '@/lib/directory'
 import { SINGAPORE_CENTER } from '@/lib/directory-constants'
 import {
+  getActivityShortLabel,
   getEventTimeInfo,
+  getSportVisualMeta,
   type LiveMapBounds,
   type LiveMapEvent,
+  type SportGlyphKind,
 } from '@/lib/live-map'
 
 const STYLE_URL =
@@ -50,8 +53,83 @@ interface LiveMapCanvasProps {
   flyToUserKey: number
   flyToTarget: MapCameraTarget | null
   disableAutoFit?: boolean
+  isSingleDayView?: boolean
   nowMs: number
   className?: string
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+/** Crisp 12px monochrome vector glyph per sport category (XSS-safe DOM creation). */
+function createSportSvg(glyph: SportGlyphKind): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('width', '12')
+  svg.setAttribute('height', '12')
+  svg.setAttribute('fill', 'none')
+  svg.setAttribute('stroke', 'currentColor')
+  svg.setAttribute('stroke-width', '2.3')
+  svg.setAttribute('stroke-linecap', 'round')
+  svg.setAttribute('stroke-linejoin', 'round')
+  svg.setAttribute('aria-hidden', 'true')
+
+  const addPath = (d: string) => {
+    const p = document.createElementNS(SVG_NS, 'path')
+    p.setAttribute('d', d)
+    svg.appendChild(p)
+  }
+  const addCircle = (cx: string, cy: string, r: string) => {
+    const c = document.createElementNS(SVG_NS, 'circle')
+    c.setAttribute('cx', cx)
+    c.setAttribute('cy', cy)
+    c.setAttribute('r', r)
+    svg.appendChild(c)
+  }
+
+  if (glyph === 'running') {
+    addCircle('16', '5', '2')
+    addPath('M12 9l3.5 1.5L18 13')
+    addPath('M9.5 11.5L13 9l-1.5 5.5 4 2.5L14 21')
+    addPath('M6 17.5l4-2')
+  } else if (glyph === 'racquet') {
+    addCircle('13.5', '9.5', '5.5')
+    addPath('M9.5 13.5L5 18')
+    addPath('M4 19l2-2')
+    addCircle('19', '18', '1.8')
+  } else if (glyph === 'pilates') {
+    addCircle('12', '5.5', '2')
+    addPath('M5 13c2.5-2 5-3 7-3s4.5 1 7 3')
+    addPath('M12 10v5')
+    addPath('M7.5 19l4.5-4 4.5 4')
+  } else {
+    addPath('M13 2L4.5 13.5H12L11 22L19.5 10.5H12L13 2Z')
+  }
+
+  return svg
+}
+
+function attachCoverPhoto(
+  button: HTMLButtonElement,
+  media: HTMLSpanElement,
+  coverImage: string,
+  alt: string,
+) {
+  if (media.querySelector('img')) {
+    button.classList.add('sb-live-pin--has-photo')
+    return
+  }
+  const img = document.createElement('img')
+  img.src = coverImage
+  img.alt = alt
+  img.className = 'sb-live-pin__photo'
+  img.loading = 'lazy'
+  img.decoding = 'async'
+  img.addEventListener('error', () => {
+    button.classList.remove('sb-live-pin--has-photo')
+    img.remove()
+  })
+  media.insertBefore(img, media.firstChild)
+  button.classList.add('sb-live-pin--has-photo')
 }
 
 function applyDaylightEditorialStyle(map: MapLibreMap) {
@@ -169,19 +247,31 @@ export function LiveMapCanvas({
   flyToUserKey,
   flyToTarget,
   disableAutoFit = false,
+  isSingleDayView = false,
   nowMs,
   className = '',
 }: LiveMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markersRef = useRef<
-    Map<string, { marker: Marker; button: HTMLButtonElement; isToday: boolean }>
+    Map<
+      string,
+      {
+        marker: Marker
+        button: HTMLButtonElement
+        media?: HTMLSpanElement
+        coverImage?: string | null
+        title?: string
+        isToday: boolean
+      }
+    >
   >(new Map())
   const userMarkerRef = useRef<Marker | null>(null)
   const onSelectRef = useRef(onSelect)
   const onHoverRef = useRef(onHover)
   const onViewportRef = useRef(onUserViewportChange)
   const programmaticMoveRef = useRef(false)
+  const zoomedInRef = useRef(false)
   const [mapReady, setMapReady] = useState(false)
   const [mapError, setMapError] = useState<string | null>(null)
 
@@ -231,7 +321,18 @@ export function LiveMapCanvas({
       }
     })
 
+    const syncZoomClasses = () => {
+      const nextZoomed = map.getZoom() >= 13.4
+      zoomedInRef.current = nextZoomed
+      for (const entry of markersRef.current.values()) {
+        if (entry.button.classList.contains('sb-live-pin')) {
+          entry.button.classList.toggle('sb-live-pin--zoomed', nextZoomed)
+        }
+      }
+    }
+
     const emitBoundsIfUser = () => {
+      syncZoomClasses()
       if (programmaticMoveRef.current) {
         programmaticMoveRef.current = false
         return
@@ -267,10 +368,10 @@ export function LiveMapCanvas({
     }
   }, [])
 
-  // Stable key for marker DOM rebuild (includes live headcounts/beacons so badges refresh cleanly)
+  // Stable key for marker DOM rebuild (includes live headcounts/beacons + day view mode)
   const pinDataSignature = useMemo(() => {
     if (mode === 'live') {
-      return `live:${liveEvents
+      return `live:${isSingleDayView ? 'day' : 'week'}:${liveEvents
         .map(
           (e) =>
             `${e.id}:${e.confirmedRsvpCount + e.pulseCount}:${e.spotsLeft ?? ''}:${e.latestBeacon?.status ?? ''}`,
@@ -278,7 +379,7 @@ export function LiveMapCanvas({
         .join('|')}`
     }
     return `clubs:${communities.map((c) => c.slug).join('|')}`
-  }, [mode, liveEvents, communities])
+  }, [mode, isSingleDayView, liveEvents, communities])
 
   // Separate ID-only signature so updating a pulse count doesn't jank camera zoom
   const pinIdsSignature = useMemo(() => {
@@ -303,8 +404,18 @@ export function LiveMapCanvas({
     let count = 0
 
     if (mode === 'live') {
+      const isZoomed = map.getZoom() >= 13.4
+      zoomedInRef.current = isZoomed
+
       for (const item of liveEvents) {
         const info = getEventTimeInfo(item.startsAtIso, nowMs)
+        const sport = getSportVisualMeta(item.category)
+        const activityTag = getActivityShortLabel({
+          category: item.category,
+          title: item.title,
+          clubName: item.clubName,
+        })
+        const timeText = isSingleDayView ? info.singleDayTimeLabel : info.compactPinLabel
         const totalGoing = item.confirmedRsvpCount + item.pulseCount
         const hasUrgentSpots =
           item.spotsLeft !== null && item.spotsLeft > 0 && item.spotsLeft <= 5
@@ -313,10 +424,31 @@ export function LiveMapCanvas({
 
         const button = document.createElement('button')
         button.type = 'button'
-        button.className = info.isLivePulse
-          ? 'sb-live-pin sb-live-pin--today'
-          : 'sb-live-pin'
-        button.setAttribute('aria-label', `${item.clubName}: ${item.title} (${info.relativeLabel})`)
+        button.className = [
+          'sb-live-pin',
+          info.isLivePulse ? 'sb-live-pin--today' : '',
+          isZoomed ? 'sb-live-pin--zoomed' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+        button.style.setProperty('--sb-sport-color', sport.color)
+        button.setAttribute(
+          'aria-label',
+          `${activityTag} — ${item.clubName}: ${item.title} (${info.relativeLabel})`,
+        )
+
+        // Left circular media badge: Sport SVG glyph (or circular Cover Photo for Today/Live & Selected pins)
+        const media = document.createElement('span')
+        media.className = 'sb-live-pin__media'
+
+        const glyphWrap = document.createElement('span')
+        glyphWrap.className = 'sb-live-pin__glyph'
+        glyphWrap.appendChild(createSportSvg(sport.glyph))
+        media.appendChild(glyphWrap)
+
+        if (info.isLivePulse && item.coverImage) {
+          attachCoverPhoto(button, media, item.coverImage, item.clubName)
+        }
 
         if (info.isLivePulse || item.latestBeacon) {
           const dot = document.createElement('span')
@@ -324,12 +456,27 @@ export function LiveMapCanvas({
             ? 'sb-live-pin__dot sb-live-pin__dot--amber'
             : 'sb-live-pin__dot'
           dot.setAttribute('aria-hidden', 'true')
-          button.appendChild(dot)
+          media.appendChild(dot)
         }
 
-        const compact = document.createElement('span')
-        compact.textContent = info.compactPinLabel
-        button.appendChild(compact)
+        button.appendChild(media)
+
+        // Activity tag + compact time
+        const actEl = document.createElement('span')
+        actEl.className = 'sb-live-pin__activity'
+        actEl.textContent = activityTag
+        button.appendChild(actEl)
+
+        const sepEl = document.createElement('span')
+        sepEl.className = 'sb-live-pin__sep'
+        sepEl.textContent = '·'
+        sepEl.setAttribute('aria-hidden', 'true')
+        button.appendChild(sepEl)
+
+        const timeEl = document.createElement('span')
+        timeEl.className = 'sb-live-pin__time'
+        timeEl.textContent = timeText
+        button.appendChild(timeEl)
 
         if (hasUrgentSpots) {
           const meta = document.createElement('span')
@@ -364,16 +511,30 @@ export function LiveMapCanvas({
           : hasUrgentSpots || totalGoing > 0
             ? '15'
             : '10'
-        markersRef.current.set(item.id, { marker, button, isToday: info.isLivePulse })
+        markersRef.current.set(item.id, {
+          marker,
+          button,
+          media,
+          coverImage: item.coverImage,
+          title: item.clubName,
+          isToday: info.isLivePulse,
+        })
         bounds.extend([item.longitude, item.latitude])
         count++
       }
     } else {
       for (const club of communities) {
+        const sport = getSportVisualMeta(club.category)
         const button = document.createElement('button')
         button.type = 'button'
         button.className = 'sb-pin-btn'
+        button.style.setProperty('--sb-sport-color', sport.color)
         button.setAttribute('aria-label', `${club.name} in ${club.usualArea}`)
+
+        const iconWrap = document.createElement('span')
+        iconWrap.className = 'sb-pin-btn__icon'
+        iconWrap.appendChild(createSportSvg(sport.glyph))
+        button.appendChild(iconWrap)
 
         const label = document.createElement('span')
         label.className = 'sb-pin-btn__label'
@@ -437,6 +598,14 @@ export function LiveMapCanvas({
         entry.button.classList.toggle('sb-live-pin--selected', isSelected)
         entry.button.classList.toggle('sb-live-pin--hovered', isHovered && !isSelected)
         entry.button.classList.toggle('sb-live-pin--rippled', isRippled)
+        // Show circular cover photo on Today/Live OR Selected pins
+        if (entry.media && entry.coverImage) {
+          if (isSelected || entry.isToday) {
+            attachCoverPhoto(entry.button, entry.media, entry.coverImage, entry.title ?? '')
+          } else {
+            entry.button.classList.remove('sb-live-pin--has-photo')
+          }
+        }
       } else {
         entry.button.classList.toggle('sb-pin-btn--selected', isSelected)
         entry.button.classList.toggle('sb-pin-btn--hovered', isHovered && !isSelected)

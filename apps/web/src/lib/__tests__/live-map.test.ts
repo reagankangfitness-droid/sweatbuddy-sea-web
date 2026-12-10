@@ -3,7 +3,9 @@ import type { DirectoryCommunity } from '@/lib/directory'
 import {
   buildLiveMapEvents,
   formatDistanceKm,
+  getActivityShortLabel,
   getEventTimeInfo,
+  getSportVisualMeta,
   haversineKm,
   isWithinBounds,
   matchesTimeFilter,
@@ -210,5 +212,41 @@ describe('Live Singapore map helpers', () => {
         west: 103.82,
       }),
     ).toBe(false)
+  })
+
+  it('derives sport visual metadata and concise activity pin labels', () => {
+    expect(getSportVisualMeta('running').glyph).toBe('running')
+    expect(getSportVisualMeta('racquet-sports').glyph).toBe('racquet')
+    expect(getSportVisualMeta('pilates').glyph).toBe('pilates')
+    expect(getSportVisualMeta('social-fitness').glyph).toBe('social')
+
+    expect(
+      getActivityShortLabel({
+        category: 'racquet-sports',
+        title: 'Friday Night Padel Americano',
+        clubName: 'The Cage',
+      }),
+    ).toBe('Padel')
+    expect(
+      getActivityShortLabel({
+        category: 'racquet-sports',
+        title: 'Morning Open Play',
+        clubName: 'Singapore Pickleball Meetup',
+      }),
+    ).toBe('Pickleball')
+    expect(
+      getActivityShortLabel({
+        category: 'running',
+        title: 'Easy 5K + Coffee',
+        clubName: 'Slowflo Run Club',
+      }),
+    ).toBe('Run')
+    expect(
+      getActivityShortLabel({
+        category: 'pilates',
+        title: 'Sunset Sculpt',
+        clubName: 'Sosh Pilates',
+      }),
+    ).toBe('Pilates')
   })
 })

@@ -1,0 +1,175 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { prisma } from '@/lib/prisma'
+import { normalizeCategorySlug } from '@/lib/directory-constants'
+import { getCurrentHost } from '@/lib/host-auth'
+import { DEFAULT_WAIVER_TEXT, sanitizeCoverImageUrl } from '@/lib/hosted-events'
+
+export const runtime = 'nodejs'
+
+const updateEventSchema = z.object({
+  title: z.string().trim().min(3, 'Event title must be at least 3 characters.').max(120),
+  description: z.string().trim().max(2000).optional().or(z.literal('')),
+  category: z.string().trim().min(1).max(60).optional(),
+  communitySlug: z.string().trim().max(120).optional().or(z.literal('')),
+  date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Please pick a valid date (YYYY-MM-DD).'),
+  startTime: z.string().trim().regex(/^\d{2}:\d{2}$/, 'Please pick a valid start time.'),
+  endTime: z
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/, 'Please pick a valid end time.')
+    .optional()
+    .or(z.literal('')),
+  locationName: z.string().trim().min(2, 'Please add a meeting spot or venue name.').max(160),
+  locationUrl: z
+    .string()
+    .trim()
+    .url('Location link must be a valid URL starting with https://')
+    .refine((val) => /^https?:\/\//i.test(val), 'Location link must use http or https.')
+    .optional()
+    .or(z.literal('')),
+  latitude: z.number().min(1.1).max(1.5).nullable().optional(),
+  longitude: z.number().min(103.5).max(104.2).nullable().optional(),
+  coverImage: z.string().trim().max(500).optional().or(z.literal('')),
+  listedOnMap: z.boolean().optional(),
+  sweatTags: z.array(z.string().trim().min(1).max(40)).max(8).optional(),
+  paceOrLevel: z.string().trim().max(80).optional().or(z.literal('')),
+  wetWeatherPlan: z.string().trim().max(80).optional().or(z.literal('')),
+  soloFriendly: z.boolean().optional(),
+  capacity: z
+    .union([z.number().int().min(1).max(5000), z.null(), z.literal('')])
+    .optional(),
+  priceDollars: z.number().min(0, 'Price cannot be negative.').max(2000).optional(),
+  waiverText: z.string().trim().max(4000).optional().or(z.literal('')),
+  status: z.enum(['PUBLISHED', 'CANCELLED']).optional(),
+})
+
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const host = await getCurrentHost(request)
+  if (!host) {
+    return NextResponse.json({ error: 'Host sign-in required.' }, { status: 401 })
+  }
+
+  const { id } = await context.params
+  const event = await prisma.hostedEvent.findUnique({ where: { id } })
+  if (!event || event.hostId !== host.id) {
+    return NextResponse.json({ error: 'Event not found.' }, { status: 404 })
+  }
+
+  return NextResponse.json({ ok: true, event })
+}
+
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const host = await getCurrentHost(request)
+  if (!host) {
+    return NextResponse.json({ error: 'Host sign-in required.' }, { status: 401 })
+  }
+
+  const { id } = await context.params
+  const existing = await prisma.hostedEvent.findUnique({ where: { id } })
+  if (!existing || existing.hostId !== host.id) {
+    return NextResponse.json({ error: 'Event not found.' }, { status: 404 })
+  }
+
+  let rawBody: unknown
+  try {
+    rawBody = await request.json()
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 })
+  }
+
+  const parsed = updateEventSchema.safeParse(rawBody)
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || 'Please check the event fields.' },
+      { status: 400 },
+    )
+  }
+
+  const input = parsed.data
+  const startsAt = new Date(`${input.date}T${input.startTime}:00+08:00`)
+  if (Number.isNaN(startsAt.getTime())) {
+    return NextResponse.json({ error: 'Invalid start date or time.' }, { status: 400 })
+  }
+
+  let endsAt: Date | null = null
+  if (input.endTime) {
+    endsAt = new Date(`${input.date}T${input.endTime}:00+08:00`)
+    if (Number.isNaN(endsAt.getTime()) || endsAt <= startsAt) {
+      return NextResponse.json({ error: 'End time must be after start time.' }, { status: 400 })
+    }
+  }
+
+  const priceDollars = input.priceDollars ?? existing.priceCents / 100
+  if (priceDollars > 0 && priceDollars < 0.5) {
+    return NextResponse.json(
+      { error: 'Paid events must be at least S$0.50 (Stripe minimum), or set to S$0 for Free.' },
+      { status: 400 },
+    )
+  }
+  const priceCents = Math.round(priceDollars * 100)
+
+  const capacity =
+    typeof input.capacity === 'number' && Number.isFinite(input.capacity)
+      ? input.capacity
+      : null
+
+  let communitySlug: string | null = null
+  if (input.communitySlug) {
+    const community = await prisma.community.findUnique({
+      where: { slug: input.communitySlug },
+      select: { slug: true },
+    })
+    communitySlug = community?.slug ?? null
+  }
+
+  const updated = await prisma.hostedEvent.update({
+    where: { id: existing.id },
+    data: {
+      title: input.title,
+      description: input.description || null,
+      category: normalizeCategorySlug(input.category ?? existing.category),
+      communitySlug,
+      startsAt,
+      endsAt,
+      locationName: input.locationName,
+      locationUrl: input.locationUrl || null,
+      latitude: input.latitude !== undefined ? input.latitude : existing.latitude,
+      longitude: input.longitude !== undefined ? input.longitude : existing.longitude,
+      coverImage:
+        input.coverImage !== undefined
+          ? sanitizeCoverImageUrl(input.coverImage)
+          : existing.coverImage,
+      listedOnMap: input.listedOnMap ?? existing.listedOnMap,
+      sweatTags:
+        input.sweatTags !== undefined
+          ? Array.from(new Set(input.sweatTags.map((t) => t.trim()).filter(Boolean)))
+          : existing.sweatTags,
+      paceOrLevel: input.paceOrLevel !== undefined ? input.paceOrLevel || null : existing.paceOrLevel,
+      wetWeatherPlan:
+        input.wetWeatherPlan !== undefined ? input.wetWeatherPlan || null : existing.wetWeatherPlan,
+      soloFriendly: input.soloFriendly ?? existing.soloFriendly,
+      capacity,
+      priceCents,
+      waiverText: input.waiverText || DEFAULT_WAIVER_TEXT,
+      status: input.status ?? existing.status,
+    },
+  })
+
+  return NextResponse.json({
+    ok: true,
+    event: {
+      id: updated.id,
+      slug: updated.slug,
+      title: updated.title,
+    },
+    publicUrl: `/e/${updated.slug}`,
+    rosterUrl: `/host/events/${updated.id}`,
+  })
+}

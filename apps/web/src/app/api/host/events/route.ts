@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { customAlphabet } from 'nanoid'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { normalizeCategorySlug } from '@/lib/directory-constants'
@@ -7,9 +8,13 @@ import {
   DEFAULT_WAIVER_TEXT,
   computeCapacityStats,
   generateEventSlug,
+  sanitizeCoverImageUrl,
 } from '@/lib/hosted-events'
+import { getDefaultCoverForCategory } from '@/lib/sg-spots'
 
 export const runtime = 'nodejs'
+
+const seriesNano = customAlphabet('abcdefghjkmnpqrstuvwxyz23456789', 8)
 
 const createEventSchema = z.object({
   title: z.string().trim().min(3, 'Event title must be at least 3 characters.').max(120),
@@ -32,12 +37,33 @@ const createEventSchema = z.object({
     .refine((val) => /^https?:\/\//i.test(val), 'Location link must use http or https.')
     .optional()
     .or(z.literal('')),
+  latitude: z.number().min(1.1).max(1.5).nullable().optional(),
+  longitude: z.number().min(103.5).max(104.2).nullable().optional(),
+  coverImage: z.string().trim().max(500).optional().or(z.literal('')),
+  listedOnMap: z.boolean().optional(),
+  sweatTags: z.array(z.string().trim().min(1).max(40)).max(8).optional(),
+  paceOrLevel: z.string().trim().max(80).optional().or(z.literal('')),
+  wetWeatherPlan: z.string().trim().max(80).optional().or(z.literal('')),
+  soloFriendly: z.boolean().optional(),
+  repeatWeeks: z.number().int().min(1).max(4).optional(),
   capacity: z
     .union([z.number().int().min(1).max(5000), z.null(), z.literal('')])
     .optional(),
   priceDollars: z.number().min(0, 'Price cannot be negative.').max(2000).optional(),
   waiverText: z.string().trim().max(4000).optional().or(z.literal('')),
 })
+
+async function allocateUniqueSlug(title: string): Promise<string> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const candidate = generateEventSlug(title)
+    const exists = await prisma.hostedEvent.findUnique({
+      where: { slug: candidate },
+      select: { id: true },
+    })
+    if (!exists) return candidate
+  }
+  return `${generateEventSlug(title)}-${seriesNano().slice(0, 3)}`
+}
 
 export async function GET(request: NextRequest) {
   const host = await getCurrentHost(request)
@@ -89,6 +115,8 @@ export async function GET(request: NextRequest) {
       startsAt: event.startsAt.toISOString(),
       endsAt: event.endsAt ? event.endsAt.toISOString() : null,
       locationName: event.locationName,
+      coverImage: event.coverImage,
+      listedOnMap: event.listedOnMap,
       capacity: event.capacity,
       priceCents: event.priceCents,
       currency: event.currency,
@@ -173,51 +201,68 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  let slug = generateEventSlug(input.title)
-  const existingSlug = await prisma.hostedEvent.findUnique({
-    where: { slug },
-    select: { id: true },
-  })
-  if (existingSlug) {
-    slug = generateEventSlug(input.title)
+  const normalizedCategory = normalizeCategorySlug(input.category)
+  const safeCover =
+    sanitizeCoverImageUrl(input.coverImage) ?? getDefaultCoverForCategory(normalizedCategory)
+  const sweatTags = Array.from(new Set((input.sweatTags ?? []).map((t) => t.trim()).filter(Boolean)))
+  const repeatWeeks = input.repeatWeeks ?? 1
+  const seriesId = repeatWeeks > 1 ? `ser_${seriesNano()}` : null
+
+  const createdEvents = []
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+  for (let weekIdx = 0; weekIdx < repeatWeeks; weekIdx++) {
+    const slug = await allocateUniqueSlug(input.title)
+    const weekStart = new Date(startsAt.getTime() + weekIdx * WEEK_MS)
+    const weekEnd = endsAt ? new Date(endsAt.getTime() + weekIdx * WEEK_MS) : null
+
+    const created = await prisma.hostedEvent.create({
+      data: {
+        hostId: host.id,
+        slug,
+        title: input.title,
+        description: input.description || null,
+        category: normalizedCategory,
+        communitySlug,
+        startsAt: weekStart,
+        endsAt: weekEnd,
+        locationName: input.locationName,
+        locationUrl: input.locationUrl || null,
+        latitude: input.latitude ?? null,
+        longitude: input.longitude ?? null,
+        coverImage: safeCover,
+        listedOnMap: input.listedOnMap ?? true,
+        sweatTags,
+        paceOrLevel: input.paceOrLevel || null,
+        wetWeatherPlan: input.wetWeatherPlan || null,
+        soloFriendly: input.soloFriendly ?? true,
+        seriesId,
+        capacity,
+        priceCents,
+        currency: 'sgd',
+        waiverText: input.waiverText || DEFAULT_WAIVER_TEXT,
+        status: 'PUBLISHED',
+      },
+    })
+    createdEvents.push(created)
   }
 
-  const event = await prisma.hostedEvent.create({
-    data: {
-      hostId: host.id,
-      slug,
-      title: input.title,
-      description: input.description || null,
-      category: normalizeCategorySlug(input.category),
-      communitySlug,
-      startsAt,
-      endsAt,
-      locationName: input.locationName,
-      locationUrl: input.locationUrl || null,
-      capacity,
-      priceCents,
-      currency: 'sgd',
-      waiverText: input.waiverText || DEFAULT_WAIVER_TEXT,
-      status: 'PUBLISHED',
-    },
-  })
+  const first = createdEvents[0]
 
   return NextResponse.json(
     {
       ok: true,
       event: {
-        id: event.id,
-        slug: event.slug,
-        title: event.title,
-        startsAt: event.startsAt.toISOString(),
-        endsAt: event.endsAt ? event.endsAt.toISOString() : null,
-        locationName: event.locationName,
-        capacity: event.capacity,
-        priceCents: event.priceCents,
-        currency: event.currency,
+        id: first.id,
+        slug: first.slug,
+        title: first.title,
+        startsAt: first.startsAt.toISOString(),
+        endsAt: first.endsAt ? first.endsAt.toISOString() : null,
       },
-      publicUrl: `/e/${event.slug}`,
-      rosterUrl: `/host/events/${event.id}`,
+      createdCount: createdEvents.length,
+      seriesId,
+      publicUrl: `/e/${first.slug}`,
+      rosterUrl: `/host/events/${first.id}`,
     },
     { status: 201 },
   )

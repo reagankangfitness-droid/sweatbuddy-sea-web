@@ -73,7 +73,7 @@ export function SiteHeader() {
           </Link>
 
           <Link
-            href="/host"
+            href="/host/new"
             aria-label="Host a session"
             className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors sm:h-10 sm:px-4 sm:text-sm ${
               pathname.startsWith('/host')

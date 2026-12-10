@@ -6,7 +6,9 @@ import {
   ArrowUpRight,
   Calendar,
   Clock,
+  CloudRain,
   MapPin,
+  Sparkles,
   Users,
 } from 'lucide-react'
 import { getCategoryLabel } from '@/lib/directory-constants'
@@ -17,6 +19,7 @@ import {
   getPublicHostedEventBySlug,
 } from '@/lib/hosted-events'
 import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
+import { getDefaultCoverForCategory } from '@/lib/sg-spots'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { EventRsvpForm } from '@/components/events/EventRsvpForm'
@@ -54,9 +57,12 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
   }
 
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
+  const coverSrc = event.coverImage || getDefaultCoverForCategory(event.category)
   const mapsHref =
     event.locationUrl ||
-    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.locationName} Singapore`)}`
+    (event.latitude !== null && event.longitude !== null
+      ? `https://maps.google.com/?q=${event.latitude},${event.longitude}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.locationName} Singapore`)}`)
 
   const capacityLabel =
     event.capacity === null
@@ -67,6 +73,35 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
           : `Full (${event.capacity}/${event.capacity}) · Waitlist open`
         : `${event.spotsLeft} of ${event.capacity} spots left`
 
+  const beaconMeta = event.latestBeacon
+    ? event.latestBeacon.status === 'ON_DRY'
+      ? {
+          label: 'Dry & On',
+          tone: 'border-emerald-500/30 bg-emerald-50 text-emerald-950',
+          dot: 'bg-emerald-500',
+        }
+      : event.latestBeacon.status === 'SHELTERED'
+        ? {
+            label: 'Moved to sheltered backup',
+            tone: 'border-amber-500/35 bg-amber-50 text-amber-950',
+            dot: 'bg-amber-500',
+          }
+        : {
+            label: 'Delayed 15 mins',
+            tone: 'border-amber-500/35 bg-amber-50 text-amber-950',
+            dot: 'bg-amber-500',
+          }
+    : null
+
+  const attendeeNamesSummary =
+    event.recentAttendees.length > 0
+      ? (() => {
+          const shown = event.recentAttendees.slice(0, 3).map((a) => a.firstName)
+          const remaining = Math.max(0, event.confirmedCount - shown.length)
+          return remaining > 0 ? `${shown.join(', ')} +${remaining} others` : shown.join(', ')
+        })()
+      : null
+
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
       <SiteHeader />
@@ -74,11 +109,11 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-10">
         <div className="mb-6 flex items-center justify-between gap-4">
           <Link
-            href="/this-week"
+            href="/"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
             <ArrowLeft className="h-4 w-4" />
-            This week in Singapore
+            Live Singapore map
           </Link>
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">
             {getCategoryLabel(event.category)}
@@ -91,101 +126,200 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
           </div>
         )}
 
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_390px] lg:items-start lg:gap-12">
-          {/* Event Details */}
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-[#0A0A0A] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-white">
-                {getCategoryLabel(event.category)}
-              </span>
-              <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#0A0A0A]">
-                {formatSgd(event.priceCents)}
-              </span>
-              <span className="rounded-full border border-black/10 px-3 py-1 font-mono text-[11px] text-[#525252]">
-                {capacityLabel}
-              </span>
-            </div>
-
-            <h1 className="mt-4 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
-              {event.title}
-            </h1>
-
-            <p className="mt-2 text-sm text-[#525252]">
-              Hosted by{' '}
-              {event.communitySlug ? (
-                <Link
-                  href={`/communities/${event.communitySlug}`}
-                  className="font-semibold text-[#0A0A0A] underline underline-offset-4"
-                >
-                  {event.hostName}
-                </Link>
-              ) : (
-                <span className="font-semibold text-[#0A0A0A]">{event.hostName}</span>
+        {beaconMeta && event.latestBeacon && (
+          <div
+            className={`mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${beaconMeta.tone}`}
+          >
+            <div className="flex items-center gap-2.5">
+              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${beaconMeta.dot}`} />
+              <span className="font-semibold">Live update: {beaconMeta.label}</span>
+              {event.latestBeacon.note && (
+                <span className="text-xs opacity-90">— {event.latestBeacon.note}</span>
               )}
-            </p>
-
-            {/* Key logistics cards */}
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-2xl border border-black/10 bg-white p-4">
-                <p className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-                  <Calendar className="h-3.5 w-3.5 text-[#0A0A0A]" />
-                  Date &amp; time
-                </p>
-                <p className="mt-2 text-sm font-semibold text-[#0A0A0A]">{dateLabel}</p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#525252]">
-                  <Clock className="h-3.5 w-3.5" />
-                  {timeLabel}
-                </p>
-              </div>
-
-              <a
-                href={mapsHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-[#0A0A0A]"
-              >
-                <p className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-                  <span className="flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-[#0A0A0A]" />
-                    Meeting spot
-                  </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-[#737373] group-hover:text-[#0A0A0A]" />
-                </p>
-                <p className="mt-2 text-sm font-semibold text-[#0A0A0A] group-hover:underline">
-                  {event.locationName}
-                </p>
-                <p className="mt-0.5 text-xs text-[#525252]">Open directions in Google Maps</p>
-              </a>
             </div>
+            <span className="font-mono text-[11px] opacity-75">
+              {event.latestBeacon.reportedBy}
+            </span>
+          </div>
+        )}
 
-            {/* Spots remaining callout */}
-            <div className="mt-3 flex items-center justify-between rounded-2xl bg-[#F6F6F5] px-4 py-3 text-sm">
-              <span className="flex items-center gap-2 font-medium text-[#0A0A0A]">
-                <Users className="h-4 w-4" />
-                {capacityLabel}
-              </span>
-              {event.pendingCount > 0 && !event.isFull && (
-                <span className="font-mono text-[11px] text-[#737373]">
-                  {event.pendingCount} checking out
+        {/* Luma-Style 2-Column Layout: Sticky Left Poster & Social Proof / Right Details & RSVP */}
+        <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-12">
+          {/* LEFT COLUMN: Poster, Host, Attendee Stack, Mini Location Card */}
+          <div className="space-y-4 lg:sticky lg:top-24">
+            <div className="relative aspect-square w-full overflow-hidden rounded-3xl border border-black/10 bg-[#F6F6F5] shadow-[0_14px_40px_rgba(10,10,10,0.08)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={coverSrc}
+                alt={event.title}
+                className="h-full w-full object-cover"
+              />
+              {event.listedOnMap && (
+                <span className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#0A0A0A] backdrop-blur">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  On Live SG Map
                 </span>
               )}
             </div>
 
-            {/* Description */}
-            {event.description && (
-              <section className="mt-8 border-t border-black/10 pt-6">
-                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">
-                  About this session
-                </h2>
-                <p className="mt-3 whitespace-pre-line text-sm leading-7 text-[#404040]">
-                  {event.description}
+            {/* Hosted By */}
+            <div className="rounded-2xl border border-black/10 bg-white p-4">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+                Hosted by
+              </p>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0A0A] text-xs font-bold text-white">
+                    {event.hostName.charAt(0).toUpperCase()}
+                  </span>
+                  {event.communitySlug ? (
+                    <Link
+                      href={`/communities/${event.communitySlug}`}
+                      className="text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
+                    >
+                      {event.hostName}
+                    </Link>
+                  ) : (
+                    <span className="text-sm font-semibold text-[#0A0A0A]">{event.hostName}</span>
+                  )}
+                </div>
+                {event.soloFriendly && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F5] px-2.5 py-1 text-[10px] font-semibold text-[#404040]">
+                    <Sparkles className="h-3 w-3" />
+                    Solo-friendly
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Live Attendee Social Proof (Luma Signature) */}
+            <div className="rounded-2xl border border-black/10 bg-[#F6F6F5]/70 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+                  <Users className="h-3.5 w-3.5 text-[#0A0A0A]" />
+                  {event.confirmedCount > 0 ? `${event.confirmedCount} Going` : 'Be the first to RSVP'}
                 </p>
-              </section>
-            )}
+                {event.soloCount > 0 && (
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0A0A0A]">
+                    {event.soloCount} going solo
+                  </span>
+                )}
+              </div>
+
+              {event.recentAttendees.length > 0 ? (
+                <div className="mt-3">
+                  <div className="flex -space-x-2">
+                    {event.recentAttendees.slice(0, 6).map((attendee, idx) => (
+                      <span
+                        key={`${attendee.firstName}-${idx}`}
+                        title={attendee.goingSolo ? `${attendee.firstName} (going solo)` : attendee.firstName}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#0A0A0A] text-[11px] font-semibold text-white"
+                      >
+                        {attendee.firstName.charAt(0).toUpperCase()}
+                      </span>
+                    ))}
+                    {event.confirmedCount > 6 && (
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#E5E5E5] text-[10px] font-bold text-[#0A0A0A]">
+                        +{event.confirmedCount - 6}
+                      </span>
+                    )}
+                  </div>
+                  {attendeeNamesSummary && (
+                    <p className="mt-2 text-xs text-[#525252]">{attendeeNamesSummary}</p>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-[#525252]">
+                  Confirmed guests get an instant QR ticket &amp; .ics calendar invite.
+                </p>
+              )}
+            </div>
+
+            {/* Meeting Spot Card */}
+            <a
+              href={mapsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group block rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-[#0A0A0A]"
+            >
+              <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-[#0A0A0A]" />
+                  Meeting spot
+                </span>
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              </div>
+              <p className="mt-2 text-sm font-semibold text-[#0A0A0A]">{event.locationName}</p>
+              <p className="mt-1 text-xs text-[#525252]">
+                {event.latitude !== null && event.longitude !== null
+                  ? `${event.latitude.toFixed(4)}°N, ${event.longitude.toFixed(4)}°E · Open in Google Maps`
+                  : 'Open pin in Google Maps'}
+              </p>
+            </a>
           </div>
 
-          {/* Right / Mobile RSVP Card */}
-          <div className="lg:sticky lg:top-24">
+          {/* RIGHT COLUMN: Title, Date/Time Capsule, Sweat Chips, RSVP Card, About */}
+          <div className="space-y-6">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-[#0A0A0A] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
+                  {getCategoryLabel(event.category)}
+                </span>
+                <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#0A0A0A]">
+                  {formatSgd(event.priceCents)}
+                </span>
+                <span className="rounded-full border border-black/10 px-3 py-1 font-mono text-[11px] text-[#525252]">
+                  {capacityLabel}
+                </span>
+              </div>
+
+              <h1 className="mt-3.5 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
+                {event.title}
+              </h1>
+
+              {/* Compact Luma Date & Time Strip */}
+              <div className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-black/10 bg-[#F6F6F5]/55 px-4 py-3.5">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-black/10 bg-white">
+                    <Calendar className="h-4 w-4 text-[#0A0A0A]" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-[#0A0A0A]">{dateLabel}</p>
+                    <p className="flex items-center gap-1 text-xs text-[#525252]">
+                      <Clock className="h-3 w-3" />
+                      {timeLabel}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sweat Chips (Pace, Logistics, Wet-Weather) */}
+              {(event.paceOrLevel || event.wetWeatherPlan || event.sweatTags.length > 0) && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {event.paceOrLevel && (
+                    <span className="rounded-full bg-[#0A0A0A] px-3 py-1 text-xs font-semibold text-white">
+                      ⚡ {event.paceOrLevel}
+                    </span>
+                  )}
+                  {event.wetWeatherPlan && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#F6F6F5] px-3 py-1 text-xs font-medium text-[#262626]">
+                      <CloudRain className="h-3.5 w-3.5 text-[#525252]" />
+                      {event.wetWeatherPlan}
+                    </span>
+                  )}
+                  {event.sweatTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full border border-black/10 bg-white px-3 py-1 text-xs font-medium text-[#404040]"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Registration / 1-Tap RSVP Card */}
             <EventRsvpForm
               slug={event.slug}
               priceCents={event.priceCents}
@@ -194,6 +328,18 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
               waitlistCount={event.waitlistCount}
               isCancelled={event.status === 'CANCELLED'}
             />
+
+            {/* About Session */}
+            {event.description && (
+              <div className="border-t border-black/10 pt-6">
+                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
+                  About this session
+                </h2>
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#262626]">
+                  {event.description}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </main>

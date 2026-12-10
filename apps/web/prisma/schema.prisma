@@ -4050,24 +4050,33 @@ model Host {
 }
 
 model HostedEvent {
-  id            String    @id @default(cuid())
-  hostId        String    @map("host_id")
-  slug          String    @unique @db.VarChar(160)
-  title         String    @db.VarChar(200)
-  description   String?   @db.Text
-  category      String    @default("social-fitness") @db.VarChar(60)
-  communitySlug String?   @map("community_slug") @db.VarChar(160)
-  startsAt      DateTime  @map("starts_at")
-  endsAt        DateTime? @map("ends_at")
-  locationName  String    @map("location_name") @db.VarChar(240)
-  locationUrl   String?   @map("location_url") @db.VarChar(500)
-  capacity      Int? // null = unlimited
-  priceCents    Int       @default(0) @map("price_cents") // 0 = free
-  currency      String    @default("sgd") @db.VarChar(10)
-  waiverText    String    @map("waiver_text") @db.Text
-  status        String    @default("PUBLISHED") @db.VarChar(20) // PUBLISHED | CANCELLED | ARCHIVED
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  id             String    @id @default(cuid())
+  hostId         String    @map("host_id")
+  slug           String    @unique @db.VarChar(160)
+  title          String    @db.VarChar(200)
+  description    String?   @db.Text
+  category       String    @default("social-fitness") @db.VarChar(60)
+  communitySlug  String?   @map("community_slug") @db.VarChar(160)
+  startsAt       DateTime  @map("starts_at")
+  endsAt         DateTime? @map("ends_at")
+  locationName   String    @map("location_name") @db.VarChar(240)
+  locationUrl    String?   @map("location_url") @db.VarChar(500)
+  latitude       Float?
+  longitude      Float?
+  coverImage     String?   @map("cover_image") @db.VarChar(500)
+  listedOnMap    Boolean   @default(true) @map("listed_on_map")
+  sweatTags      String[]  @default([]) @map("sweat_tags")
+  paceOrLevel    String?   @map("pace_or_level") @db.VarChar(80)
+  wetWeatherPlan String?   @map("wet_weather_plan") @db.VarChar(80)
+  soloFriendly   Boolean   @default(true) @map("solo_friendly")
+  seriesId       String?   @map("series_id") @db.VarChar(60)
+  capacity       Int? // null = unlimited
+  priceCents     Int       @default(0) @map("price_cents") // 0 = free
+  currency       String    @default("sgd") @db.VarChar(10)
+  waiverText     String    @map("waiver_text") @db.Text
+  status         String    @default("PUBLISHED") @db.VarChar(20) // PUBLISHED | CANCELLED | ARCHIVED
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   host              Host               @relation(fields: [hostId], references: [id], onDelete: Cascade)
   rsvps             EventRsvp[]
@@ -4075,6 +4084,7 @@ model HostedEvent {
 
   @@index([hostId, startsAt])
   @@index([status, startsAt])
+  @@index([seriesId])
   @@map("hosted_events")
 }
 
@@ -4085,6 +4095,7 @@ model EventRsvp {
   name                    String    @db.VarChar(160)
   email                   String    @db.VarChar(255)
   phone                   String    @db.VarChar(40)
+  goingSolo               Boolean   @default(false) @map("going_solo")
   waiverAcceptedAt        DateTime  @map("waiver_accepted_at")
   waiverVersion           String    @default("v1") @map("waiver_version") @db.VarChar(20)
   status                  String    @default("CONFIRMED") @db.VarChar(30) // CONFIRMED | PENDING_PAYMENT | WAITLISTED | OFFERED | EXPIRED | CANCELLED

@@ -34,6 +34,7 @@ async function getUpcomingHostedEvents(now: Date): Promise<RawUpcomingHostedEven
     const rows = await prisma.hostedEvent.findMany({
       where: {
         status: 'PUBLISHED',
+        listedOnMap: true,
         startsAt: { gte: windowStart, lte: windowEnd },
       },
       include: {
@@ -62,6 +63,12 @@ async function getUpcomingHostedEvents(now: Date): Promise<RawUpcomingHostedEven
       startsAt: row.startsAt,
       endsAt: row.endsAt,
       locationName: row.locationName,
+      latitude: row.latitude,
+      longitude: row.longitude,
+      coverImage: row.coverImage,
+      paceOrLevel: row.paceOrLevel,
+      sweatTags: row.sweatTags,
+      soloFriendly: row.soloFriendly,
       capacity: row.capacity,
       priceCents: row.priceCents,
       hostName: row.host.clubName || row.host.name || 'Community Host',

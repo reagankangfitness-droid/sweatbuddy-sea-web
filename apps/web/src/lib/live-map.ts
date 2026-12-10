@@ -102,6 +102,12 @@ export interface RawUpcomingHostedEvent {
   startsAt: Date
   endsAt: Date | null
   locationName: string
+  latitude?: number | null
+  longitude?: number | null
+  coverImage?: string | null
+  paceOrLevel?: string | null
+  sweatTags?: string[]
+  soloFriendly?: boolean
   capacity: number | null
   priceCents: number
   hostName: string
@@ -396,13 +402,25 @@ export function buildLiveMapEvents(params: {
     const club = hosted.communitySlug ? communityBySlug.get(hosted.communitySlug) : undefined
     const startParts = sgPartsFromDate(hosted.startsAt)
     const endParts = hosted.endsAt ? sgPartsFromDate(hosted.endsAt) : null
-    const coords = resolveSgVenueCoordinates(
-      hosted.locationName,
-      club
-        ? { latitude: club.latitude, longitude: club.longitude, region: club.region }
-        : undefined,
-      hosted.id,
-    )
+    const hasExactCoords =
+      typeof hosted.latitude === 'number' &&
+      typeof hosted.longitude === 'number' &&
+      Number.isFinite(hosted.latitude) &&
+      Number.isFinite(hosted.longitude) &&
+      hosted.latitude > 1.15 &&
+      hosted.latitude < 1.49 &&
+      hosted.longitude > 103.58 &&
+      hosted.longitude < 104.12
+
+    const coords = hasExactCoords
+      ? { latitude: hosted.latitude as number, longitude: hosted.longitude as number }
+      : resolveSgVenueCoordinates(
+          hosted.locationName,
+          club
+            ? { latitude: club.latitude, longitude: club.longitude, region: club.region }
+            : undefined,
+          hosted.id,
+        )
 
     const activeCount = hosted.confirmedCount + hosted.pendingCount + hosted.offeredCount
     const spotsLeft =
@@ -413,6 +431,11 @@ export function buildLiveMapEvents(params: {
     const hostedKey = `hosted-${hosted.id}`
     const pulse = pulsesByKey[hostedKey]
     const beacon = beaconsByKey[hostedKey] ?? null
+    const noteParts = [
+      hosted.paceOrLevel?.trim(),
+      hosted.soloFriendly ? 'Solo-friendly' : null,
+      ...(hosted.sweatTags ?? []).slice(0, 2),
+    ].filter(Boolean)
 
     events.push({
       id: hostedKey,
@@ -427,9 +450,10 @@ export function buildLiveMapEvents(params: {
       timeLabel: formatSessionTime(startParts.hhmm, endParts?.hhmm),
       startsAtIso: hosted.startsAt.toISOString(),
       place: hosted.locationName,
+      note: noteParts.length > 0 ? noteParts.join(' · ') : undefined,
       latitude: coords.latitude,
       longitude: coords.longitude,
-      coverImage: club?.coverImage ?? null,
+      coverImage: hosted.coverImage ?? club?.coverImage ?? null,
       hostedEventSlug: hosted.slug,
       priceCents: hosted.priceCents,
       capacity: hosted.capacity,

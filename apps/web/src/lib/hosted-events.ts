@@ -99,6 +99,65 @@ export function getAppBaseUrl(requestUrl?: string): string {
   return 'https://sweatbuddy.vercel.app'
 }
 
+export function extractSgDateAndTimes(
+  startsAt: Date | string,
+  endsAt?: Date | string | null,
+): { date: string; startTime: string; endTime: string } {
+  const start = new Date(startsAt)
+  const dateParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Singapore',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(start)
+
+  const year = dateParts.find((p) => p.type === 'year')?.value ?? '2026'
+  const month = dateParts.find((p) => p.type === 'month')?.value ?? '01'
+  const day = dateParts.find((p) => p.type === 'day')?.value ?? '01'
+
+  const format24h = (d: Date) => {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Singapore',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(d)
+    const hh = parts.find((p) => p.type === 'hour')?.value ?? '07'
+    const mm = parts.find((p) => p.type === 'minute')?.value ?? '30'
+    return `${hh}:${mm}`
+  }
+
+  return {
+    date: `${year}-${month}-${day}`,
+    startTime: format24h(start),
+    endTime: endsAt ? format24h(new Date(endsAt)) : '',
+  }
+}
+
+export function sanitizeCoverImageUrl(value: string | null | undefined): string | null {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('/images/') && !trimmed.includes('..')) {
+    return trimmed
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      new URL(trimmed)
+      return trimmed
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+export interface PublicHostedEventBeacon {
+  status: 'ON_DRY' | 'SHELTERED' | 'DELAYED'
+  note: string | null
+  reportedBy: string
+  createdAt: string
+}
+
 export interface PublicHostedEventView {
   id: string
   slug: string
@@ -110,6 +169,15 @@ export interface PublicHostedEventView {
   endsAt: string | null
   locationName: string
   locationUrl: string | null
+  latitude: number | null
+  longitude: number | null
+  coverImage: string | null
+  listedOnMap: boolean
+  sweatTags: string[]
+  paceOrLevel: string | null
+  wetWeatherPlan: string | null
+  soloFriendly: boolean
+  seriesId: string | null
   capacity: number | null
   priceCents: number
   currency: string
@@ -117,11 +185,14 @@ export interface PublicHostedEventView {
   status: string
   hostName: string
   confirmedCount: number
+  soloCount: number
+  recentAttendees: Array<{ firstName: string; goingSolo: boolean }>
   pendingCount: number
   offeredCount: number
   waitlistCount: number
   spotsLeft: number | null
   isFull: boolean
+  latestBeacon: PublicHostedEventBeacon | null
 }
 
 export async function getPublicHostedEventBySlug(
@@ -143,14 +214,38 @@ export async function getPublicHostedEventBySlug(
             { status: { in: ['PENDING_PAYMENT', 'OFFERED'] }, expiresAt: { gt: now } },
           ],
         },
-        select: { status: true },
+        orderBy: { createdAt: 'desc' },
+        select: { status: true, name: true, goingSolo: true },
       },
     },
   })
 
   if (!event || event.status === 'ARCHIVED') return null
 
-  const confirmedCount = event.rsvps.filter((r) => r.status === 'CONFIRMED').length
+  const sixHoursAgo = new Date(now.getTime() - 6 * 60 * 60 * 1000)
+  const latestBeaconRow = await prisma.sessionStatusBeacon
+    .findFirst({
+      where: {
+        occurrenceKey: `hosted-${event.id}`,
+        createdAt: { gte: sixHoursAgo },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        status: true,
+        note: true,
+        reportedBy: true,
+        createdAt: true,
+      },
+    })
+    .catch(() => null)
+
+  const confirmedRows = event.rsvps.filter((r) => r.status === 'CONFIRMED')
+  const confirmedCount = confirmedRows.length
+  const soloCount = confirmedRows.filter((r) => r.goingSolo).length
+  const recentAttendees = confirmedRows.slice(0, 8).map((r) => ({
+    firstName: r.name.trim().split(/\s+/)[0] || 'SweatBuddy',
+    goingSolo: r.goingSolo,
+  }))
   const pendingCount = event.rsvps.filter((r) => r.status === 'PENDING_PAYMENT').length
   const offeredCount = event.rsvps.filter((r) => r.status === 'OFFERED').length
   const waitlistCount = event.rsvps.filter((r) => r.status === 'WAITLISTED').length
@@ -170,6 +265,15 @@ export async function getPublicHostedEventBySlug(
     endsAt: event.endsAt ? event.endsAt.toISOString() : null,
     locationName: event.locationName,
     locationUrl: event.locationUrl,
+    latitude: event.latitude,
+    longitude: event.longitude,
+    coverImage: event.coverImage,
+    listedOnMap: event.listedOnMap,
+    sweatTags: event.sweatTags,
+    paceOrLevel: event.paceOrLevel,
+    wetWeatherPlan: event.wetWeatherPlan,
+    soloFriendly: event.soloFriendly,
+    seriesId: event.seriesId,
     capacity: event.capacity,
     priceCents: event.priceCents,
     currency: event.currency,
@@ -177,10 +281,20 @@ export async function getPublicHostedEventBySlug(
     status: event.status,
     hostName: event.host.clubName || event.host.name || 'Community Host',
     confirmedCount,
+    soloCount,
+    recentAttendees,
     pendingCount,
     offeredCount,
     waitlistCount,
     spotsLeft,
     isFull,
+    latestBeacon: latestBeaconRow
+      ? {
+          status: latestBeaconRow.status as PublicHostedEventBeacon['status'],
+          note: latestBeaconRow.note,
+          reportedBy: latestBeaconRow.reportedBy,
+          createdAt: latestBeaconRow.createdAt.toISOString(),
+        }
+      : null,
   }
 }

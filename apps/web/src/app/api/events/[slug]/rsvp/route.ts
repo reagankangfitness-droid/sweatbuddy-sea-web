@@ -28,6 +28,7 @@ const rsvpSchema = z.object({
     errorMap: () => ({ message: 'You must accept the liability waiver to RSVP.' }),
   }),
   joinWaitlist: z.boolean().optional(),
+  goingSolo: z.boolean().optional(),
 })
 
 class RsvpBusinessError extends Error {
@@ -54,7 +55,7 @@ export async function POST(
       return NextResponse.json({ error: firstError }, { status: 400 })
     }
 
-    const { name, phone, joinWaitlist } = parsed.data
+    const { name, phone, joinWaitlist, goingSolo } = parsed.data
     const email = parsed.data.email.toLowerCase()
     const now = new Date()
 
@@ -183,6 +184,7 @@ export async function POST(
             name,
             email,
             phone,
+            goingSolo: Boolean(goingSolo),
             waiverAcceptedAt: now,
             waiverVersion: 'v1',
             status: 'WAITLISTED',
@@ -228,6 +230,7 @@ export async function POST(
           name,
           email,
           phone,
+          goingSolo: Boolean(goingSolo),
           waiverAcceptedAt: now,
           waiverVersion: 'v1',
           status: isPaid ? 'PENDING_PAYMENT' : 'CONFIRMED',

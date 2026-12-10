@@ -27,6 +27,7 @@ export function EventRsvpForm({
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [goingSolo, setGoingSolo] = useState(false)
   const [waiverAccepted, setWaiverAccepted] = useState(false)
   const [waiverExpanded, setWaiverExpanded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -65,6 +66,7 @@ export function EventRsvpForm({
           name: name.trim(),
           email: email.trim(),
           phone: phone.trim(),
+          goingSolo,
           waiverAccepted: true,
           joinWaitlist: waitlistMode,
         }),
@@ -202,6 +204,20 @@ export function EventRsvpForm({
             className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#737373] focus:border-[#0A0A0A] focus:outline-none"
           />
         </div>
+
+        {/* Going solo 1-tap toggle */}
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-black/10 bg-[#F6F6F5]/60 px-3.5 py-2.5 text-xs">
+          <span>
+            <span className="font-semibold text-[#0A0A0A]">I&apos;m coming solo</span>
+            <span className="ml-1.5 text-[#525252]">(helps hosts welcome first-timers)</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={goingSolo}
+            onChange={(e) => setGoingSolo(e.target.checked)}
+            className="h-4 w-4 rounded border-black/25 accent-[#0A0A0A]"
+          />
+        </label>
 
         {/* 1-tap Liability Waiver */}
         <div className="rounded-xl border border-black/10 bg-[#F6F6F5] p-3.5">

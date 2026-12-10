@@ -6,8 +6,11 @@ import { useRouter } from 'next/navigation'
 import {
   ArrowUpRight,
   Check,
+  CloudRain,
   Copy,
   Download,
+  MessageSquare,
+  Radio,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -15,7 +18,8 @@ import {
   UserMinus,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatSgd } from '@/lib/hosted-events'
+import { formatSgd, type PublicHostedEventBeacon } from '@/lib/hosted-events'
+import { buildWhatsAppBlastMessage } from '@/lib/sg-spots'
 
 export interface RosterRsvpItem {
   id: string
@@ -38,10 +42,16 @@ interface EventRosterClientProps {
   eventId: string
   slug: string
   title: string
+  startsAt: string
+  endsAt: string | null
+  locationName: string
+  paceOrLevel: string | null
+  sweatTags: string[]
   capacity: number | null
   priceCents: number
   publicPath: string
   initialRsvps: RosterRsvpItem[]
+  initialBeacon: PublicHostedEventBeacon | null
   justCreated?: boolean
 }
 
@@ -50,10 +60,17 @@ type StatusFilter = 'all' | 'confirmed' | 'checked_in' | 'waitlist' | 'pending'
 export function EventRosterClient({
   eventId,
   slug,
+  title,
+  startsAt,
+  endsAt,
+  locationName,
+  paceOrLevel,
+  sweatTags,
   capacity,
   priceCents,
   publicPath,
   initialRsvps,
+  initialBeacon,
   justCreated = false,
 }: EventRosterClientProps) {
   const router = useRouter()
@@ -61,8 +78,12 @@ export function EventRosterClient({
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [copied, setCopied] = useState(false)
+  const [copiedBlast, setCopiedBlast] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [beacon, setBeacon] = useState<PublicHostedEventBeacon | null>(initialBeacon)
+  const [beaconNote, setBeaconNote] = useState(initialBeacon?.note ?? '')
+  const [beaconBusy, setBeaconBusy] = useState<string | null>(null)
 
   // Keep client roster synchronized when router.refresh() pulls fresh server data
   useEffect(() => {
@@ -142,6 +163,69 @@ export function EventRosterClient({
       setTimeout(() => setCopied(false), 2000)
     } catch {
       toast.error('Could not copy automatically—copy the link shown.')
+    }
+  }
+
+  async function handleCopyWhatsAppBlast() {
+    const fullUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}${publicPath}` : publicPath
+    const statusText = beacon
+      ? beacon.status === 'ON_DRY'
+        ? beacon.note || 'Dry & On as planned!'
+        : beacon.status === 'SHELTERED'
+          ? beacon.note || 'Moving to sheltered backup spot.'
+          : beacon.note || 'Delayed 15 mins due to weather.'
+      : null
+    const message = buildWhatsAppBlastMessage({
+      title,
+      startsAt,
+      endsAt,
+      locationName,
+      priceCents,
+      spotsLeft: stats.spotsLeft,
+      capacity,
+      paceOrLevel,
+      sweatTags,
+      publicUrl: fullUrl,
+      statusNote: statusText,
+    })
+
+    try {
+      await navigator.clipboard.writeText(message)
+      setCopiedBlast(true)
+      toast.success('WhatsApp / Telegram invite copied!')
+      setTimeout(() => setCopiedBlast(false), 2200)
+    } catch {
+      toast.error('Could not copy automatically.')
+    }
+  }
+
+  async function handleBroadcastBeacon(nextStatus: 'ON_DRY' | 'SHELTERED' | 'DELAYED') {
+    if (beaconBusy) return
+    setBeaconBusy(nextStatus)
+    try {
+      const response = await fetch(`/api/host/events/${eventId}/beacon`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: nextStatus,
+          note: beaconNote.trim() || undefined,
+        }),
+      })
+      const data = (await response.json()) as {
+        ok?: boolean
+        error?: string
+        beacon?: PublicHostedEventBeacon
+      }
+      if (!response.ok || !data.beacon) {
+        throw new Error(data.error || 'Could not update live status.')
+      }
+      setBeacon(data.beacon)
+      toast.success('Live status updated on event page & Singapore map!')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not update live status.')
+    } finally {
+      setBeaconBusy(null)
     }
   }
 
@@ -296,6 +380,18 @@ export function EventRosterClient({
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? 'Copied' : 'Copy link'}
             </button>
+            <button
+              type="button"
+              onClick={handleCopyWhatsAppBlast}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
+            >
+              {copiedBlast ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <MessageSquare className="h-3.5 w-3.5" />
+              )}
+              {copiedBlast ? 'Blast copied!' : 'Copy WhatsApp / TG blast'}
+            </button>
             <Link
               href={publicPath}
               target="_blank"
@@ -304,6 +400,78 @@ export function EventRosterClient({
               Open page
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Host Live Weather / Status Broadcast (syncs directly to /e/[slug] + Live SG Map pin) */}
+      <div className="rounded-2xl border border-black/10 bg-white p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+              <Radio className="h-3.5 w-3.5 text-emerald-600" />
+              Live weather &amp; meetup broadcast
+            </p>
+            <p className="mt-1 text-xs text-[#525252]">
+              Tap once to update your public <span className="font-mono">/e/{slug}</span> page and
+              flip your Live Singapore Map pin in real time.
+            </p>
+          </div>
+          {beacon && (
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                beacon.status === 'ON_DRY'
+                  ? 'bg-emerald-50 text-emerald-800'
+                  : 'bg-amber-50 text-amber-900'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  beacon.status === 'ON_DRY' ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              Live: {beacon.status === 'ON_DRY' ? 'Dry & On' : beacon.status === 'SHELTERED' ? 'Sheltered' : 'Delayed 15m'}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <input
+            type="text"
+            value={beaconNote}
+            onChange={(e) => setBeaconNote(e.target.value)}
+            maxLength={140}
+            placeholder="Optional note (e.g. Meet under Marina Barrage covered gallery)"
+            className="h-9 min-w-0 flex-1 rounded-xl border border-black/15 bg-[#F6F6F5]/40 px-3 text-xs text-[#0A0A0A] placeholder:text-[#737373] focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { key: 'ON_DRY', label: 'Dry & On' },
+                { key: 'SHELTERED', label: 'Sheltered' },
+                { key: 'DELAYED', label: 'Delayed 15m' },
+              ] as const
+            ).map((opt) => {
+              const active = beacon?.status === opt.key
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  disabled={beaconBusy !== null}
+                  onClick={() => handleBroadcastBeacon(opt.key)}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                    active
+                      ? opt.key === 'ON_DRY'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-amber-500 text-white'
+                      : 'border border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+                  }`}
+                >
+                  {opt.key !== 'ON_DRY' && <CloudRain className="h-3.5 w-3.5" />}
+                  {beaconBusy === opt.key ? 'Sending…' : opt.label}
+                </button>
+              )
+            })}
           </div>
         </div>
       </div>

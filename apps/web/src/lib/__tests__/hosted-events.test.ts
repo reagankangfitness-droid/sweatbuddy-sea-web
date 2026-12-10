@@ -7,10 +7,13 @@ import {
 } from '@/lib/host-auth'
 import {
   computeCapacityStats,
+  extractSgDateAndTimes,
   formatSgd,
   generateEventSlug,
   generateTicketCode,
+  sanitizeCoverImageUrl,
 } from '@/lib/hosted-events'
+import { buildWhatsAppBlastMessage, getDefaultCoverForCategory } from '@/lib/sg-spots'
 import { buildEventIcs } from '@/lib/ics'
 import { getUpcomingSessions, type ScheduleRow } from '@/lib/weekly-sessions'
 
@@ -134,5 +137,47 @@ describe('Host utility wedge helpers', () => {
     expect(sat?.sessions[0]?.hostedEventId).toBe('evt-99')
     expect(sat?.sessions[0]?.hostedEventSlug).toBe('saturday-track-a1b2')
     expect(sat?.sessions[0]?.hostedEventPriceCents).toBe(1200)
+  })
+
+  it('extracts Singapore date/time fields and sanitizes cover URLs safely', () => {
+    const extracted = extractSgDateAndTimes(
+      new Date('2026-12-12T23:30:00.000Z'), // Sun 2026-12-13 07:30 SGT
+      new Date('2026-12-13T01:00:00.000Z'), // Sun 2026-12-13 09:00 SGT
+    )
+    expect(extracted).toEqual({
+      date: '2026-12-13',
+      startTime: '07:30',
+      endTime: '09:00',
+    })
+
+    expect(sanitizeCoverImageUrl('/images/hero/run-club.jpg')).toBe('/images/hero/run-club.jpg')
+    expect(sanitizeCoverImageUrl('https://cdn.example.com/photo.jpg')).toBe(
+      'https://cdn.example.com/photo.jpg',
+    )
+    expect(sanitizeCoverImageUrl('javascript:alert(1)')).toBeNull()
+    expect(sanitizeCoverImageUrl('/images/../etc/passwd')).toBeNull()
+    expect(getDefaultCoverForCategory('pilates')).toContain('/images/communities/')
+  })
+
+  it('formats a clean WhatsApp / Telegram group-chat invite blast', () => {
+    const msg = buildWhatsAppBlastMessage({
+      title: 'Marina Sunrise 5K',
+      startsAt: new Date('2026-12-13T23:30:00.000Z'),
+      endsAt: new Date('2026-12-14T01:00:00.000Z'),
+      locationName: 'Marina Barrage — Green Roof Courtyard',
+      priceCents: 0,
+      spotsLeft: 4,
+      capacity: 20,
+      paceOrLevel: 'All paces · No-drop',
+      sweatTags: ['Bag drop', 'Coffee after'],
+      publicUrl: 'https://web-kappa-two-24.vercel.app/e/marina-5k',
+      statusNote: 'Dry & On!',
+    })
+
+    expect(msg).toContain('*Marina Sunrise 5K*')
+    expect(msg).toContain('4 of 20 spots left')
+    expect(msg).toContain('All paces · No-drop · Bag drop · Coffee after')
+    expect(msg).toContain('Dry & On!')
+    expect(msg).toContain('https://web-kappa-two-24.vercel.app/e/marina-5k')
   })
 })

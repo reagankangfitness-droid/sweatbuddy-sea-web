@@ -27,6 +27,12 @@ import {
   isPosterCover,
   parsePosterCover,
 } from '@/lib/poster-studio'
+import {
+  computePlatformFeeCents,
+  extractClientIp,
+  extractTicketCodeFromQrPayload,
+  generateDoorToken,
+} from '@/lib/host-ops'
 import { buildEventIcs } from '@/lib/ics'
 import { getUpcomingSessions, type ScheduleRow } from '@/lib/weekly-sessions'
 
@@ -321,5 +327,27 @@ describe('Host utility wedge helpers', () => {
     const second = getNextShuffledCover(first, 'running')
     expect(second).not.toBe(first)
     expect(second.startsWith('/images/')).toBe(true)
+  })
+
+  it('computes Stripe Connect platform fees, parses QR payloads, extracts client IPs, and generates door tokens', () => {
+    expect(computePlatformFeeCents(2000, 500)).toBe(100) // 5% of S$20 = S$1
+    expect(computePlatformFeeCents(0, 500)).toBe(0)
+    expect(computePlatformFeeCents(100, 99999)).toBe(25) // clamped to max 25%
+
+    expect(
+      extractTicketCodeFromQrPayload('https://web-kappa-two-24.vercel.app/e/sunrise-5k/ticket/SB-AB12CD'),
+    ).toBe('SB-AB12CD')
+    expect(extractTicketCodeFromQrPayload('sb-xy98zq')).toBe('SB-XY98ZQ')
+    expect(extractTicketCodeFromQrPayload('not a valid ticket')).toBeNull()
+
+    const req = new Request('https://example.com', {
+      headers: { 'x-forwarded-for': '203.0.113.42, 10.0.0.1' },
+    })
+    expect(extractClientIp(req)).toBe('203.0.113.42')
+
+    const tokenA = generateDoorToken()
+    const tokenB = generateDoorToken()
+    expect(tokenA).toMatch(/^[a-f0-9]{48}$/)
+    expect(tokenA).not.toBe(tokenB)
   })
 })

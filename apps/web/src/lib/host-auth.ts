@@ -185,6 +185,8 @@ export async function getCurrentHost(request?: NextRequest) {
       instagram: true,
       homeArea: true,
       phone: true,
+      stripeAccountId: true,
+      stripeChargesEnabled: true,
     },
   })
 }

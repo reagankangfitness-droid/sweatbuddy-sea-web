@@ -29,6 +29,8 @@ export interface AccountProfileData {
   instagram: string | null
   homeArea: string | null
   phone: string | null
+  stripeAccountId?: string | null
+  stripeChargesEnabled?: boolean
 }
 
 export interface MyTicketItem {
@@ -111,6 +113,13 @@ export function AccountHubClient({
   const [profileError, setProfileError] = useState<string | null>(null)
   const [copiedPublicLink, setCopiedPublicLink] = useState(false)
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null)
+  const [stripeBusy, setStripeBusy] = useState(false)
+  const [stripeConnected, setStripeConnected] = useState(
+    Boolean(initialProfile.stripeAccountId && initialProfile.stripeChargesEnabled),
+  )
+  const [stripePending, setStripePending] = useState(
+    Boolean(initialProfile.stripeAccountId && !initialProfile.stripeChargesEnabled),
+  )
 
   const [nowMs] = useState(() => Date.now())
   const upcomingTickets = tickets.filter(
@@ -192,6 +201,58 @@ export function AccountHubClient({
       setTimeout(() => setCopiedSlug(null), 1800)
     } catch {
       toast.error('Could not copy automatically.')
+    }
+  }
+
+  async function handleConnectStripe() {
+    if (stripeBusy) return
+    setStripeBusy(true)
+    try {
+      const response = await fetch('/api/host/stripe/connect', { method: 'POST' })
+      const data = (await response.json()) as {
+        ok?: boolean
+        url?: string
+        chargesEnabled?: boolean
+        error?: string
+      }
+      if (!response.ok || !data.url) {
+        toast.error(data.error || 'Could not start Stripe payout setup.')
+        return
+      }
+      if (data.chargesEnabled) {
+        setStripeConnected(true)
+        setStripePending(false)
+      } else {
+        setStripePending(true)
+      }
+      window.location.href = data.url
+    } catch {
+      toast.error('Network error connecting Stripe.')
+    } finally {
+      setStripeBusy(false)
+    }
+  }
+
+  async function handleRefreshStripeStatus() {
+    if (stripeBusy) return
+    setStripeBusy(true)
+    try {
+      const response = await fetch('/api/host/stripe/status')
+      const data = (await response.json()) as {
+        hasAccount?: boolean
+        chargesEnabled?: boolean
+      }
+      if (response.ok) {
+        setStripeConnected(Boolean(data.chargesEnabled))
+        setStripePending(Boolean(data.hasAccount && !data.chargesEnabled))
+        toast.success(
+          data.chargesEnabled ? 'Stripe payouts active' : 'Onboarding still pending in Stripe',
+        )
+      }
+    } catch {
+      toast.error('Could not check Stripe status.')
+    } finally {
+      setStripeBusy(false)
     }
   }
 
@@ -748,57 +809,119 @@ export function AccountHubClient({
             </div>
           </form>
 
-          {/* Quiet Public Link Preview */}
-          <div className="rounded-xl border border-[#E8E5DF] bg-white p-5">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0A0A0A] text-xs font-semibold text-white">
-                {initials}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[#0A0A0A]">{displayName}</p>
-                <p className="truncate font-mono text-[11px] text-[#78736A]">
-                  {profile.handle ? `/h/${profile.handle}` : 'Set handle to activate'}
-                </p>
+          {/* Right Column: Public Link Preview + Direct Payouts */}
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[#E8E5DF] bg-white p-5">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0A0A0A] text-xs font-semibold text-white">
+                  {initials}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-[#0A0A0A]">{displayName}</p>
+                  <p className="truncate font-mono text-[11px] text-[#78736A]">
+                    {profile.handle ? `/h/${profile.handle}` : 'Set handle to activate'}
+                  </p>
+                </div>
               </div>
+
+              {bio && <p className="mt-3 text-xs leading-relaxed text-[#57534E]">{bio}</p>}
+
+              {(homeArea || instagram) && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B665E]">
+                  {homeArea && <span>{homeArea}</span>}
+                  {instagram && (
+                    <span className="inline-flex items-center gap-0.5">
+                      <AtSign className="h-3 w-3" />
+                      {instagram.replace(/^@/, '')}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {profile.handle && (
+                <div className="mt-4 flex flex-col gap-2 border-t border-[#ECE9E2] pt-4">
+                  <Link
+                    href={`/h/${profile.handle}`}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3 text-xs font-medium text-white hover:bg-[#262626]"
+                  >
+                    Open public calendar
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleCopyPublicCalendar}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#E2DFD9] bg-white px-3 text-xs font-medium text-[#0A0A0A] hover:border-[#0A0A0A]"
+                  >
+                    {copiedPublicLink ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5 text-[#6B665E]" />
+                    )}
+                    {copiedPublicLink ? 'Copied' : 'Copy link for bio'}
+                  </button>
+                </div>
+              )}
             </div>
 
-            {bio && <p className="mt-3 text-xs leading-relaxed text-[#57534E]">{bio}</p>}
-
-            {(homeArea || instagram) && (
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B665E]">
-                {homeArea && <span>{homeArea}</span>}
-                {instagram && (
-                  <span className="inline-flex items-center gap-0.5">
-                    <AtSign className="h-3 w-3" />
-                    {instagram.replace(/^@/, '')}
+            {/* Stripe Connect Direct Payouts */}
+            <div className="rounded-xl border border-[#E8E5DF] bg-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-[#0A0A0A]">Direct payouts</p>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      stripeConnected
+                        ? 'bg-emerald-500'
+                        : stripePending
+                          ? 'bg-amber-500'
+                          : 'bg-[#D6D3CD]'
+                    }`}
+                  />
+                  <span
+                    className={
+                      stripeConnected
+                        ? 'text-emerald-800'
+                        : stripePending
+                          ? 'text-amber-800'
+                          : 'text-[#78736A]'
+                    }
+                  >
+                    {stripeConnected ? 'Active' : stripePending ? 'Pending' : 'Not set up'}
                   </span>
-                )}
+                </span>
               </div>
-            )}
-
-            {profile.handle && (
-              <div className="mt-4 flex flex-col gap-2 border-t border-[#ECE9E2] pt-4">
-                <Link
-                  href={`/h/${profile.handle}`}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3 text-xs font-medium text-white hover:bg-[#262626]"
-                >
-                  Open public calendar
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6B665E]">
+                {stripeConnected
+                  ? 'Paid ticket revenue transfers automatically to your Stripe bank account.'
+                  : 'Connect Stripe Express so paid session tickets settle straight to your bank.'}
+              </p>
+              <div className="mt-4 flex flex-col gap-2">
                 <button
                   type="button"
-                  onClick={handleCopyPublicCalendar}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#E2DFD9] bg-white px-3 text-xs font-medium text-[#0A0A0A] hover:border-[#0A0A0A]"
+                  disabled={stripeBusy}
+                  onClick={handleConnectStripe}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3 text-xs font-medium text-white transition-colors hover:bg-[#262626] disabled:opacity-50"
                 >
-                  {copiedPublicLink ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5 text-[#6B665E]" />
-                  )}
-                  {copiedPublicLink ? 'Copied' : 'Copy link for bio'}
+                  {stripeBusy
+                    ? 'Connecting…'
+                    : stripeConnected
+                      ? 'Open Stripe dashboard'
+                      : stripePending
+                        ? 'Resume Stripe setup'
+                        : 'Set up payouts'}
                 </button>
+                {stripePending && (
+                  <button
+                    type="button"
+                    disabled={stripeBusy}
+                    onClick={handleRefreshStripeStatus}
+                    className="inline-flex h-8 items-center justify-center rounded-lg border border-[#E2DFD9] bg-white px-3 text-xs font-medium text-[#57534E] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+                  >
+                    Refresh payout status
+                  </button>
+                )}
               </div>
-            )}
+            </div>
           </div>
         </div>
       )}

@@ -4043,10 +4043,12 @@ model Host {
   handle    String?  @unique @db.VarChar(60)
   bio       String?  @db.Text
   instagram String?  @db.VarChar(100)
-  homeArea  String?  @map("home_area") @db.VarChar(80)
-  phone     String?  @db.VarChar(40)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  homeArea             String?  @map("home_area") @db.VarChar(80)
+  phone                String?  @db.VarChar(40)
+  stripeAccountId      String?  @unique @map("stripe_account_id") @db.VarChar(120)
+  stripeChargesEnabled Boolean  @default(false) @map("stripe_charges_enabled")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
 
   events HostedEvent[]
 
@@ -4082,12 +4084,15 @@ model HostedEvent {
   priceCents              Int       @default(0) @map("price_cents") // 0 = free
   currency                String    @default("sgd") @db.VarChar(10)
   waiverText              String    @map("waiver_text") @db.Text
+  doorToken               String?   @unique @map("door_token") @db.VarChar(64)
+  reminder24hSentAt       DateTime? @map("reminder_24h_sent_at")
   status                  String    @default("PUBLISHED") @db.VarChar(20) // PUBLISHED | CANCELLED | ARCHIVED
   createdAt               DateTime  @default(now()) @map("created_at")
   updatedAt               DateTime  @updatedAt @map("updated_at")
 
   host              Host               @relation(fields: [hostId], references: [id], onDelete: Cascade)
   rsvps             EventRsvp[]
+  blasts            HostEventBlast[]
   directorySessions DirectorySession[]
 
   @@index([hostId, startsAt])
@@ -4110,11 +4115,15 @@ model EventRsvp {
   waiverSignedName        String?   @map("waiver_signed_name") @db.VarChar(160)
   waiverAcceptedAt        DateTime  @map("waiver_accepted_at")
   waiverVersion           String    @default("v1") @map("waiver_version") @db.VarChar(20)
+  waiverIp                String?   @map("waiver_ip") @db.VarChar(80)
+  waiverSnapshot          String?   @map("waiver_snapshot") @db.Text
   status                  String    @default("CONFIRMED") @db.VarChar(30) // CONFIRMED | PENDING_PAYMENT | WAITLISTED | OFFERED | EXPIRED | CANCELLED
   amountCents             Int       @default(0) @map("amount_cents")
   currency                String    @default("sgd") @db.VarChar(10)
   stripeCheckoutSessionId String?   @unique @map("stripe_checkout_session_id") @db.VarChar(255)
   stripePaymentIntentId   String?   @map("stripe_payment_intent_id") @db.VarChar(255)
+  stripeRefundId          String?   @map("stripe_refund_id") @db.VarChar(120)
+  refundedAt              DateTime? @map("refunded_at")
   expiresAt               DateTime? @map("expires_at")
   paidAt                  DateTime? @map("paid_at")
   promotedAt              DateTime? @map("promoted_at")
@@ -4130,6 +4139,21 @@ model EventRsvp {
   @@index([hostedEventId, groupLabel, status])
   @@index([hostedEventId, email])
   @@map("event_rsvps")
+}
+
+model HostEventBlast {
+  id             String   @id @default(cuid())
+  hostedEventId  String   @map("hosted_event_id")
+  subject        String   @db.VarChar(200)
+  body           String   @db.Text
+  audience       String   @default("confirmed") @db.VarChar(24) // confirmed | waitlist | all
+  recipientCount Int      @default(0) @map("recipient_count")
+  sentAt         DateTime @default(now()) @map("sent_at")
+
+  hostedEvent HostedEvent @relation(fields: [hostedEventId], references: [id], onDelete: Cascade)
+
+  @@index([hostedEventId, sentAt])
+  @@map("host_event_blasts")
 }
 
 // =====================================================

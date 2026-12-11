@@ -5,16 +5,21 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowUpRight,
+  Camera,
   Check,
   CloudRain,
   Copy,
   Download,
+  Image as ImageIcon,
+  KeyRound,
   MessageSquare,
   RefreshCw,
   ScanLine,
   Search,
+  Send,
   Sparkles,
   UserMinus,
+  UserPlus,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -24,6 +29,16 @@ import {
   type PublicHostedEventBeacon,
 } from '@/lib/hosted-events'
 import { buildWhatsAppBlastMessage } from '@/lib/sg-spots'
+import { QrScannerModal } from '@/components/host/QrScannerModal'
+
+export interface HostBlastItem {
+  id: string
+  subject: string
+  body: string
+  audience: string
+  recipientCount: number
+  sentAt: string
+}
 
 export interface RosterRsvpItem {
   id: string
@@ -61,6 +76,9 @@ interface EventRosterClientProps {
   priceCents: number
   groupLabels?: string[]
   publicPath: string
+  waiverText?: string
+  initialDoorToken?: string | null
+  initialBlasts?: HostBlastItem[]
   initialRsvps: RosterRsvpItem[]
   initialBeacon: PublicHostedEventBeacon | null
   justCreated?: boolean
@@ -82,6 +100,9 @@ export function EventRosterClient({
   priceCents,
   groupLabels = [],
   publicPath,
+  waiverText = '',
+  initialDoorToken = null,
+  initialBlasts = [],
   initialRsvps,
   initialBeacon,
   justCreated = false,
@@ -91,6 +112,29 @@ export function EventRosterClient({
   const [doorMode, setDoorMode] = useState(false)
   const [doorRemainingOnly, setDoorRemainingOnly] = useState(false)
   const [showCreatedBanner, setShowCreatedBanner] = useState(justCreated)
+  const [scannerOpen, setScannerOpen] = useState(false)
+
+  // Walk-in modal state
+  const [walkInOpen, setWalkInOpen] = useState(false)
+  const [walkInName, setWalkInName] = useState('')
+  const [walkInEmail, setWalkInEmail] = useState('')
+  const [walkInPhone, setWalkInPhone] = useState('')
+  const [walkInGroup, setWalkInGroup] = useState(groupLabels[0] ?? '')
+  const [walkInWaiver, setWalkInWaiver] = useState(false)
+  const [walkInBusy, setWalkInBusy] = useState(false)
+  const [walkInError, setWalkInError] = useState<string | null>(null)
+
+  // Pacer / Co-host door link state
+  const [doorToken, setDoorToken] = useState<string | null>(initialDoorToken)
+  const [doorLinkBusy, setDoorLinkBusy] = useState(false)
+  const [copiedDoorLink, setCopiedDoorLink] = useState(false)
+
+  // Email blast state
+  const [blasts, setBlasts] = useState<HostBlastItem[]>(initialBlasts)
+  const [blastAudience, setBlastAudience] = useState<'confirmed' | 'waitlist' | 'all'>('confirmed')
+  const [blastSubject, setBlastSubject] = useState('')
+  const [blastMessage, setBlastMessage] = useState('')
+  const [blastSending, setBlastSending] = useState(false)
 
   const [rsvps, setRsvps] = useState<RosterRsvpItem[]>(initialRsvps)
   const [query, setQuery] = useState('')
@@ -340,22 +384,24 @@ export function EventRosterClient({
       const data = (await response.json()) as {
         ok?: boolean
         error?: string
+        refunded?: boolean
         promoted?: Array<{ id: string; name: string; status: string }>
       }
       if (!response.ok) {
         throw new Error(data.error || 'Failed to release spot.')
       }
 
+      const refundNote = data.refunded ? ' · Stripe refund issued' : ''
       const promoted = data.promoted ?? []
       if (promoted.length > 0) {
         const first = promoted[0]
         toast.success(
           first.status === 'CONFIRMED'
-            ? `Released ${rsvp.name} · auto-confirmed ${first.name}`
-            : `Released ${rsvp.name} · sent 15m offer to ${first.name}`,
+            ? `Released ${rsvp.name}${refundNote} · auto-confirmed ${first.name}`
+            : `Released ${rsvp.name}${refundNote} · sent 15m offer to ${first.name}`,
         )
       } else {
-        toast.success(`Released ${rsvp.name}`)
+        toast.success(`Released ${rsvp.name}${refundNote}`)
       }
       router.refresh()
     } catch (err) {
@@ -400,6 +446,209 @@ export function EventRosterClient({
     setTimeout(() => setRefreshing(false), 600)
   }
 
+  async function handleScanTicketCode(ticketCode: string): Promise<{ ok: boolean; label: string }> {
+    const match = rsvps.find((r) => r.ticketCode.toUpperCase() === ticketCode.toUpperCase())
+    if (!match) {
+      const msg = `Ticket ${ticketCode} not found on this roster.`
+      toast.error(msg)
+      return { ok: false, label: msg }
+    }
+    if (match.status !== 'CONFIRMED') {
+      const msg = `${match.name} is ${match.status.toLowerCase()} (not confirmed).`
+      toast.error(msg)
+      return { ok: false, label: msg }
+    }
+    if (match.checkedInAt) {
+      const msg = `${match.name} already checked in${match.groupLabel ? ` (${match.groupLabel})` : ''}`
+      toast.success(msg)
+      return { ok: true, label: msg }
+    }
+
+    try {
+      const response = await fetch(`/api/host/events/${eventId}/rsvps/${match.id}/checkin`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ checkedIn: true }),
+      })
+      const data = (await response.json()) as {
+        ok?: boolean
+        checkedInAt?: string | null
+        error?: string
+      }
+      if (!response.ok) {
+        const msg = data.error || 'Failed to check in guest.'
+        toast.error(msg)
+        return { ok: false, label: msg }
+      }
+      setRsvps((prev) =>
+        prev.map((item) =>
+          item.id === match.id ? { ...item, checkedInAt: data.checkedInAt ?? new Date().toISOString() } : item,
+        ),
+      )
+      const label = `Checked in ${match.name}${match.groupLabel ? ` · ${match.groupLabel}` : ''}`
+      toast.success(label)
+      return { ok: true, label }
+    } catch {
+      const msg = 'Network error checking in guest.'
+      toast.error(msg)
+      return { ok: false, label: msg }
+    }
+  }
+
+  async function handleAddWalkIn(e: React.FormEvent) {
+    e.preventDefault()
+    setWalkInError(null)
+    if (!walkInName.trim() || !walkInEmail.trim()) {
+      setWalkInError('Enter guest name and email.')
+      return
+    }
+    if (!walkInWaiver) {
+      setWalkInError('Guest must accept the liability waiver.')
+      return
+    }
+
+    setWalkInBusy(true)
+    try {
+      const res = await fetch(`/api/host/events/${eventId}/walkin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: walkInName.trim(),
+          email: walkInEmail.trim(),
+          phone: walkInPhone.trim() || undefined,
+          groupLabel: walkInGroup.trim() || undefined,
+          waiverAccepted: true,
+        }),
+      })
+      const data = (await res.json()) as {
+        ok?: boolean
+        alreadyRegistered?: boolean
+        rsvp?: Omit<RosterRsvpItem, 'reliability'>
+        error?: string
+      }
+      if (!res.ok || !data.rsvp) {
+        setWalkInError(data.error || 'Could not register walk-in guest.')
+        return
+      }
+
+      const added: RosterRsvpItem = {
+        ...data.rsvp,
+        reliability: {
+          attendedCount: 0,
+          noShowCount: 0,
+          tier: 'first_timer',
+          badgeLabel: 'First-timer',
+        },
+      }
+      setRsvps((prev) => {
+        const exists = prev.some((r) => r.id === added.id)
+        return exists
+          ? prev.map((r) => (r.id === added.id ? { ...r, checkedInAt: added.checkedInAt } : r))
+          : [added, ...prev]
+      })
+      toast.success(
+        data.alreadyRegistered
+          ? `${added.name} was already on the roster — checked in!`
+          : `Added & checked in ${added.name}`,
+      )
+      setWalkInName('')
+      setWalkInEmail('')
+      setWalkInPhone('')
+      setWalkInWaiver(false)
+      setWalkInOpen(false)
+    } catch {
+      setWalkInError('Network error adding walk-in guest.')
+    } finally {
+      setWalkInBusy(false)
+    }
+  }
+
+  async function handleSendEmailBlast(e: React.FormEvent) {
+    e.preventDefault()
+    if (!blastSubject.trim() || !blastMessage.trim()) {
+      toast.error('Enter both a subject and message.')
+      return
+    }
+    setBlastSending(true)
+    try {
+      const res = await fetch(`/api/host/events/${eventId}/blast`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: blastSubject.trim(),
+          message: blastMessage.trim(),
+          audience: blastAudience,
+        }),
+      })
+      const data = (await res.json()) as {
+        ok?: boolean
+        sentCount?: number
+        totalRecipients?: number
+        blast?: HostBlastItem
+        error?: string
+      }
+      if (!res.ok || !data.blast) {
+        toast.error(data.error || 'Could not send email update.')
+        return
+      }
+      setBlasts((prev) => [data.blast!, ...prev])
+      setBlastSubject('')
+      setBlastMessage('')
+      toast.success(`Sent email update to ${data.sentCount ?? data.totalRecipients} guests`)
+    } catch {
+      toast.error('Network error sending email update.')
+    } finally {
+      setBlastSending(false)
+    }
+  }
+
+  async function handleGenerateOrCopyDoorLink(rotate = false) {
+    setDoorLinkBusy(true)
+    try {
+      let tokenToCopy = !rotate ? doorToken : null
+      if (!tokenToCopy) {
+        const res = await fetch(`/api/host/events/${eventId}/door-link`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rotate }),
+        })
+        const data = (await res.json()) as { ok?: boolean; doorToken?: string; error?: string }
+        if (!res.ok || !data.doorToken) {
+          toast.error(data.error || 'Could not create pacer door link.')
+          return
+        }
+        tokenToCopy = data.doorToken
+        setDoorToken(tokenToCopy)
+      }
+
+      const fullUrl =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/door/${tokenToCopy}`
+          : `/door/${tokenToCopy}`
+      await navigator.clipboard.writeText(fullUrl).catch(() => undefined)
+      setCopiedDoorLink(true)
+      toast.success(rotate ? 'Rotated & copied new door link' : 'Pacer door link copied')
+      setTimeout(() => setCopiedDoorLink(false), 2000)
+    } finally {
+      setDoorLinkBusy(false)
+    }
+  }
+
+  async function handleRevokeDoorLink() {
+    setDoorLinkBusy(true)
+    try {
+      const res = await fetch(`/api/host/events/${eventId}/door-link`, { method: 'DELETE' })
+      if (!res.ok) {
+        toast.error('Could not revoke door link.')
+        return
+      }
+      setDoorToken(null)
+      toast.success('Pacer door link revoked')
+    } finally {
+      setDoorLinkBusy(false)
+    }
+  }
+
   // RESY-STYLE 1-TAP DOOR CHECK-IN MODE
   if (doorMode) {
     const progressPct =
@@ -411,7 +660,7 @@ export function EventRosterClient({
       <div className="space-y-4">
         {/* High-contrast Door Header */}
         <div className="rounded-xl border border-[#0A0A0A] bg-[#0A0A0A] p-4 text-white">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs text-white/70">Door check-in</p>
               <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-[-0.02em]">
@@ -421,14 +670,32 @@ export function EventRosterClient({
                 </span>
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setDoorMode(false)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-medium text-white transition-colors hover:bg-white/20"
-            >
-              <X className="h-3.5 w-3.5" />
-              Exit door mode
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setWalkInOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-medium text-white transition-colors hover:bg-white/20"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Walk-in
+              </button>
+              <button
+                type="button"
+                onClick={() => setScannerOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:bg-white/90"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Scan QR
+              </button>
+              <button
+                type="button"
+                onClick={() => setDoorMode(false)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-medium text-white transition-colors hover:bg-white/20"
+              >
+                <X className="h-3.5 w-3.5" />
+                Exit
+              </button>
+            </div>
           </div>
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
             <div
@@ -563,6 +830,111 @@ export function EventRosterClient({
                 </button>
               )
             })}
+          </div>
+        )}
+
+        <QrScannerModal
+          open={scannerOpen}
+          onClose={() => setScannerOpen(false)}
+          onScanCode={handleScanTicketCode}
+        />
+
+        {walkInOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Add walk-in guest"
+          >
+            <form
+              onSubmit={handleAddWalkIn}
+              className="w-full max-w-md rounded-t-2xl border border-[#E8E5DF] bg-white p-5 shadow-2xl sm:rounded-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold text-[#0A0A0A]">Add walk-in guest</h2>
+                <button
+                  type="button"
+                  onClick={() => setWalkInOpen(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-[#6B665E] hover:bg-[#FAF9F6]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-[#6B665E]">
+                Registers guest, captures liability waiver, and checks them in immediately.
+              </p>
+
+              {walkInError && (
+                <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-900">
+                  {walkInError}
+                </p>
+              )}
+
+              <div className="mt-4 space-y-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Full name *"
+                  value={walkInName}
+                  onChange={(e) => setWalkInName(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <input
+                  type="email"
+                  required
+                  placeholder="Email address *"
+                  value={walkInEmail}
+                  onChange={(e) => setWalkInEmail(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <input
+                  type="tel"
+                  placeholder="Mobile (optional)"
+                  value={walkInPhone}
+                  onChange={(e) => setWalkInPhone(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
+                />
+                {availableGroups.length > 0 && (
+                  <select
+                    value={walkInGroup}
+                    onChange={(e) => setWalkInGroup(e.target.value)}
+                    className="h-10 w-full rounded-lg border border-[#E2DFD9] bg-white px-3 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
+                  >
+                    <option value="">Select pace / wave group</option>
+                    {availableGroups.map((label) => (
+                      <option key={label} value={label}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <div className="rounded-lg border border-[#E8E5DF] bg-[#FAF9F6] p-3">
+                  {waiverText && (
+                    <p className="max-h-20 overflow-y-auto text-[11px] leading-relaxed text-[#57534E]">
+                      {waiverText}
+                    </p>
+                  )}
+                  <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-medium text-[#0A0A0A]">
+                    <input
+                      type="checkbox"
+                      checked={walkInWaiver}
+                      onChange={(e) => setWalkInWaiver(e.target.checked)}
+                      className="h-4 w-4 rounded border-[#D6D3CD] accent-[#0A0A0A]"
+                    />
+                    Guest accepts the liability waiver
+                  </label>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={walkInBusy}
+                className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#0A0A0A] px-4 text-sm font-medium text-white hover:bg-[#262626] disabled:opacity-50"
+              >
+                {walkInBusy ? 'Checking in…' : 'Register & check in'}
+              </button>
+            </form>
           </div>
         )}
       </div>
@@ -1002,9 +1374,100 @@ export function EventRosterClient({
         </div>
       )}
 
-      {/* TAB 2: BROADCAST (Weather Beacon + WhatsApp/Telegram Blast) */}
+      {/* TAB 2: BROADCAST (Email Blast + Weather Beacon + WhatsApp/Telegram) */}
       {activeTab === 'broadcast' && (
         <div className="mt-5 space-y-4">
+          {/* 1-Click Email Blast to Attendees */}
+          <form
+            onSubmit={handleSendEmailBlast}
+            className="rounded-xl border border-[#E8E5DF] bg-white p-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#0A0A0A]">Email update to guests</h2>
+                <p className="mt-0.5 text-xs text-[#6B665E]">
+                  Sends straight to attendee inboxes with replies routed to your host email.
+                </p>
+              </div>
+              <div className="inline-flex rounded-lg border border-[#E8E5DF] bg-[#FAF9F6] p-0.5">
+                {(
+                  [
+                    { id: 'confirmed', label: `Confirmed (${stats.confirmedCount})` },
+                    { id: 'waitlist', label: `Waitlist (${stats.waitlistTabCount})` },
+                    {
+                      id: 'all',
+                      label: `All (${stats.confirmedCount + stats.waitlistTabCount})`,
+                    },
+                  ] as const
+                ).map((aud) => (
+                  <button
+                    key={aud.id}
+                    type="button"
+                    onClick={() => setBlastAudience(aud.id)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      blastAudience === aud.id
+                        ? 'bg-white text-[#0A0A0A] shadow-xs'
+                        : 'text-[#6B665E] hover:text-[#0A0A0A]'
+                    }`}
+                  >
+                    {aud.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              <input
+                type="text"
+                value={blastSubject}
+                onChange={(e) => setBlastSubject(e.target.value)}
+                maxLength={160}
+                placeholder="Subject (e.g. Rain update — bag drop moved under bridge)"
+                className="h-9 w-full rounded-lg border border-[#E2DFD9] bg-[#FAF9F6]/60 px-3 text-xs text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
+              />
+              <textarea
+                rows={3}
+                value={blastMessage}
+                onChange={(e) => setBlastMessage(e.target.value)}
+                maxLength={2000}
+                placeholder="Write your update for guests…"
+                className="w-full rounded-lg border border-[#E2DFD9] bg-[#FAF9F6]/60 p-3 text-xs leading-relaxed text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
+              />
+              <div className="flex items-center justify-end">
+                <button
+                  type="submit"
+                  disabled={blastSending || !blastSubject.trim() || !blastMessage.trim()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#262626] disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  {blastSending ? 'Sending…' : 'Send email update'}
+                </button>
+              </div>
+            </div>
+
+            {blasts.length > 0 && (
+              <div className="mt-4 border-t border-[#ECE9E2] pt-3.5">
+                <p className="text-[11px] font-medium text-[#78736A]">Sent updates</p>
+                <div className="mt-2 divide-y divide-[#ECE9E2] rounded-lg border border-[#ECE9E2] bg-[#FAF9F6]/50">
+                  {blasts.map((b) => (
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-[#0A0A0A]">{b.subject}</p>
+                        <p className="truncate text-[11px] text-[#6B665E]">{b.body}</p>
+                      </div>
+                      <span className="shrink-0 font-mono text-[11px] text-[#78736A]">
+                        {b.recipientCount} sent
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </form>
+
           <div className="rounded-xl border border-[#E8E5DF] bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1126,10 +1589,90 @@ export function EventRosterClient({
 
           <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
+              <p className="text-sm font-semibold text-[#0A0A0A]">IG Story share card (9:16)</p>
+              <p className="mt-0.5 text-xs text-[#6B665E]">
+                Auto-rendered vertical poster with your theme and live remaining spot count.
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <a
+                href={`/api/events/${slug}/story`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2DFD9] bg-white px-3 text-xs font-medium text-[#0A0A0A] hover:border-[#0A0A0A]"
+              >
+                <ImageIcon className="h-3.5 w-3.5 text-[#6B665E]" />
+                Preview
+              </a>
+              <a
+                href={`/api/events/${slug}/story?download=1`}
+                download={`${slug}-story.png`}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3 text-xs font-medium text-white hover:bg-[#262626]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download PNG
+              </a>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[#0A0A0A]">
+                Pacer / co-host door check-in link
+              </p>
+              <p className="mt-0.5 text-xs text-[#6B665E]">
+                {doorToken
+                  ? 'Active — anyone with this link can scan QR passes and check guests in (no edit access).'
+                  : 'Generate a scoped check-in link to share with pacers or co-hosts — no login needed.'}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={doorLinkBusy}
+                onClick={() => handleGenerateOrCopyDoorLink(false)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3 text-xs font-medium text-white hover:bg-[#262626] disabled:opacity-50"
+              >
+                {copiedDoorLink ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <KeyRound className="h-3.5 w-3.5" />
+                )}
+                {copiedDoorLink
+                  ? 'Copied'
+                  : doorToken
+                    ? 'Copy door link'
+                    : 'Create & copy link'}
+              </button>
+              {doorToken && (
+                <>
+                  <button
+                    type="button"
+                    disabled={doorLinkBusy}
+                    onClick={() => handleGenerateOrCopyDoorLink(true)}
+                    className="inline-flex h-8 items-center rounded-lg border border-[#E2DFD9] bg-white px-2.5 text-xs font-medium text-[#57534E] hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-50"
+                  >
+                    Rotate
+                  </button>
+                  <button
+                    type="button"
+                    disabled={doorLinkBusy}
+                    onClick={handleRevokeDoorLink}
+                    className="inline-flex h-8 items-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Revoke
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
               <p className="text-sm font-semibold text-[#0A0A0A]">Attendee roster CSV</p>
               <p className="mt-0.5 text-xs text-[#6B665E]">
-                Includes ticket codes, pace groups, digital waiver signatures, ICE contacts, and
-                check-in timestamps.
+                Includes ticket codes, pace groups, digital waiver signatures &amp; IPs, ICE
+                contacts, refunds, and check-in timestamps.
               </p>
             </div>
             <a

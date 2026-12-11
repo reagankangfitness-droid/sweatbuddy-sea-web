@@ -13,6 +13,7 @@ import {
   reconcileAndBackfillEvent,
 } from '@/lib/hosted-event-waitlist'
 import { sendHostedEventTicketEmail } from '@/lib/event-ticket-email'
+import { computePlatformFeeCents } from '@/lib/host-ops'
 
 export const runtime = 'nodejs'
 
@@ -35,7 +36,14 @@ export async function POST(
     const event = await tx.hostedEvent.findUnique({
       where: { id: locked[0].id },
       include: {
-        host: { select: { name: true, clubName: true } },
+        host: {
+          select: {
+            name: true,
+            clubName: true,
+            stripeAccountId: true,
+            stripeChargesEnabled: true,
+          },
+        },
       },
     })
     if (!event || event.status !== 'PUBLISHED') {
@@ -145,10 +153,25 @@ export async function POST(
       txResult.event.endsAt,
     )
 
+    const useConnect = Boolean(
+      txResult.event.host.stripeAccountId && txResult.event.host.stripeChargesEnabled,
+    )
+    const feeCents = useConnect ? computePlatformFeeCents(txResult.event.priceCents) : 0
+
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: 'payment',
       payment_method_types: ['card', 'paynow'],
       customer_email: txResult.rsvp.email,
+      ...(useConnect && txResult.event.host.stripeAccountId
+        ? {
+            payment_intent_data: {
+              transfer_data: {
+                destination: txResult.event.host.stripeAccountId,
+              },
+              ...(feeCents > 0 ? { application_fee_amount: feeCents } : {}),
+            },
+          }
+        : {}),
       line_items: [
         {
           quantity: 1,

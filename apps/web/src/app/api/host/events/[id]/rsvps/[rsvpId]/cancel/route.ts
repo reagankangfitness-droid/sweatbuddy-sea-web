@@ -7,6 +7,7 @@ import {
   notifyPromotedAttendees,
   promoteWaitlistInTx,
 } from '@/lib/hosted-event-waitlist'
+import { issueRsvpStripeRefund } from '@/lib/stripe-refunds'
 
 export const runtime = 'nodejs'
 
@@ -20,6 +21,8 @@ export async function POST(
   }
 
   const { id, rsvpId } = await context.params
+  const rawBody = (await request.json().catch(() => null)) as { refund?: boolean } | null
+  const shouldRefund = rawBody?.refund !== false
   const now = new Date()
 
   const result = await prisma.$transaction(async (tx) => {
@@ -51,6 +54,19 @@ export async function POST(
       return { ok: true as const, event, promoted: [], cancelledId: rsvp.id }
     }
 
+    const refundTarget =
+      shouldRefund &&
+      rsvp.status === 'CONFIRMED' &&
+      rsvp.amountCents > 0 &&
+      rsvp.stripePaymentIntentId
+        ? {
+            rsvpId: rsvp.id,
+            amountCents: rsvp.amountCents,
+            stripePaymentIntentId: rsvp.stripePaymentIntentId,
+            existingRefundId: rsvp.stripeRefundId,
+          }
+        : null
+
     await tx.eventRsvp.update({
       where: { id: rsvp.id },
       data: {
@@ -69,6 +85,7 @@ export async function POST(
       event,
       promoted,
       cancelledId: rsvp.id,
+      refundTarget,
     }
   })
 
@@ -76,11 +93,19 @@ export async function POST(
     return NextResponse.json({ error: result.error }, { status: result.status })
   }
 
+  const refundOutcome =
+    'refundTarget' in result && result.refundTarget
+      ? await issueRsvpStripeRefund(result.refundTarget)
+      : { attempted: false, refunded: false, refundId: null }
+
   notifyPromotedAttendees(result.event, result.promoted, getAppBaseUrl(request.url))
 
   return NextResponse.json({
     ok: true,
     cancelledId: result.cancelledId,
+    refunded: refundOutcome.refunded,
+    refundId: refundOutcome.refundId,
+    refundError: refundOutcome.error ?? null,
     promoted: result.promoted.map((p) => ({
       id: p.id,
       name: p.name,

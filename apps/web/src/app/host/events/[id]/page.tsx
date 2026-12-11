@@ -75,7 +75,7 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
   // Expire any stale unpaid holds/offers and auto-promote waitlisted guests before loading roster
   await reconcileAndBackfillEvent(event.id, getAppBaseUrl())
 
-  const [rsvps, latestBeacon, pastHostRsvps] = await Promise.all([
+  const [rsvps, latestBeacon, pastHostRsvps, recentBlasts] = await Promise.all([
     prisma.eventRsvp.findMany({
       where: { hostedEventId: event.id },
       orderBy: [{ createdAt: 'desc' }],
@@ -98,6 +98,13 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
           hostedEvent: { select: { startsAt: true } },
         },
         take: 2500,
+      })
+      .catch(() => []),
+    prisma.hostEventBlast
+      .findMany({
+        where: { hostedEventId: event.id },
+        orderBy: { sentAt: 'desc' },
+        take: 10,
       })
       .catch(() => []),
   ])
@@ -226,6 +233,16 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
           priceCents={event.priceCents}
           groupLabels={groupBuckets.map((b) => b.label)}
           publicPath={`/e/${event.slug}`}
+          waiverText={event.waiverText}
+          initialDoorToken={event.doorToken}
+          initialBlasts={recentBlasts.map((b) => ({
+            id: b.id,
+            subject: b.subject,
+            body: b.body,
+            audience: b.audience,
+            recipientCount: b.recipientCount,
+            sentAt: b.sentAt.toISOString(),
+          }))}
           initialRsvps={serializedRsvps}
           initialBeacon={latestBeacon}
           justCreated={query.created === '1'}

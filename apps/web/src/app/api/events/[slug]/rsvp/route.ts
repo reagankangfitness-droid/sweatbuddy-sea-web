@@ -20,6 +20,7 @@ import {
   sendHostedEventTicketEmail,
   sendWaitlistJoinedEmail,
 } from '@/lib/event-ticket-email'
+import { computePlatformFeeCents, extractClientIp } from '@/lib/host-ops'
 
 const rsvpSchema = z.object({
   name: z.string().trim().min(2, 'Please enter your name.').max(160),
@@ -72,6 +73,7 @@ export async function POST(
     } = parsed.data
     const email = parsed.data.email.toLowerCase()
     const waiverSignedName = rawWaiverSignedName?.trim() || name
+    const waiverIp = extractClientIp(request)
     const emergencyContactName = rawIceName?.trim() || null
     const emergencyContactPhone = rawIcePhone?.trim() || null
     const now = new Date()
@@ -88,7 +90,14 @@ export async function POST(
       const event = await tx.hostedEvent.findUnique({
         where: { id: locked[0].id },
         include: {
-          host: { select: { name: true, clubName: true } },
+          host: {
+            select: {
+              name: true,
+              clubName: true,
+              stripeAccountId: true,
+              stripeChargesEnabled: true,
+            },
+          },
         },
       })
 
@@ -247,6 +256,8 @@ export async function POST(
             waiverSignedName,
             waiverAcceptedAt: now,
             waiverVersion: 'v1',
+            waiverIp,
+            waiverSnapshot: event.waiverText,
             status: 'WAITLISTED',
             amountCents: event.priceCents,
             currency: event.currency || 'sgd',
@@ -300,6 +311,8 @@ export async function POST(
           waiverSignedName,
           waiverAcceptedAt: now,
           waiverVersion: 'v1',
+          waiverIp,
+          waiverSnapshot: event.waiverText,
           status: isPaid ? 'PENDING_PAYMENT' : 'CONFIRMED',
           amountCents: event.priceCents,
           currency: event.currency || 'sgd',
@@ -416,10 +429,25 @@ export async function POST(
         txResult.event.endsAt,
       )
 
+      const useConnect = Boolean(
+        txResult.event.host.stripeAccountId && txResult.event.host.stripeChargesEnabled,
+      )
+      const feeCents = useConnect ? computePlatformFeeCents(txResult.event.priceCents) : 0
+
       const checkoutSession = await stripe.checkout.sessions.create({
         mode: 'payment',
         payment_method_types: ['card', 'paynow'],
         customer_email: email,
+        ...(useConnect && txResult.event.host.stripeAccountId
+          ? {
+              payment_intent_data: {
+                transfer_data: {
+                  destination: txResult.event.host.stripeAccountId,
+                },
+                ...(feeCents > 0 ? { application_fee_amount: feeCents } : {}),
+              },
+            }
+          : {}),
         line_items: [
           {
             quantity: 1,

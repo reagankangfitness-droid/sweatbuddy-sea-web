@@ -172,3 +172,120 @@ export async function sendWaitlistOfferEmail(input: {
     console.warn('[waitlist-email] failed to send offer email:', result.error)
   }
 }
+
+export async function sendEventReminder24hEmail(input: {
+  to: string
+  attendeeName: string
+  eventTitle: string
+  hostName: string
+  startsAt: Date
+  endsAt?: Date | null
+  locationName: string
+  locationUrl?: string | null
+  groupLabel?: string | null
+  ticketCode: string
+  ticketUrl: string
+}): Promise<boolean> {
+  if (!process.env.RESEND_API_KEY) return false
+
+  const { dateLabel, timeLabel } = formatSgEventDateTime(input.startsAt, input.endsAt)
+  const mapsUrl =
+    input.locationUrl ||
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(input.locationName)}`
+
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#0A0A0A;background:#FFFFFF;">
+      <p style="font-size:11px;font-family:monospace;letter-spacing:0.12em;text-transform:uppercase;color:#737373;margin:0 0 8px;">See you soon · 24h Reminder</p>
+      <h1 style="font-size:22px;font-weight:600;letter-spacing:-0.02em;margin:0 0 6px;">${escapeHtml(input.eventTitle)}</h1>
+      <p style="font-size:14px;color:#525252;margin:0 0 18px;">Hosted by ${escapeHtml(input.hostName)}</p>
+
+      <div style="border:1px solid #E8E5DF;border-radius:14px;padding:16px;background:#FAF9F6;margin-bottom:20px;">
+        <p style="margin:0 0 4px;font-size:14px;font-weight:600;">${escapeHtml(dateLabel)} · ${escapeHtml(timeLabel)}</p>
+        <p style="margin:0 0 6px;font-size:14px;color:#404040;">${escapeHtml(input.locationName)}</p>
+        ${input.groupLabel ? `<p style="margin:0 0 6px;font-size:12px;color:#525252;">Group: <strong>${escapeHtml(input.groupLabel)}</strong></p>` : ''}
+        <p style="margin:0;font-size:12px;font-family:monospace;color:#737373;">Ticket: ${escapeHtml(input.ticketCode)}</p>
+      </div>
+
+      <p style="margin:0 0 14px;">
+        <a href="${escapeHtml(input.ticketUrl)}" style="display:inline-block;background:#0A0A0A;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:10px;">
+          Open QR pass
+        </a>
+        &nbsp;
+        <a href="${escapeHtml(mapsUrl)}" style="display:inline-block;border:1px solid #E2DFD9;color:#0A0A0A;text-decoration:none;font-size:13px;font-weight:500;padding:10px 16px;border-radius:10px;">
+          Directions
+        </a>
+      </p>
+      <p style="margin:0;font-size:12px;color:#6B665E;line-height:1.5;">
+        Can&apos;t make it? Open your pass above to release your spot in 1 tap so someone on the waitlist can take it.
+      </p>
+    </div>
+  `
+
+  const result = await sendEmail({
+    to: input.to,
+    subject: `Reminder: ${input.eventTitle} (${dateLabel}, ${timeLabel})`,
+    html,
+    text: `Hi ${input.attendeeName}, reminder for ${input.eventTitle} on ${dateLabel} at ${timeLabel} (${input.locationName}). Open your QR pass or release your spot: ${input.ticketUrl}`,
+  })
+
+  if (!result.success) {
+    console.warn('[reminder-email] failed to send:', result.error)
+  }
+  return result.success
+}
+
+export async function sendHostBlastEmail(input: {
+  to: string
+  attendeeName: string
+  hostName: string
+  replyToEmail: string
+  eventTitle: string
+  startsAt: Date
+  endsAt?: Date | null
+  locationName: string
+  subject: string
+  message: string
+  eventUrl: string
+}): Promise<boolean> {
+  if (!process.env.RESEND_API_KEY) return false
+
+  const { dateLabel, timeLabel } = formatSgEventDateTime(input.startsAt, input.endsAt)
+  const formattedBody = escapeHtml(input.message).replace(/\r?\n/g, '<br />')
+
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#0A0A0A;background:#FFFFFF;">
+      <p style="font-size:11px;font-family:monospace;letter-spacing:0.12em;text-transform:uppercase;color:#737373;margin:0 0 8px;">Update from ${escapeHtml(input.hostName)}</p>
+      <h1 style="font-size:20px;font-weight:600;letter-spacing:-0.02em;margin:0 0 14px;">${escapeHtml(input.subject)}</h1>
+
+      <div style="border-left:3px solid #0A0A0A;padding:4px 0 4px 14px;margin:0 0 20px;font-size:14px;line-height:1.6;color:#262626;">
+        ${formattedBody}
+      </div>
+
+      <div style="border:1px solid #E8E5DF;border-radius:12px;padding:14px;background:#FAF9F6;margin-bottom:18px;font-size:12px;color:#525252;">
+        <strong style="color:#0A0A0A;">${escapeHtml(input.eventTitle)}</strong><br />
+        ${escapeHtml(dateLabel)} · ${escapeHtml(timeLabel)}<br />
+        ${escapeHtml(input.locationName)}
+      </div>
+
+      <a href="${escapeHtml(input.eventUrl)}" style="display:inline-block;background:#0A0A0A;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:600;padding:10px 18px;border-radius:10px;">
+        View event page
+      </a>
+      <p style="margin:14px 0 0;font-size:11px;color:#78736A;">
+        Reply directly to this email to message ${escapeHtml(input.hostName)}.
+      </p>
+    </div>
+  `
+
+  const result = await sendEmail({
+    to: input.to,
+    replyTo: input.replyToEmail,
+    subject: `[${input.eventTitle}] ${input.subject}`,
+    html,
+    text: `Update from ${input.hostName} for ${input.eventTitle} (${dateLabel}, ${timeLabel}):\n\n${input.message}\n\nEvent details: ${input.eventUrl}`,
+  })
+
+  if (!result.success) {
+    console.warn('[host-blast] failed to send:', result.error)
+  }
+  return result.success
+}

@@ -105,6 +105,12 @@ export function TicketQrCard({
       }
       if (isWaitlisted) {
         toast.success('Removed from waitlist')
+      } else if (data.refunded) {
+        toast.success(
+          data.promotedCount > 0
+            ? 'Spot released · full refund issued & waitlist notified'
+            : 'Spot released · full refund issued to your original payment method',
+        )
       } else if (data.promotedCount > 0) {
         toast.success('Spot released — next person on the waitlist has been notified!')
       } else {

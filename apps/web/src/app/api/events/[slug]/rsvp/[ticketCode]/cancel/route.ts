@@ -6,6 +6,7 @@ import {
   notifyPromotedAttendees,
   promoteWaitlistInTx,
 } from '@/lib/hosted-event-waitlist'
+import { issueRsvpStripeRefund } from '@/lib/stripe-refunds'
 
 export const runtime = 'nodejs'
 
@@ -66,6 +67,12 @@ export async function POST(
       }
     }
 
+    const shouldAutoRefund =
+      !cutoff.isPastCutoff &&
+      rsvp.status === 'CONFIRMED' &&
+      rsvp.amountCents > 0 &&
+      Boolean(rsvp.stripePaymentIntentId)
+
     await tx.eventRsvp.update({
       where: { id: rsvp.id },
       data: {
@@ -85,12 +92,25 @@ export async function POST(
       rsvpStatus: 'CANCELLED',
       event,
       promoted,
+      refundTarget: shouldAutoRefund
+        ? {
+            rsvpId: rsvp.id,
+            amountCents: rsvp.amountCents,
+            stripePaymentIntentId: rsvp.stripePaymentIntentId,
+            existingRefundId: rsvp.stripeRefundId,
+          }
+        : null,
     }
   })
 
   if ('error' in result) {
     return NextResponse.json({ error: result.error }, { status: result.httpStatus })
   }
+
+  const refundOutcome =
+    'refundTarget' in result && result.refundTarget
+      ? await issueRsvpStripeRefund(result.refundTarget)
+      : { attempted: false, refunded: false, refundId: null }
 
   const baseUrl = getAppBaseUrl(request.url)
   notifyPromotedAttendees(result.event, result.promoted, baseUrl)
@@ -101,5 +121,8 @@ export async function POST(
     lateCancel: 'lateCancel' in result ? result.lateCancel : false,
     status: result.rsvpStatus,
     promotedCount: result.promoted.length,
+    refunded: refundOutcome.refunded,
+    refundId: refundOutcome.refundId,
+    refundError: refundOutcome.error ?? null,
   })
 }

@@ -49,8 +49,8 @@ export function DuplicateEventButton({
       type="button"
       disabled={busy}
       onClick={handleDuplicate}
-      className={`inline-flex items-center gap-1.5 rounded-full border border-black/15 bg-white font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] disabled:opacity-60 ${
-        compact ? 'h-9 px-3 text-xs' : 'h-10 px-4 text-xs'
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD9] bg-white font-medium text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] disabled:opacity-60 ${
+        compact ? 'h-8 px-2.5 text-xs' : 'h-9 px-3 text-xs'
       }`}
     >
       <CopyPlus className="h-3.5 w-3.5" />

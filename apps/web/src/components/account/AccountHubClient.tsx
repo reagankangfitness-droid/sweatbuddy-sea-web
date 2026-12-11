@@ -6,20 +6,14 @@ import { useRouter } from 'next/navigation'
 import {
   ArrowUpRight,
   AtSign,
-  Calendar,
   Check,
   Copy,
   ExternalLink,
-  MapPin,
   Pencil,
   Plus,
   QrCode,
-  Sparkles,
-  Ticket,
-  User,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { getCategoryLabel } from '@/lib/directory-constants'
 import { formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
 import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { DuplicateEventButton } from '@/components/host/DuplicateEventButton'
@@ -106,7 +100,6 @@ export function AccountHubClient({
   const [tab, setTab] = useState<'going' | 'hosting' | 'profile'>(initialTab)
   const [profile, setProfile] = useState<AccountProfileData>(initialProfile)
 
-  // Profile form state
   const [name, setName] = useState(initialProfile.name ?? '')
   const [clubName, setClubName] = useState(initialProfile.clubName ?? '')
   const [handle, setHandle] = useState(initialProfile.handle ?? '')
@@ -117,6 +110,7 @@ export function AccountHubClient({
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileError, setProfileError] = useState<string | null>(null)
   const [copiedPublicLink, setCopiedPublicLink] = useState(false)
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null)
 
   const [nowMs] = useState(() => Date.now())
   const upcomingTickets = tickets.filter(
@@ -124,6 +118,13 @@ export function AccountHubClient({
   )
   const pastTickets = tickets.filter(
     (t) => new Date(t.event.startsAt).getTime() < nowMs - 3 * 60 * 60 * 1000,
+  )
+
+  const upcomingHosted = hostedEvents.filter(
+    (e) => new Date(e.startsAt).getTime() >= nowMs - 3 * 60 * 60 * 1000,
+  )
+  const pastHosted = hostedEvents.filter(
+    (e) => new Date(e.startsAt).getTime() < nowMs - 3 * 60 * 60 * 1000,
   )
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -156,7 +157,7 @@ export function AccountHubClient({
       setProfile(data.account)
       setHandle(data.account.handle ?? '')
       setInstagram(data.account.instagram ?? '')
-      toast.success('Profile updated!')
+      toast.success('Profile updated')
       router.refresh()
     } catch {
       setProfileError('Network error while saving profile.')
@@ -174,8 +175,21 @@ export function AccountHubClient({
     try {
       await navigator.clipboard.writeText(url)
       setCopiedPublicLink(true)
-      toast.success('Public host calendar link copied!')
-      setTimeout(() => setCopiedPublicLink(false), 2000)
+      toast.success('Public link copied')
+      setTimeout(() => setCopiedPublicLink(false), 1800)
+    } catch {
+      toast.error('Could not copy automatically.')
+    }
+  }
+
+  async function handleCopyEventLink(slug: string) {
+    const url =
+      typeof window !== 'undefined' ? `${window.location.origin}/e/${slug}` : `/e/${slug}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopiedSlug(slug)
+      toast.success('Event link copied')
+      setTimeout(() => setCopiedSlug(null), 1800)
     } catch {
       toast.error('Could not copy automatically.')
     }
@@ -185,27 +199,30 @@ export function AccountHubClient({
   const initials = displayName.trim().slice(0, 2).toUpperCase() || 'SB'
 
   return (
-    <div className="space-y-8">
-      {/* Unified Profile Header */}
-      <div className="flex flex-col gap-5 border-b border-black/10 pb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0A0A0A] text-lg font-bold tracking-tight text-white">
+    <div>
+      {/* Quiet Editorial Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0A0A0A] text-sm font-semibold tracking-tight text-white">
             {initials}
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
+            <h1 className="truncate text-xl font-semibold tracking-[-0.025em] text-[#0A0A0A] sm:text-2xl">
               {displayName}
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#525252]">
-              <span className="font-mono">{profile.email}</span>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#6B665E]">
+              <span>{profile.email}</span>
               {profile.handle && (
-                <Link
-                  href={`/h/${profile.handle}`}
-                  className="inline-flex items-center gap-1 font-semibold text-[#0A0A0A] underline underline-offset-4"
-                >
-                  /h/{profile.handle}
-                  <ArrowUpRight className="h-3 w-3" />
-                </Link>
+                <>
+                  <span>·</span>
+                  <Link
+                    href={`/h/${profile.handle}`}
+                    className="inline-flex items-center gap-0.5 font-mono text-[#0A0A0A] hover:underline underline-offset-4"
+                  >
+                    /h/{profile.handle}
+                    <ArrowUpRight className="h-3 w-3" />
+                  </Link>
+                </>
               )}
             </div>
           </div>
@@ -214,79 +231,81 @@ export function AccountHubClient({
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/host/new"
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#262626]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#262626]"
           >
-            <Plus className="h-4 w-4" />
-            Create event
+            <Plus className="h-3.5 w-3.5" />
+            New event
           </Link>
           {profile.handle && (
             <button
               type="button"
               onClick={handleCopyPublicCalendar}
-              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2DFD9] bg-white px-3 text-xs font-medium text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
             >
               {copiedPublicLink ? (
                 <Check className="h-3.5 w-3.5 text-emerald-600" />
               ) : (
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="h-3.5 w-3.5 text-[#6B665E]" />
               )}
-              {copiedPublicLink ? 'Copied link' : 'Share /h/ link'}
+              {copiedPublicLink ? 'Copied' : 'Share /h/'}
             </button>
           )}
           <HostSignOutButton />
         </div>
       </div>
 
-      {/* 3-Tab Switcher (Luma-Style) */}
-      <div className="inline-flex rounded-full border border-black/10 bg-[#F6F6F5] p-1">
+      {/* Luma-Style Underline Tab Bar */}
+      <div className="mt-7 flex items-center gap-6 border-b border-[#E8E5DF]">
         {(
           [
-            { id: 'going', label: `My Passes (${upcomingTickets.length})`, icon: Ticket },
-            { id: 'hosting', label: `Hosting (${hostedEvents.length})`, icon: Calendar },
-            { id: 'profile', label: 'Profile & Bio', icon: User },
+            { id: 'going', label: 'Passes', count: upcomingTickets.length },
+            { id: 'hosting', label: 'Hosting', count: hostedEvents.length },
+            { id: 'profile', label: 'Profile', count: null },
           ] as const
         ).map((item) => {
-          const Icon = item.icon
           const active = tab === item.id
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                active
-                  ? 'bg-[#0A0A0A] text-white'
-                  : 'text-[#525252] hover:text-[#0A0A0A]'
+              className={`relative pb-3 text-sm font-medium transition-colors ${
+                active ? 'text-[#0A0A0A]' : 'text-[#78736A] hover:text-[#0A0A0A]'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
-              {item.label}
+              <span>{item.label}</span>
+              {item.count !== null && (
+                <span className="ml-1.5 font-mono text-xs tabular-nums text-[#8A847A]">
+                  {item.count}
+                </span>
+              )}
+              {active && (
+                <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-[#0A0A0A]" />
+              )}
             </button>
           )
         })}
       </div>
 
-      {/* TAB 1: GOING / MY PASSES */}
+      {/* TAB 1: PASSES */}
       {tab === 'going' && (
-        <div className="space-y-6">
+        <div className="mt-6 space-y-6">
           {upcomingTickets.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-black/15 bg-[#F6F6F5]/60 px-6 py-12 text-center">
-              <p className="text-base font-semibold text-[#0A0A0A]">No upcoming QR passes yet</p>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-[#525252]">
-                Any SweatBuddies session you RSVP to with{' '}
-                <span className="font-mono text-[#0A0A0A]">{profile.email}</span> automatically
-                shows up here with 1-tap QR access.
+            <div className="rounded-xl border border-dashed border-[#DFDCD5] bg-white/60 px-6 py-12 text-center">
+              <p className="text-sm font-medium text-[#0A0A0A]">No upcoming passes</p>
+              <p className="mx-auto mt-1 max-w-sm text-xs text-[#6B665E]">
+                Sessions you RSVP to with {profile.email} will show up here with instant QR entry.
               </p>
               <Link
                 href="/"
-                className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:bg-[#262626]"
+                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-4 text-xs font-medium text-white hover:bg-[#262626]"
               >
-                Explore Live Singapore Map
+                Explore Live Map
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           ) : (
-            <div className="space-y-3.5">
+            <div className="divide-y divide-[#ECE9E2] overflow-hidden rounded-xl border border-[#E8E5DF] bg-white">
               {upcomingTickets.map((item) => {
                 const { dateLabel, timeLabel } = formatSgEventDateTime(
                   item.event.startsAt,
@@ -299,10 +318,10 @@ export function AccountHubClient({
                 return (
                   <div
                     key={item.id}
-                    className="flex flex-col gap-4 rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-black/25 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAF9F6]/60 sm:flex-row sm:items-center sm:justify-between sm:px-5"
                   >
-                    <div className="flex min-w-0 items-start gap-4">
-                      <div className="hidden h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-[#F6F6F5] sm:block">
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[#E8E5DF] bg-[#F5F3EE]">
                         <EventCoverVisual
                           coverImage={item.event.coverImage}
                           title={item.event.title}
@@ -311,69 +330,70 @@ export function AccountHubClient({
                         />
                       </div>
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
-                              isConfirmed
-                                ? 'bg-emerald-50 text-emerald-800'
-                                : isOffered
-                                  ? 'bg-amber-100 text-amber-950'
-                                  : 'bg-[#F6F6F5] text-[#404040]'
-                            }`}
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/e/${item.event.slug}`}
+                            className="truncate text-sm font-semibold text-[#0A0A0A] hover:underline underline-offset-4"
                           >
-                            {isConfirmed
-                              ? 'Confirmed'
-                              : isOffered
-                                ? 'Spot Offered · Claim Now'
-                                : isWaitlisted
-                                  ? 'Waitlisted'
-                                  : item.status}
+                            {item.event.title}
+                          </Link>
+                          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                isConfirmed
+                                  ? 'bg-emerald-500'
+                                  : isOffered
+                                    ? 'bg-amber-500'
+                                    : 'bg-[#A8A29E]'
+                              }`}
+                            />
+                            <span
+                              className={
+                                isConfirmed
+                                  ? 'text-emerald-800'
+                                  : isOffered
+                                    ? 'text-amber-800'
+                                    : 'text-[#6B665E]'
+                              }
+                            >
+                              {isConfirmed
+                                ? item.checkedInAt
+                                  ? 'Checked in'
+                                  : 'Confirmed'
+                                : isOffered
+                                  ? 'Spot offered'
+                                  : isWaitlisted
+                                    ? 'Waitlist'
+                                    : 'Pending'}
+                            </span>
                           </span>
-                          <span className="font-mono text-[11px] text-[#737373]">
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-[#6B665E]">
+                          {dateLabel} · {timeLabel} · {item.event.locationName}
+                          <span className="ml-2 font-mono text-[11px] text-[#8A847A]">
                             {item.ticketCode}
                           </span>
-                          {item.goingSolo && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F5] px-2 py-0.5 text-[10px] font-semibold text-[#404040]">
-                              <Sparkles className="h-2.5 w-2.5" />
-                              Going solo
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="mt-1.5 text-base font-semibold text-[#0A0A0A]">
-                          {item.event.title}
-                        </h3>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#525252]">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5 text-[#737373]" />
-                            {dateLabel} · {timeLabel}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-[#737373]" />
-                            {item.event.locationName}
-                          </span>
-                        </div>
+                        </p>
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <Link
-                        href={`/e/${item.event.slug}/ticket/${item.ticketCode}`}
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors ${
-                          isOffered
-                            ? 'bg-amber-500 text-white hover:bg-amber-600'
-                            : 'bg-[#0A0A0A] text-white hover:bg-[#262626]'
-                        }`}
-                      >
-                        <QrCode className="h-3.5 w-3.5" />
-                        {isOffered ? 'Claim Spot' : isConfirmed ? 'Open QR Pass' : 'View Status'}
-                      </Link>
-                      <Link
-                        href={`/e/${item.event.slug}`}
-                        className="inline-flex h-9 items-center gap-1 rounded-full border border-black/15 bg-white px-3.5 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
-                      >
-                        Event page
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
+                    <div className="flex shrink-0 items-center gap-2 sm:pl-4">
+                      {isOffered ? (
+                        <Link
+                          href={`/e/${item.event.slug}/ticket/${item.ticketCode}`}
+                          className="inline-flex h-8 items-center rounded-lg bg-amber-600 px-3 text-xs font-medium text-white hover:bg-amber-700"
+                        >
+                          Claim spot
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/e/${item.event.slug}/ticket/${item.ticketCode}`}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3 text-xs font-medium text-white hover:bg-[#262626]"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          {isWaitlisted ? 'Status' : 'QR pass'}
+                        </Link>
+                      )}
                     </div>
                   </div>
                 )
@@ -382,13 +402,16 @@ export function AccountHubClient({
           )}
 
           {pastTickets.length > 0 && (
-            <div className="border-t border-black/10 pt-6">
-              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
-                Past sessions ({pastTickets.length})
+            <div>
+              <h2 className="mb-2.5 text-xs font-medium text-[#6B665E]">
+                Past ({pastTickets.length})
               </h2>
-              <div className="mt-3 divide-y divide-black/10 rounded-2xl border border-black/10 bg-white">
+              <div className="divide-y divide-[#ECE9E2] overflow-hidden rounded-xl border border-[#E8E5DF] bg-white">
                 {pastTickets.map((item) => {
-                  const { dateLabel } = formatSgEventDateTime(item.event.startsAt, item.event.endsAt)
+                  const { dateLabel } = formatSgEventDateTime(
+                    item.event.startsAt,
+                    item.event.endsAt,
+                  )
                   return (
                     <div
                       key={item.id}
@@ -396,13 +419,13 @@ export function AccountHubClient({
                     >
                       <div className="min-w-0">
                         <p className="truncate font-medium text-[#0A0A0A]">{item.event.title}</p>
-                        <p className="text-xs text-[#737373]">
+                        <p className="text-xs text-[#78736A]">
                           {dateLabel} · {item.event.locationName}
                         </p>
                       </div>
                       <Link
                         href={`/e/${item.event.slug}`}
-                        className="shrink-0 text-xs font-semibold text-[#525252] underline underline-offset-4 hover:text-[#0A0A0A]"
+                        className="shrink-0 text-xs font-medium text-[#6B665E] hover:text-[#0A0A0A] hover:underline underline-offset-4"
                       >
                         View
                       </Link>
@@ -415,126 +438,185 @@ export function AccountHubClient({
         </div>
       )}
 
-      {/* TAB 2: HOSTING */}
+      {/* TAB 2: HOSTING (Cal.com-style Connected Hairline List) */}
       {tab === 'hosting' && (
-        <div className="space-y-4">
+        <div className="mt-6 space-y-6">
           {hostedEvents.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-black/15 bg-[#F6F6F5]/60 px-6 py-12 text-center">
-              <p className="text-base font-semibold text-[#0A0A0A]">
-                You haven&apos;t hosted a session yet
-              </p>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-[#525252]">
-                Publish a standalone RSVP link with 1-tap waivers, PayNow/Card tickets, and
-                automatic listing on the Live Singapore Map.
+            <div className="rounded-xl border border-dashed border-[#DFDCD5] bg-white/60 px-6 py-12 text-center">
+              <p className="text-sm font-medium text-[#0A0A0A]">No hosted sessions yet</p>
+              <p className="mx-auto mt-1 max-w-sm text-xs text-[#6B665E]">
+                Create a standalone RSVP link with waivers, pace groups, and instant QR passes.
               </p>
               <Link
                 href="/host/new"
-                className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:bg-[#262626]"
+                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-4 text-xs font-medium text-white hover:bg-[#262626]"
               >
-                <Plus className="h-4 w-4" />
-                Create your first session
+                <Plus className="h-3.5 w-3.5" />
+                Create session
               </Link>
             </div>
           ) : (
-            hostedEvents.map((event) => {
-              const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
-              const isPast = new Date(event.startsAt).getTime() < nowMs
+            <>
+              {upcomingHosted.length > 0 && (
+                <div>
+                  <h2 className="mb-2.5 text-xs font-medium text-[#6B665E]">
+                    Upcoming ({upcomingHosted.length})
+                  </h2>
+                  <div className="divide-y divide-[#ECE9E2] overflow-hidden rounded-xl border border-[#E8E5DF] bg-white">
+                    {upcomingHosted.map((event) => {
+                      const { dateLabel, timeLabel } = formatSgEventDateTime(
+                        event.startsAt,
+                        event.endsAt,
+                      )
+                      return (
+                        <div
+                          key={event.id}
+                          className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAF9F6]/60 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                        >
+                          <div className="flex min-w-0 items-center gap-3.5">
+                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[#E8E5DF] bg-[#F5F3EE]">
+                              <EventCoverVisual
+                                coverImage={event.coverImage}
+                                title={event.title}
+                                category={event.category}
+                                size="thumb"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <Link
+                                  href={`/host/events/${event.id}`}
+                                  className="truncate text-sm font-semibold text-[#0A0A0A] hover:underline underline-offset-4"
+                                >
+                                  {event.title}
+                                </Link>
+                                {event.status === 'CANCELLED' ? (
+                                  <span className="shrink-0 text-xs font-medium text-red-700">
+                                    Cancelled
+                                  </span>
+                                ) : event.listedOnMap ? (
+                                  <span
+                                    title="Live on Singapore map"
+                                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                                  />
+                                ) : null}
+                              </div>
+                              <p className="mt-0.5 truncate text-xs text-[#6B665E]">
+                                {dateLabel} · {timeLabel} · {event.locationName} ·{' '}
+                                {formatSgd(event.priceCents)}
+                              </p>
+                              <p className="mt-1 font-mono text-[11px] tabular-nums text-[#57534E]">
+                                <strong className="font-semibold text-[#0A0A0A]">
+                                  {event.confirmedCount}
+                                </strong>
+                                {event.capacity ? `/${event.capacity}` : ''} going ·{' '}
+                                {event.checkedInCount} in
+                                {event.waitlistCount > 0 ? ` · ${event.waitlistCount} waitlist` : ''}
+                              </p>
+                            </div>
+                          </div>
 
-              return (
-                <div
-                  key={event.id}
-                  className="flex flex-col gap-4 rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-black/25 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-                >
-                  <div className="flex min-w-0 items-start gap-4">
-                    <div className="hidden h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-[#F6F6F5] sm:block">
-                      <EventCoverVisual
-                        coverImage={event.coverImage}
-                        title={event.title}
-                        category={event.category}
-                        size="thumb"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-[#0A0A0A] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
-                          {getCategoryLabel(event.category)}
-                        </span>
-                        <span className="rounded-full bg-[#F6F6F5] px-2.5 py-0.5 text-xs font-semibold text-[#0A0A0A]">
-                          {formatSgd(event.priceCents)}
-                        </span>
-                        {event.listedOnMap && !isPast && event.status === 'PUBLISHED' && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Live SG Map
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-1.5 text-base font-semibold text-[#0A0A0A]">
-                        {event.title}
-                      </h3>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#525252]">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="h-3.5 w-3.5 text-[#737373]" />
-                          {dateLabel} · {timeLabel}
-                        </span>
-                        <span className="inline-flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 text-[#737373]" />
-                          {event.locationName}
-                        </span>
-                      </div>
-                      <p className="mt-2 font-mono text-xs text-[#525252]">
-                        <strong className="text-[#0A0A0A]">{event.confirmedCount}</strong>
-                        {event.capacity ? ` / ${event.capacity}` : ''} confirmed ·{' '}
-                        <strong className="text-[#0A0A0A]">{event.checkedInCount}</strong> checked in
-                        {event.waitlistCount > 0 ? ` · ${event.waitlistCount} waitlisted` : ''}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Link
-                      href={`/host/events/${event.id}`}
-                      className="inline-flex h-9 items-center rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-white hover:bg-[#262626]"
-                    >
-                      Open roster
-                    </Link>
-                    <Link
-                      href={`/host/events/${event.id}/edit`}
-                      className="inline-flex h-9 items-center gap-1 rounded-full border border-black/15 bg-white px-3 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </Link>
-                    <DuplicateEventButton eventId={event.id} compact />
+                          <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:pl-4">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyEventLink(event.slug)}
+                              title="Copy RSVP link"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2DFD9] bg-white text-[#57534E] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+                            >
+                              {copiedSlug === event.slug ? (
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                            <Link
+                              href={`/host/events/${event.id}/edit`}
+                              title="Edit event"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2DFD9] bg-white text-[#57534E] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Link>
+                            <DuplicateEventButton eventId={event.id} compact />
+                            <Link
+                              href={`/host/events/${event.id}`}
+                              className="inline-flex h-8 items-center rounded-lg bg-[#0A0A0A] px-3 text-xs font-medium text-white hover:bg-[#262626]"
+                            >
+                              Roster
+                            </Link>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
                 </div>
-              )
-            })
+              )}
+
+              {pastHosted.length > 0 && (
+                <div>
+                  <h2 className="mb-2.5 text-xs font-medium text-[#6B665E]">
+                    Past ({pastHosted.length})
+                  </h2>
+                  <div className="divide-y divide-[#ECE9E2] overflow-hidden rounded-xl border border-[#E8E5DF] bg-white">
+                    {pastHosted.map((event) => {
+                      const { dateLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
+                      return (
+                        <div
+                          key={event.id}
+                          className="flex items-center justify-between gap-4 px-4 py-3 text-sm sm:px-5"
+                        >
+                          <div className="min-w-0">
+                            <Link
+                              href={`/host/events/${event.id}`}
+                              className="truncate font-medium text-[#0A0A0A] hover:underline underline-offset-4"
+                            >
+                              {event.title}
+                            </Link>
+                            <p className="mt-0.5 text-xs tabular-nums text-[#78736A]">
+                              {dateLabel} · {event.confirmedCount} going · {event.checkedInCount}{' '}
+                              checked in
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <DuplicateEventButton eventId={event.id} compact />
+                            <Link
+                              href={`/host/events/${event.id}`}
+                              className="text-xs font-medium text-[#57534E] hover:text-[#0A0A0A] hover:underline underline-offset-4"
+                            >
+                              Roster
+                            </Link>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
 
-      {/* TAB 3: PROFILE & PUBLIC HOST CALENDAR */}
+      {/* TAB 3: PROFILE */}
       {tab === 'profile' && (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
           <form
             onSubmit={handleSaveProfile}
-            className="space-y-5 rounded-2xl border border-black/10 bg-white p-6"
+            className="space-y-4 rounded-xl border border-[#E8E5DF] bg-white p-5 sm:p-6"
           >
             <div>
-              <h2 className="text-lg font-semibold tracking-tight text-[#0A0A0A]">
-                Profile &amp; Public Host Page
+              <h2 className="text-base font-semibold tracking-[-0.015em] text-[#0A0A0A]">
+                Host profile &amp; public link
               </h2>
-              <p className="mt-1 text-xs text-[#525252]">
-                Used on your public <span className="font-mono">/h/</span> calendar link, your
-                Hosted By card on sessions, and to pre-fill your 1-tap RSVPs.
+              <p className="mt-0.5 text-xs text-[#6B665E]">
+                Shown on your <span className="font-mono">/h/</span> calendar and hosted session
+                pages.
               </p>
             </div>
 
             {profileError && (
               <div
                 role="alert"
-                className="rounded-xl border border-black/20 bg-[#F6F6F5] px-4 py-3 text-xs font-medium text-[#0A0A0A]"
+                className="rounded-lg border border-red-200 bg-red-50/70 px-3.5 py-2.5 text-xs font-medium text-red-900"
               >
                 {profileError}
               </div>
@@ -542,7 +624,7 @@ export function AccountHubClient({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="profile-name" className="block text-xs font-semibold text-[#0A0A0A]">
+                <label htmlFor="profile-name" className="block text-xs font-medium text-[#292524]">
                   Your name
                 </label>
                 <input
@@ -551,12 +633,12 @@ export function AccountHubClient({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Alex Tan"
-                  className="mt-1.5 h-10 w-full rounded-xl border border-black/15 px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="profile-club" className="block text-xs font-semibold text-[#0A0A0A]">
-                  Club / Crew name
+                <label htmlFor="profile-club" className="block text-xs font-medium text-[#292524]">
+                  Club / crew name
                 </label>
                 <input
                   id="profile-club"
@@ -564,30 +646,32 @@ export function AccountHubClient({
                   value={clubName}
                   onChange={(e) => setClubName(e.target.value)}
                   placeholder="Marina Sunrise Crew"
-                  className="mt-1.5 h-10 w-full rounded-xl border border-black/15 px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="profile-handle" className="block text-xs font-semibold text-[#0A0A0A]">
-                Public link-in-bio handle
+              <label htmlFor="profile-handle" className="block text-xs font-medium text-[#292524]">
+                Public handle
               </label>
-              <div className="mt-1.5 flex items-center rounded-xl border border-black/15 bg-white focus-within:border-[#0A0A0A]">
-                <span className="pl-3.5 font-mono text-xs text-[#737373]">sweatbuddies/h/</span>
+              <div className="mt-1.5 flex items-center rounded-lg border border-[#E2DFD9] bg-white focus-within:border-[#0A0A0A]">
+                <span className="pl-3 font-mono text-xs text-[#78736A]">sweatbuddies/h/</span>
                 <input
                   id="profile-handle"
                   type="text"
                   value={handle}
-                  onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
+                  onChange={(e) =>
+                    setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
+                  }
                   placeholder="marina-sunrise"
-                  className="h-10 min-w-0 flex-1 bg-transparent px-1.5 font-mono text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:outline-none"
+                  className="h-10 min-w-0 flex-1 bg-transparent px-1 font-mono text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="profile-bio" className="block text-xs font-semibold text-[#0A0A0A]">
+              <label htmlFor="profile-bio" className="block text-xs font-medium text-[#292524]">
                 Short bio
               </label>
               <textarea
@@ -595,38 +679,38 @@ export function AccountHubClient({
                 rows={3}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Weekly easy-pace 5K runs around Marina Bay followed by iced kopi. All paces & solo runners welcome!"
-                className="mt-1.5 w-full rounded-xl border border-black/15 p-3 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+                placeholder="Weekly easy-pace 5K runs around Marina Bay followed by iced kopi."
+                className="mt-1.5 w-full rounded-lg border border-[#E2DFD9] p-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
               />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label htmlFor="profile-ig" className="block text-xs font-semibold text-[#0A0A0A]">
-                  Instagram handle
+                <label htmlFor="profile-ig" className="block text-xs font-medium text-[#292524]">
+                  Instagram
                 </label>
-                <div className="mt-1.5 flex items-center rounded-xl border border-black/15 bg-white focus-within:border-[#0A0A0A]">
-                  <span className="pl-3 text-xs text-[#737373]">@</span>
+                <div className="mt-1.5 flex items-center rounded-lg border border-[#E2DFD9] bg-white focus-within:border-[#0A0A0A]">
+                  <span className="pl-3 text-xs text-[#78736A]">@</span>
                   <input
                     id="profile-ig"
                     type="text"
                     value={instagram}
                     onChange={(e) => setInstagram(e.target.value)}
                     placeholder="marinaruncrew"
-                    className="h-10 min-w-0 flex-1 bg-transparent px-1.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:outline-none"
+                    className="h-10 min-w-0 flex-1 bg-transparent px-1 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="profile-area" className="block text-xs font-semibold text-[#0A0A0A]">
-                  Usual SG area
+                <label htmlFor="profile-area" className="block text-xs font-medium text-[#292524]">
+                  Usual area
                 </label>
                 <select
                   id="profile-area"
                   value={homeArea}
                   onChange={(e) => setHomeArea(e.target.value)}
-                  className="mt-1.5 h-10 w-full rounded-xl border border-black/15 bg-white px-3 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] bg-white px-2.5 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
                 >
                   <option value="">Select area</option>
                   {SG_HOME_AREAS.map((area) => (
@@ -638,8 +722,8 @@ export function AccountHubClient({
               </div>
 
               <div>
-                <label htmlFor="profile-phone" className="block text-xs font-semibold text-[#0A0A0A]">
-                  Mobile / WhatsApp
+                <label htmlFor="profile-phone" className="block text-xs font-medium text-[#292524]">
+                  WhatsApp / mobile
                 </label>
                 <input
                   id="profile-phone"
@@ -647,72 +731,70 @@ export function AccountHubClient({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+65 9123 4567"
-                  className="mt-1.5 h-10 w-full rounded-xl border border-black/15 px-3 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
                 />
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="border-t border-[#ECE9E2] pt-4">
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="inline-flex h-11 items-center justify-center rounded-full bg-[#0A0A0A] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#262626] disabled:opacity-60"
+                className="inline-flex h-9 items-center justify-center rounded-lg bg-[#0A0A0A] px-4 text-xs font-medium text-white transition-colors hover:bg-[#262626] disabled:opacity-60"
               >
-                {savingProfile ? 'Saving…' : 'Save profile'}
+                {savingProfile ? 'Saving…' : 'Save changes'}
               </button>
             </div>
           </form>
 
-          {/* Public Host Calendar Preview Card */}
-          <div className="rounded-2xl border border-black/10 bg-[#F6F6F5]/75 p-5">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-              Your Link-in-Bio Page
-            </p>
-            <div className="mt-3 flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0A0A0A] text-sm font-bold text-white">
+          {/* Quiet Public Link Preview */}
+          <div className="rounded-xl border border-[#E8E5DF] bg-white p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0A0A0A] text-xs font-semibold text-white">
                 {initials}
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[#0A0A0A]">{displayName}</p>
-                <p className="truncate font-mono text-[11px] text-[#737373]">
-                  {profile.handle ? `/h/${profile.handle}` : 'Set a handle to activate'}
+                <p className="truncate font-mono text-[11px] text-[#78736A]">
+                  {profile.handle ? `/h/${profile.handle}` : 'Set handle to activate'}
                 </p>
               </div>
             </div>
 
-            {bio && <p className="mt-3 text-xs leading-relaxed text-[#404040]">{bio}</p>}
+            {bio && <p className="mt-3 text-xs leading-relaxed text-[#57534E]">{bio}</p>}
 
-            <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-[#525252]">
-              {homeArea && (
-                <span className="rounded-full bg-white px-2.5 py-1 font-medium">{homeArea}</span>
-              )}
-              {instagram && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 font-medium">
-                  <AtSign className="h-3 w-3" />{instagram.replace(/^@/, '')}
-                </span>
-              )}
-            </div>
+            {(homeArea || instagram) && (
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B665E]">
+                {homeArea && <span>{homeArea}</span>}
+                {instagram && (
+                  <span className="inline-flex items-center gap-0.5">
+                    <AtSign className="h-3 w-3" />
+                    {instagram.replace(/^@/, '')}
+                  </span>
+                )}
+              </div>
+            )}
 
             {profile.handle && (
-              <div className="mt-4 flex flex-col gap-2">
+              <div className="mt-4 flex flex-col gap-2 border-t border-[#ECE9E2] pt-4">
                 <Link
                   href={`/h/${profile.handle}`}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-white hover:bg-[#262626]"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3 text-xs font-medium text-white hover:bg-[#262626]"
                 >
-                  Open public page
+                  Open public calendar
                   <ExternalLink className="h-3.5 w-3.5" />
                 </Link>
                 <button
                   type="button"
                   onClick={handleCopyPublicCalendar}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#E2DFD9] bg-white px-3 text-xs font-medium text-[#0A0A0A] hover:border-[#0A0A0A]"
                 >
                   {copiedPublicLink ? (
                     <Check className="h-3.5 w-3.5 text-emerald-600" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5" />
+                    <Copy className="h-3.5 w-3.5 text-[#6B665E]" />
                   )}
-                  {copiedPublicLink ? 'Link copied!' : 'Copy link for IG bio'}
+                  {copiedPublicLink ? 'Copied' : 'Copy link for bio'}
                 </button>
               </div>
             )}

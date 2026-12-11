@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, Bookmark, Calendar, Plus, Ticket, User } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
 import { SiteHeader } from '@/components/directory/SiteHeader'
@@ -32,75 +32,30 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
       <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
         <SiteHeader />
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-12">
+        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-4 py-12 sm:px-6 sm:py-20">
           <div className="mb-6">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#524E47] transition-colors hover:text-[#0A0A0A]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to Live Singapore Map
-            </Link>
+            <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-[28px]">
+              Sign in to SweatBuddies
+            </h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
+              Your QR passes, hosted rosters, and public <span className="font-mono text-xs">/h/</span>{' '}
+              calendar — all under one email.
+            </p>
           </div>
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:gap-14">
-            <div>
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
-                One SweatBuddies account
-              </p>
-              <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
-                Your QR passes, hosted rosters &amp; public host link.
-              </h1>
-              <p className="mt-4 max-w-lg text-base leading-relaxed text-[#525252]">
-                Sign in with a 1-tap email link — no password required. Every session you RSVP to
-                or host under your email automatically appears in one clean hub.
-              </p>
 
-              <div className="mt-7 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-black/10 bg-[#F6F6F5]/70 p-4">
-                  <Ticket className="h-4 w-4 text-[#0A0A0A]" />
-                  <p className="mt-2 text-sm font-semibold text-[#0A0A0A]">My QR Passes</p>
-                  <p className="mt-0.5 text-xs text-[#525252]">
-                    Instant QR tickets, 15-min waitlist offers, and past sessions.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-black/10 bg-[#F6F6F5]/70 p-4">
-                  <Calendar className="h-4 w-4 text-[#0A0A0A]" />
-                  <p className="mt-2 text-sm font-semibold text-[#0A0A0A]">Host Dashboard</p>
-                  <p className="mt-0.5 text-xs text-[#525252]">
-                    Manage rosters, live weather broadcasts, and 1-click weekly clones.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-black/10 bg-[#F6F6F5]/70 p-4 sm:col-span-2">
-                  <User className="h-4 w-4 text-[#0A0A0A]" />
-                  <p className="mt-2 text-sm font-semibold text-[#0A0A0A]">
-                    Your /h/ Link-in-Bio Calendar
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#525252]">
-                    One clean URL showing your crew bio, Instagram, and all upcoming sessions.
-                  </p>
-                </div>
-              </div>
+          <HostLoginForm next="/me" variant="account" expiredError={query.error === 'expired'} />
 
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Link
-                  href="/host/new"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:bg-[#262626]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Design an event first
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-                <Link
-                  href="/saved"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
-                >
-                  <Bookmark className="h-3.5 w-3.5" />
-                  Saved clubs
-                </Link>
-              </div>
-            </div>
-
-            <HostLoginForm next="/me" expiredError={query.error === 'expired'} />
+          <div className="mt-6 flex items-center justify-between border-t border-[#E8E5DF] pt-5 text-xs text-[#6B665E]">
+            <Link
+              href="/host/new"
+              className="inline-flex items-center gap-1 font-medium text-[#0A0A0A] hover:underline underline-offset-4"
+            >
+              Design an event without signing in
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+            <Link href="/saved" className="hover:text-[#0A0A0A] hover:underline underline-offset-4">
+              Saved clubs
+            </Link>
           </div>
         </main>
 
@@ -186,7 +141,7 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
       <SiteHeader />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-12">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-10">
         <AccountHubClient
           initialProfile={account}
           tickets={tickets}

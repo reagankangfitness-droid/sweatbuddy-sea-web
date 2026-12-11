@@ -1,20 +1,26 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowRight, CheckCircle2, Mail } from 'lucide-react'
+import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react'
 
 interface HostLoginFormProps {
   next?: string
   expiredError?: boolean
+  variant?: 'account' | 'host'
 }
 
-export function HostLoginForm({ next = '/host/new', expiredError = false }: HostLoginFormProps) {
+export function HostLoginForm({
+  next = '/host/new',
+  expiredError = false,
+  variant = 'host',
+}: HostLoginFormProps) {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [clubName, setClubName] = useState('')
+  const [showOptionalDetails, setShowOptionalDetails] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(
-    expiredError ? 'Your previous sign-in link expired. Enter your email to get a fresh one.' : null,
+    expiredError ? 'That sign-in link expired. Enter your email for a fresh one.' : null,
   )
   const [sentEmail, setSentEmail] = useState<string | null>(null)
   const [devLoginUrl, setDevLoginUrl] = useState<string | null>(null)
@@ -24,7 +30,7 @@ export function HostLoginForm({ next = '/host/new', expiredError = false }: Host
     setError(null)
 
     if (!email.trim()) {
-      setError('Enter your email address to receive a sign-in link.')
+      setError('Enter your email address to continue.')
       return
     }
 
@@ -64,30 +70,26 @@ export function HostLoginForm({ next = '/host/new', expiredError = false }: Host
 
   if (sentEmail) {
     return (
-      <div className="rounded-2xl border border-black/10 bg-white p-6 sm:p-8">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0A0A0A] text-white">
-          <CheckCircle2 className="h-5 w-5" />
+      <div className="rounded-xl border border-[#E8E5DF] bg-white p-6 shadow-[0_1px_2px_rgba(10,10,10,0.03)] sm:p-7">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0A0A0A] text-white">
+          <CheckCircle2 className="h-4 w-4" />
         </div>
-        <h2 className="mt-4 text-xl font-semibold tracking-[-0.02em] text-[#0A0A0A]">
+        <h2 className="mt-4 text-lg font-semibold tracking-[-0.02em] text-[#0A0A0A]">
           Check your inbox
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-[#525252]">
+        <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
           We sent a 1-tap sign-in link to{' '}
-          <span className="font-semibold text-[#0A0A0A]">{sentEmail}</span>. It expires in 20
-          minutes.
+          <span className="font-medium text-[#0A0A0A]">{sentEmail}</span>. Valid for 20 minutes.
         </p>
 
         {devLoginUrl && (
-          <div className="mt-5 rounded-xl border border-black/15 bg-[#F6F6F5] p-4">
-            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#525252]">
-              Local dev shortcut
-            </p>
+          <div className="mt-4 rounded-lg border border-[#E8E5DF] bg-[#FAF9F6] p-3.5">
             <a
               href={devLoginUrl}
-              className="mt-2 inline-flex h-10 items-center gap-2 rounded-full bg-[#0A0A0A] px-4 text-sm font-medium text-white transition-colors hover:bg-[#262626]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#262626]"
             >
-              Open sign-in link now
-              <ArrowRight className="h-4 w-4" />
+              Open dev sign-in link
+              <ArrowRight className="h-3.5 w-3.5" />
             </a>
           </div>
         )}
@@ -98,7 +100,7 @@ export function HostLoginForm({ next = '/host/new', expiredError = false }: Host
             setSentEmail(null)
             setDevLoginUrl(null)
           }}
-          className="mt-6 text-sm font-medium text-[#525252] underline underline-offset-4 hover:text-[#0A0A0A]"
+          className="mt-5 text-xs font-medium text-[#57534E] underline underline-offset-4 hover:text-[#0A0A0A]"
         >
           Use a different email
         </button>
@@ -109,87 +111,93 @@ export function HostLoginForm({ next = '/host/new', expiredError = false }: Host
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-black/10 bg-white p-6 sm:p-8"
+      className="rounded-xl border border-[#E8E5DF] bg-white p-6 shadow-[0_1px_2px_rgba(10,10,10,0.03)] sm:p-7"
       noValidate
     >
-      <div className="flex items-center gap-2">
-        <Mail className="h-4 w-4 text-[#0A0A0A]" />
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
-          Passwordless host access
-        </p>
-      </div>
-
-      <h2 className="mt-2 text-2xl font-semibold tracking-[-0.02em] text-[#0A0A0A]">
-        Sign in with a magic link
+      <h2 className="text-base font-semibold tracking-[-0.015em] text-[#0A0A0A]">
+        {variant === 'account' ? 'Continue with email' : 'Sign in to host workspace'}
       </h2>
-      <p className="mt-1.5 text-sm text-[#525252]">
-        No passwords. Create a standalone RSVP &amp; waiver link in 60 seconds.
+      <p className="mt-1 text-xs text-[#6B665E]">
+        We&apos;ll email you a 1-tap sign-in link. No password needed.
       </p>
 
       {error && (
         <div
           role="alert"
-          className="mt-5 rounded-xl border border-black/20 bg-[#F6F6F5] px-4 py-3 text-sm text-[#0A0A0A]"
+          className="mt-4 rounded-lg border border-red-200 bg-red-50/70 px-3.5 py-2.5 text-xs font-medium text-red-900"
         >
           {error}
         </div>
       )}
 
-      <div className="mt-6 space-y-4">
+      <div className="mt-5 space-y-3.5">
         <div>
-          <label htmlFor="host-email" className="block text-xs font-semibold text-[#0A0A0A]">
-            Email address <span className="text-[#737373]">*</span>
+          <label htmlFor="host-email" className="block text-xs font-medium text-[#292524]">
+            Email
           </label>
           <input
             id="host-email"
             type="email"
             required
             autoComplete="email"
-            placeholder="host@yourclub.sg"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+            className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] bg-white px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="host-name" className="block text-xs font-semibold text-[#0A0A0A]">
-              Your name <span className="font-normal text-[#737373]">(optional)</span>
-            </label>
-            <input
-              id="host-name"
-              type="text"
-              autoComplete="name"
-              placeholder="Alex Tan"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
-            />
-          </div>
+        <button
+          type="button"
+          onClick={() => setShowOptionalDetails((prev) => !prev)}
+          className="inline-flex items-center gap-1 text-xs font-medium text-[#6B665E] transition-colors hover:text-[#0A0A0A]"
+        >
+          <ChevronDown
+            className={`h-3.5 w-3.5 transition-transform ${showOptionalDetails ? 'rotate-180' : ''}`}
+          />
+          First time hosting? Add name &amp; club (optional)
+        </button>
 
-          <div>
-            <label htmlFor="host-club" className="block text-xs font-semibold text-[#0A0A0A]">
-              Club / collective <span className="font-normal text-[#737373]">(optional)</span>
-            </label>
-            <input
-              id="host-club"
-              type="text"
-              placeholder="East Coast Track Crew"
-              value={clubName}
-              onChange={(e) => setClubName(e.target.value)}
-              className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
-            />
+        {showOptionalDetails && (
+          <div className="grid gap-3 pt-1 sm:grid-cols-2">
+            <div>
+              <label htmlFor="host-name" className="block text-xs font-medium text-[#292524]">
+                Name
+              </label>
+              <input
+                id="host-name"
+                type="text"
+                autoComplete="name"
+                placeholder="Alex Tan"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] bg-white px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="host-club" className="block text-xs font-medium text-[#292524]">
+                Club / crew
+              </label>
+              <input
+                id="host-club"
+                type="text"
+                placeholder="East Coast Track"
+                value={clubName}
+                onChange={(e) => setClubName(e.target.value)}
+                className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] bg-white px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <button
         type="submit"
         disabled={submitting}
-        className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0A] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#262626] disabled:opacity-50"
+        className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0A0A0A] px-4 text-sm font-medium text-white transition-colors hover:bg-[#262626] disabled:opacity-50"
       >
-        {submitting ? 'Sending magic link...' : 'Send sign-in link'}
+        {submitting ? 'Sending link…' : 'Send sign-in link'}
         {!submitting && <ArrowRight className="h-4 w-4" />}
       </button>
     </form>

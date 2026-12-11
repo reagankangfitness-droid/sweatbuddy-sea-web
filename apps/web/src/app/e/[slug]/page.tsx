@@ -140,7 +140,7 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
       : null
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-10">

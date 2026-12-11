@@ -7,7 +7,7 @@ import { DoorCheckInClient, type DoorGuestItem } from '@/components/host/DoorChe
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Door Check-In — SweatBuddies',
+  title: 'Door Check-In',
   robots: { index: false, follow: false },
 }
 

@@ -173,7 +173,7 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
           }`}
         >
           <User className="h-3.5 w-3.5 sm:hidden" />
-          <span className="hidden whitespace-nowrap min-[400px]:inline">Sign in</span>
+          <span className="hidden whitespace-nowrap lowercase min-[400px]:inline">sign in</span>
         </button>
 
         {authModalOpen && (

@@ -570,68 +570,76 @@ export function LiveRadarHome({
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#171612]">
-      {/* SECTION 1: Full-Bleed Candid Editorial Hero ("The social club" Brand Rhythm) */}
-      <section className="relative flex min-h-[500px] flex-col justify-between overflow-hidden bg-[#171612] text-white sm:min-h-[580px] lg:min-h-[630px]">
-        {/* Full-bleed real Southeast Asia social run club photograph */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/brand/hero-sea-runclub.jpg"
-          alt="Southeast Asia social run club crew smiling mid-stride outdoors"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_22%] sm:object-[50%_24%]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#171612]/75 via-[#171612]/18 to-[#171612]/88"
-        />
+      {/* Sticky Minimal Header */}
+      <SiteHeader variant="default" />
 
-        {/* Floating Transparent Navigation */}
-        <SiteHeader variant="overlay" />
+      {/* SECTION 1: Nomadtable-Inspired Typography Hero Banner (No Image, All Lowercase) */}
+      <section className="relative overflow-hidden border-b border-[#171612]/10 bg-[radial-gradient(ellipse_80%_70%_at_50%_0%,rgba(244,235,122,0.32)_0%,rgba(250,249,245,0)_72%)]">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pb-12 pt-10 text-center sm:px-6 sm:pb-16 sm:pt-14 lg:px-8 lg:pb-20 lg:pt-16">
+          {/* Live Status Pill */}
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#171612]/10 bg-white px-3.5 py-1.5 text-xs lowercase text-[#44403C] shadow-[0_2px_12px_rgba(23,22,18,0.06)]">
+            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+            </span>
+            <span>
+              <strong className="font-semibold text-[#171612]">{eventsState.length}</strong>{' '}
+              sessions live this week
+              {timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
+            </span>
+          </div>
 
-        {/* Hero Middle + Oversized Butter-Yellow Wordmark */}
-        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-4 pb-6 pt-3 sm:px-6 sm:pb-10 sm:pt-12 lg:px-8">
-          {/* Upper-left subtle editorial intro */}
-          <div className="max-w-xs sm:max-w-sm">
-            <p className="text-sm font-medium leading-relaxed text-white/90 sm:text-[15px]">
-              Connect with real people through weekly outdoor runs, racquet mixers &amp; mat
-              sessions.
-            </p>
+          {/* Full-Width Lowercase Sweatbuddies Banner Wordmark */}
+          <h1 className="mt-6 w-full text-center text-[clamp(2.85rem,12vw,9.25rem)] font-semibold lowercase leading-[0.9] tracking-[-0.055em] text-[#171612]">
+            sweat
+            <span className="relative inline-block font-medium italic text-[#6B684E]">
+              buddies
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-1 left-0 right-0 -z-10 h-[0.16em] rounded-full bg-[#F4EB7A]"
+              />
+            </span>
+          </h1>
+
+          {/* Friendly Lowercase Subtitle */}
+          <p className="mt-5 max-w-lg text-sm lowercase leading-relaxed text-[#57534E] sm:mt-6 sm:text-base">
+            browse nearby runs, racquet mixers, and outdoor mat sessions. show up solo, leave with a
+            crew. today, not someday.
+          </p>
+
+          {/* Compact Social-Proof Pills */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#171612]/10 bg-white px-3.5 py-1.5 text-xs lowercase text-[#57534E] shadow-[0_1px_6px_rgba(23,22,18,0.04)]">
+              <strong className="font-semibold text-[#171612]">{communities.length}+</strong>
+              local crews
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#171612]/10 bg-white px-3.5 py-1.5 text-xs lowercase text-[#57534E] shadow-[0_1px_6px_rgba(23,22,18,0.04)]">
+              <strong className="font-semibold text-[#171612]">100%</strong>
+              solo-friendly
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#171612]/10 bg-white px-3.5 py-1.5 text-xs lowercase text-[#57534E] shadow-[0_1px_6px_rgba(23,22,18,0.04)]">
+              <strong className="font-semibold text-[#171612]">zero</strong>
+              app download
+            </span>
+          </div>
+
+          {/* Primary & Secondary Action Pills */}
+          <div className="mt-7 flex w-full max-w-sm flex-col items-center justify-center gap-2.5 sm:mt-8 sm:max-w-none sm:flex-row">
             <button
               type="button"
               onClick={scrollToMapStage}
-              className="mt-3 inline-flex items-center gap-2 border-b border-white/40 pb-1 text-xs font-medium text-white transition-colors hover:border-[#F4EB7A] hover:text-[#F4EB7A]"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#171612] px-7 text-sm font-semibold lowercase text-[#F4EB7A] shadow-[0_4px_18px_rgba(23,22,18,0.16)] transition-colors hover:bg-[#2A2821] sm:w-auto"
             >
-              <span>Discover your next session</span>
-              <ArrowDown className="h-3.5 w-3.5" />
+              <span>explore live map</span>
+              <ArrowDown className="h-4 w-4" />
             </button>
-          </div>
-
-          {/* Lower: Live Facepile Pill + Full-Width Butter-Yellow Display Wordmark */}
-          <div className="mt-16 sm:mt-20">
-            <div className="inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-[#171612]/65 px-2.5 py-1.5 backdrop-blur-md">
-              <div className="flex items-center -space-x-1.5">
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#171612] bg-[#6B684E] text-[10px] font-semibold text-white">
-                  M
-                </span>
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#171612] bg-[#2D2B22] text-[10px] font-semibold text-[#FAF9F5]">
-                  K
-                </span>
-                <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#F4EB7A] px-1.5 font-mono text-[10px] font-bold text-[#171612]">
-                  +{eventsState.length}
-                </span>
-              </div>
-              <span className="pr-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-white/90">
-                Upcoming sessions{timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
-              </span>
-            </div>
-
-            <div className="mt-3 flex items-baseline justify-between gap-2">
-              <h1 className="text-[clamp(2.9rem,11vw,8.25rem)] font-semibold leading-[0.88] tracking-[-0.048em] text-[#F4EB7A]">
-                Sweatbuddies
-                <sup className="ml-1 align-super text-[0.16em] font-medium tracking-normal text-[#F4EB7A]/80">
-                  TM
-                </sup>
-              </h1>
-            </div>
+            <Link
+              href="/host/new"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-[#171612]/15 bg-white px-7 text-sm font-semibold lowercase text-[#171612] shadow-[0_2px_10px_rgba(23,22,18,0.05)] transition-colors hover:border-[#171612] hover:bg-[#FAF9F5] sm:w-auto"
+            >
+              <span>host a session</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </div>
       </section>

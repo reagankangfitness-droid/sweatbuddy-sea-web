@@ -327,7 +327,7 @@ export function HomeStorySections({
             <div className="group relative min-h-[250px] overflow-hidden rounded-xl bg-[#171612] sm:min-h-[220px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/brand/bento-host-card.jpg"
+                src="/images/brand/bento-sea-pilates.jpg"
                 alt="Outdoor beachfront mat Pilates and social fitness session in Bali"
                 className="absolute inset-0 h-full w-full object-cover object-[50%_58%] transition-transform duration-500 group-hover:scale-[1.03]"
               />

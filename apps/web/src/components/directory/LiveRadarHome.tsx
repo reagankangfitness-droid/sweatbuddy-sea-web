@@ -575,7 +575,7 @@ export function LiveRadarHome({
         {/* Full-bleed real Southeast Asia social run club photograph */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/brand/hero-clubhouse.jpg"
+          src="/images/brand/hero-sea-runclub.jpg"
           alt="Southeast Asia social run club crew smiling mid-stride outdoors"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_22%] sm:object-[50%_24%]"
         />

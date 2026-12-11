@@ -328,8 +328,8 @@ export function HomeStorySections({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/brand/bento-host-card.jpg"
-                alt="Independent fitness host carrying a canvas gym tote and rolled mat"
-                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+                alt="Outdoor beachfront mat Pilates and social fitness session in Bali"
+                className="absolute inset-0 h-full w-full object-cover object-[50%_58%] transition-transform duration-500 group-hover:scale-[1.03]"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#171612]/65 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">

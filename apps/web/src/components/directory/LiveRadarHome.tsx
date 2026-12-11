@@ -572,16 +572,16 @@ export function LiveRadarHome({
     <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#171612]">
       {/* SECTION 1: Full-Bleed Candid Editorial Hero ("The social club" Brand Rhythm) */}
       <section className="relative flex min-h-[500px] flex-col justify-between overflow-hidden bg-[#171612] text-white sm:min-h-[580px] lg:min-h-[630px]">
-        {/* Full-bleed warm 35mm candid lifestyle photograph */}
+        {/* Full-bleed real Southeast Asia social run club photograph */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/brand/hero-clubhouse.jpg"
-          alt="Friends laughing together outdoors after a morning run"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_20%] sm:object-[50%_28%]"
+          alt="Southeast Asia social run club crew smiling mid-stride outdoors"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_22%] sm:object-[50%_24%]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#171612]/80 via-[#171612]/20 to-[#171612]/90"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#171612]/75 via-[#171612]/18 to-[#171612]/88"
         />
 
         {/* Floating Transparent Navigation */}

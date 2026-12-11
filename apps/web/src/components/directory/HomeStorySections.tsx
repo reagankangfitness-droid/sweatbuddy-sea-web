@@ -15,7 +15,8 @@ import {
 } from 'lucide-react'
 import { formatSgd } from '@/lib/hosted-events'
 import { getActivityShortLabel, getEventTimeInfo, type LiveMapEvent } from '@/lib/live-map'
-import { getDefaultCoverForCategory } from '@/lib/sg-spots'
+import { isPosterCover } from '@/lib/poster-studio'
+import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 
 interface HomeStorySectionsProps {
   featuredEvents: LiveMapEvent[]
@@ -89,7 +90,7 @@ export function HomeStorySections({
                 title: ev.title,
                 clubName: ev.clubName,
               })
-              const coverSrc = ev.coverImage || getDefaultCoverForCategory(ev.category)
+              const isPoster = isPosterCover(ev.coverImage)
               const totalGoing = ev.confirmedRsvpCount + ev.pulseCount
               const isMyPulse = Boolean(myPulses[ev.id])
               const avatarLetters =
@@ -102,40 +103,46 @@ export function HomeStorySections({
                   key={ev.id}
                   className="flex w-[276px] shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-[#0A0A0A]/10 bg-white shadow-[0_8px_28px_rgba(18,16,14,0.05)] transition-transform duration-200 hover:-translate-y-0.5 sm:w-[300px]"
                 >
-                  {/* Cover photo */}
+                  {/* Cover photo or Poster Studio art */}
                   <button
                     type="button"
                     onClick={() => onFocusOnMap(ev.id)}
                     className="group relative aspect-[16/10] w-full overflow-hidden bg-[#F2EFE9] text-left"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={coverSrc}
-                      alt={ev.title}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    <EventCoverVisual
+                      coverImage={ev.coverImage}
+                      title={ev.title}
+                      category={ev.category}
+                      subtitle={ev.place}
+                      dateLabel={info.compactPinLabel}
+                      size="card"
+                      className="transition-transform duration-500 group-hover:scale-[1.03]"
                     />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+                    {!isPoster && (
+                      <>
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
 
-                    <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur ${
-                          info.isLivePulse
-                            ? 'bg-[#0A0A0A]/90 text-white'
-                            : 'bg-white/95 text-[#0A0A0A]'
-                        }`}
-                      >
-                        {info.isLivePulse && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                        )}
-                        {activityTag} · {info.compactPinLabel}
-                      </span>
-                      {ev.priceCents !== null && (
-                        <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#0A0A0A] backdrop-blur">
-                          {formatSgd(ev.priceCents)}
-                        </span>
-                      )}
-                    </div>
+                        <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur ${
+                              info.isLivePulse
+                                ? 'bg-[#0A0A0A]/90 text-white'
+                                : 'bg-white/95 text-[#0A0A0A]'
+                            }`}
+                          >
+                            {info.isLivePulse && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                            )}
+                            {activityTag} · {info.compactPinLabel}
+                          </span>
+                          {ev.priceCents !== null && (
+                            <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#0A0A0A] backdrop-blur">
+                              {formatSgd(ev.priceCents)}
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </button>
 
                   {/* Body */}

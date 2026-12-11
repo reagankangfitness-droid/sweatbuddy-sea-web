@@ -15,9 +15,9 @@ import { prisma } from '@/lib/prisma'
 import { getCategoryLabel } from '@/lib/directory-constants'
 import { getCurrentHost } from '@/lib/host-auth'
 import { formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
-import { getDefaultCoverForCategory } from '@/lib/sg-spots'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
+import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { HostLoginForm } from '@/components/host/HostLoginForm'
 import { HostSignOutButton } from '@/components/host/HostSignOutButton'
 import { DuplicateEventButton } from '@/components/host/DuplicateEventButton'
@@ -192,7 +192,6 @@ export default async function HostDashboardPage({ searchParams }: PageProps) {
               ).length
               const waitlistCount = event.rsvps.filter((r) => r.status === 'WAITLISTED').length
               const isPast = event.startsAt < now
-              const coverSrc = event.coverImage || getDefaultCoverForCategory(event.category)
 
               return (
                 <div
@@ -201,11 +200,11 @@ export default async function HostDashboardPage({ searchParams }: PageProps) {
                 >
                   <div className="flex min-w-0 items-start gap-4">
                     <div className="hidden h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-[#F6F6F5] sm:block">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={coverSrc}
-                        alt={event.title}
-                        className="h-full w-full object-cover"
+                      <EventCoverVisual
+                        coverImage={event.coverImage}
+                        title={event.title}
+                        category={event.category}
+                        size="thumb"
                       />
                     </div>
                     <div className="min-w-0">

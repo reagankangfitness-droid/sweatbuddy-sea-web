@@ -1,5 +1,7 @@
 import Image from 'next/image'
 import { getCategoryLabel } from '@/lib/directory-constants'
+import { isPosterCover } from '@/lib/poster-studio'
+import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 
 interface CommunityCoverProps {
   src: string | null
@@ -27,6 +29,29 @@ export function CommunityCover({
   variant = 'card',
 }: CommunityCoverProps) {
   if (src) {
+    if (isPosterCover(src)) {
+      return (
+        <div className="absolute inset-0">
+          <EventCoverVisual
+            coverImage={src}
+            title={name}
+            category={category}
+            size={variant === 'thumb' ? 'thumb' : 'card'}
+          />
+        </div>
+      )
+    }
+    if (/^https?:\/\//i.test(src)) {
+      return (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={src}
+          alt={name}
+          loading={priority ? 'eager' : 'lazy'}
+          className={`absolute inset-0 h-full w-full ${className}`}
+        />
+      )
+    }
     return <Image src={src} alt={name} fill priority={priority} sizes={sizes} className={className} />
   }
 

@@ -16,18 +16,22 @@ import {
   Layers,
   Mail,
   MapPin,
+  Palette,
   Plus,
   Repeat,
   Route,
   ShieldAlert,
   ShieldCheck,
+  Shuffle,
   Sparkles,
   Ticket,
   Trash2,
+  Upload,
   Users,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { DIRECTORY_CATEGORIES, getCategoryLabel } from '@/lib/directory-constants'
 import {
   DEFAULT_GROUP_TEMPLATES,
@@ -36,6 +40,15 @@ import {
   type EventGroupBucket,
 } from '@/lib/hosted-events'
 import { resolveSgVenueCoordinates } from '@/lib/live-map'
+import {
+  POSTER_FONT_OPTIONS,
+  POSTER_THEMES,
+  encodePosterCover,
+  getNextShuffledCover,
+  isPosterCover,
+  parsePosterCover,
+  type PosterFontStyle,
+} from '@/lib/poster-studio'
 import {
   CURATED_COVER_PRESETS,
   PACE_LEVEL_PRESETS,
@@ -175,7 +188,10 @@ export function LumaEventComposer({
 
   // UI toggles for Luma-style clean progressive disclosure
   const [showCoverPicker, setShowCoverPicker] = useState(false)
+  const [coverStudioTab, setCoverStudioTab] = useState<'posters' | 'photos' | 'upload'>('posters')
+  const [uploadingCover, setUploadingCover] = useState(false)
   const [customCoverInput, setCustomCoverInput] = useState('')
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [showSpotList, setShowSpotList] = useState(false)
   const [showLocationUrl, setShowLocationUrl] = useState(Boolean(initialValues.locationUrl))
   const [showRouteUrl, setShowRouteUrl] = useState(Boolean(initialValues.routeUrl))
@@ -237,6 +253,23 @@ export function LumaEventComposer({
   const pacePresets = PACE_LEVEL_PRESETS[category] ?? PACE_LEVEL_PRESETS['social-fitness']
   const parsedPrice = Number(priceDollars)
   const priceCentsPreview = Number.isFinite(parsedPrice) && parsedPrice > 0 ? Math.round(parsedPrice * 100) : 0
+  const activePoster = useMemo(() => parsePosterCover(coverImage), [coverImage])
+  const previewDateLabel = useMemo(() => {
+    if (!date) return startTime || ''
+    try {
+      const parsed = new Date(`${date}T${startTime || '07:30'}:00+08:00`)
+      if (Number.isNaN(parsed.getTime())) return `${date} · ${startTime}`
+      const dayPart = new Intl.DateTimeFormat('en-SG', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'Asia/Singapore',
+      }).format(parsed)
+      return startTime ? `${dayPart} · ${startTime}` : dayPart
+    } catch {
+      return `${date} · ${startTime}`
+    }
+  }, [date, startTime])
 
   const buildPayload = useCallback(
     (source?: SavedDraftPayload) => {
@@ -581,6 +614,54 @@ export function LumaEventComposer({
     }
   }
 
+  function handleShuffleCover() {
+    const next = getNextShuffledCover(coverImage, category)
+    setCoverImage(next)
+    setCustomCoverPicked(true)
+  }
+
+  function handleSelectPosterTheme(themeId: string, fontOverride?: PosterFontStyle) {
+    const nextFont = fontOverride ?? activePoster?.fontStyle
+    setCoverImage(encodePosterCover(themeId, nextFont))
+    setCustomCoverPicked(true)
+  }
+
+  async function handleCoverFileUpload(file: File) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast.error('Please upload a JPG, PNG, or WebP photo.')
+      return
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error('Photo must be under 4 MB.')
+      return
+    }
+
+    setUploadingCover(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await fetch('/api/host/upload-cover', {
+        method: 'POST',
+        body: formData,
+      })
+      const data = (await res.json()) as { ok?: boolean; url?: string; error?: string }
+      if (!res.ok || !data.url) {
+        toast.error(data.error || 'Could not upload photo right now.')
+        return
+      }
+      setCoverImage(data.url)
+      setCustomCoverPicked(true)
+      toast.success('Cover photo uploaded')
+    } catch {
+      toast.error('Network error while uploading cover photo.')
+    } finally {
+      setUploadingCover(false)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+    }
+  }
+
   function handleSelectSpot(spot: SgPopularSpot) {
     setLocationName(spot.name)
     setLocationUrl(spot.googleMapsUrl)
@@ -685,114 +766,277 @@ export function LumaEventComposer({
 
         <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-10">
           {/* LEFT COLUMN: Luma-style Cover Poster & Live Map Preview */}
-          <div className="space-y-4 lg:sticky lg:top-24">
+          <div className="space-y-3.5 lg:sticky lg:top-24">
             <div className="group relative aspect-square w-full overflow-hidden rounded-3xl border border-black/10 bg-[#F6F6F5] shadow-[0_14px_40px_rgba(10,10,10,0.08)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={coverImage}
-                alt={title || 'Event cover preview'}
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+              <EventCoverVisual
+                coverImage={coverImage}
+                title={title.trim() || 'Your session title appears here'}
+                category={category}
+                subtitle={locationName.trim() || 'Pick a Singapore meeting spot'}
+                dateLabel={previewDateLabel}
+                badgeLabel={formatSgd(priceCentsPreview)}
+                size="poster"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
 
-              {/* Top floating badges */}
-              <div className="absolute left-3.5 right-3.5 top-3.5 flex items-center justify-between gap-2">
-                <span className="rounded-full bg-white/95 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0A0A0A] backdrop-blur">
-                  {getCategoryLabel(category)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowCoverPicker((prev) => !prev)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-black/75 px-3 text-[11px] font-semibold text-white backdrop-blur transition-colors hover:bg-[#0A0A0A]"
-                >
-                  <ImageIcon className="h-3.5 w-3.5" />
-                  {showCoverPicker ? 'Done' : 'Change cover'}
-                </button>
-              </div>
-
-              {/* Bottom live poster overlay */}
-              <div className="pointer-events-none absolute bottom-4 left-4 right-4 text-white">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur">
-                    {formatSgd(priceCentsPreview)}
-                  </span>
-                  {capacity.trim() && (
-                    <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-medium backdrop-blur">
-                      {capacity} spots
+              {/* Photo-only editorial caption overlay (Poster Studio themes render native typography) */}
+              {!isPosterCover(coverImage) && (
+                <>
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+                  <div className="pointer-events-none absolute left-3.5 top-3.5">
+                    <span className="rounded-full bg-white/95 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0A0A0A] backdrop-blur">
+                      {getCategoryLabel(category)}
                     </span>
-                  )}
-                  {soloFriendly && (
-                    <span className="rounded-full bg-emerald-400/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-100 backdrop-blur">
-                      Solo-friendly
-                    </span>
-                  )}
-                </div>
-                <p className="mt-2 line-clamp-2 text-lg font-semibold leading-snug tracking-tight">
-                  {title.trim() || 'Your session title appears here'}
-                </p>
-                <p className="mt-1 truncate text-xs text-white/80">
-                  {locationName.trim() || 'Pick a Singapore meeting spot'}
-                </p>
-              </div>
+                  </div>
+                  <div className="pointer-events-none absolute bottom-4 left-4 right-4 text-white">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur">
+                        {formatSgd(priceCentsPreview)}
+                      </span>
+                      {capacity.trim() && (
+                        <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-medium backdrop-blur">
+                          {capacity} spots
+                        </span>
+                      )}
+                      {soloFriendly && (
+                        <span className="rounded-full bg-emerald-400/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-100 backdrop-blur">
+                          Solo-friendly
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2 line-clamp-2 text-lg font-semibold leading-snug tracking-tight">
+                      {title.trim() || 'Your session title appears here'}
+                    </p>
+                    <p className="mt-1 truncate text-xs text-white/80">
+                      {locationName.trim() || 'Pick a Singapore meeting spot'}
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
 
-            {/* Cover Gallery Drawer */}
+            {/* 1-Tap Shuffle & Poster Studio Controls (Luma / Partiful Style) */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleShuffleCover}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl border border-black/10 bg-white px-3 text-xs font-semibold text-[#0A0A0A] shadow-xs transition-colors hover:border-black/25 hover:bg-[#FAF9F6]"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                Shuffle cover
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCoverPicker((prev) => !prev)}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-semibold transition-colors ${
+                  showCoverPicker
+                    ? 'bg-[#0A0A0A] text-white'
+                    : 'border border-black/10 bg-white text-[#0A0A0A] shadow-xs hover:border-black/25 hover:bg-[#FAF9F6]'
+                }`}
+              >
+                <Palette className="h-3.5 w-3.5" />
+                {showCoverPicker ? 'Done styling' : 'Poster studio'}
+              </button>
+            </div>
+
+            {/* 3-Tab Poster Studio Drawer */}
             {showCoverPicker && (
               <div className="rounded-2xl border border-black/10 bg-white p-3.5 shadow-sm">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-                  Curated SG sweat covers
-                </p>
-                <div className="mt-2.5 grid grid-cols-5 gap-2">
-                  {CURATED_COVER_PRESETS.map((preset) => {
-                    const selected = coverImage === preset.src
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#F6F6F5] p-1">
+                  {(
+                    [
+                      { id: 'posters', label: 'Posters', icon: Palette },
+                      { id: 'photos', label: 'SG Photos', icon: ImageIcon },
+                      { id: 'upload', label: 'Upload', icon: Upload },
+                    ] as const
+                  ).map((tab) => {
+                    const Icon = tab.icon
+                    const active = coverStudioTab === tab.id
                     return (
                       <button
-                        key={preset.id}
+                        key={tab.id}
                         type="button"
-                        title={preset.label}
-                        onClick={() => {
-                          setCoverImage(preset.src)
-                          setCustomCoverPicked(true)
-                        }}
-                        className={`relative aspect-square overflow-hidden rounded-xl border-2 transition-all ${
-                          selected ? 'border-[#0A0A0A] scale-[0.98]' : 'border-transparent opacity-80 hover:opacity-100'
+                        onClick={() => setCoverStudioTab(tab.id)}
+                        className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'bg-white text-[#0A0A0A] shadow-xs'
+                            : 'text-[#525252] hover:text-[#0A0A0A]'
                         }`}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={preset.src} alt={preset.label} className="h-full w-full object-cover" />
-                        {selected && (
-                          <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#0A0A0A] text-white">
-                            <Check className="h-2.5 w-2.5" />
-                          </span>
-                        )}
+                        <Icon className="h-3 w-3" />
+                        {tab.label}
                       </button>
                     )
                   })}
                 </div>
 
-                <div className="mt-3 flex gap-1.5">
-                  <input
-                    type="url"
-                    value={customCoverInput}
-                    onChange={(e) => setCustomCoverInput(e.target.value)}
-                    placeholder="Or paste image URL (https://...)"
-                    className="h-9 min-w-0 flex-1 rounded-xl border border-black/15 px-2.5 text-xs text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const trimmed = customCoverInput.trim()
-                      if (/^https?:\/\//i.test(trimmed)) {
-                        setCoverImage(trimmed)
-                        setCustomCoverPicked(true)
-                        setCustomCoverInput('')
-                      }
-                    }}
-                    className="h-9 rounded-xl bg-[#0A0A0A] px-3 text-xs font-semibold text-white hover:bg-[#262626]"
-                  >
-                    Use
-                  </button>
-                </div>
+                {coverStudioTab === 'posters' && (
+                  <div className="mt-3 space-y-3">
+                    <div className="grid grid-cols-4 gap-2">
+                      {POSTER_THEMES.map((theme) => {
+                        const selected = activePoster?.theme.id === theme.id
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            onClick={() => handleSelectPosterTheme(theme.id)}
+                            className={`group/swatch relative flex flex-col items-start gap-1 rounded-xl border p-1.5 text-left transition-all ${
+                              selected
+                                ? 'border-[#0A0A0A] bg-[#FAF9F6]'
+                                : 'border-black/10 hover:border-black/25'
+                            }`}
+                          >
+                            <span
+                              className="relative block aspect-square w-full overflow-hidden rounded-lg border border-black/10"
+                              style={{ background: theme.swatch }}
+                            >
+                              {selected && (
+                                <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#0A0A0A] text-white">
+                                  <Check className="h-2.5 w-2.5" />
+                                </span>
+                              )}
+                            </span>
+                            <span className="w-full truncate text-[10px] font-medium text-[#404040]">
+                              {theme.label}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <div className="border-t border-black/5 pt-2.5">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+                        Typography style
+                      </p>
+                      <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                        {POSTER_FONT_OPTIONS.map((opt) => {
+                          const selected = activePoster?.fontStyle === opt.id
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                handleSelectPosterTheme(
+                                  activePoster?.theme.id ?? POSTER_THEMES[0].id,
+                                  opt.id,
+                                )
+                              }
+                              className={`h-8 rounded-xl border text-[11px] font-semibold transition-colors ${
+                                selected
+                                  ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                                  : 'border-black/10 bg-[#FAF9F6] text-[#404040] hover:border-black/25'
+                              } ${
+                                opt.id === 'editorial'
+                                  ? 'font-serif italic'
+                                  : opt.id === 'mono'
+                                    ? 'font-mono uppercase text-[10px]'
+                                    : ''
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {coverStudioTab === 'photos' && (
+                  <div className="mt-3">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+                      Curated SG sweat covers
+                    </p>
+                    <div className="mt-2 grid grid-cols-5 gap-2">
+                      {CURATED_COVER_PRESETS.map((preset) => {
+                        const selected = coverImage === preset.src
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            title={preset.label}
+                            onClick={() => {
+                              setCoverImage(preset.src)
+                              setCustomCoverPicked(true)
+                            }}
+                            className={`relative aspect-square overflow-hidden rounded-xl border-2 transition-all ${
+                              selected
+                                ? 'scale-[0.98] border-[#0A0A0A]'
+                                : 'border-transparent opacity-80 hover:opacity-100'
+                            }`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={preset.src}
+                              alt={preset.label}
+                              className="h-full w-full object-cover"
+                            />
+                            {selected && (
+                              <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#0A0A0A] text-white">
+                                <Check className="h-2.5 w-2.5" />
+                              </span>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {coverStudioTab === 'upload' && (
+                  <div className="mt-3 space-y-3">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (file) void handleCoverFileUpload(file)
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingCover}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-black/20 bg-[#FAF9F6] px-4 py-5 text-center transition-colors hover:border-[#0A0A0A] disabled:opacity-60"
+                    >
+                      <Upload className="h-5 w-5 text-[#0A0A0A]" />
+                      <span className="text-xs font-semibold text-[#0A0A0A]">
+                        {uploadingCover ? 'Uploading photo…' : 'Upload from camera roll'}
+                      </span>
+                      <span className="text-[11px] text-[#737373]">
+                        JPG, PNG, or WebP · Max 4 MB
+                      </span>
+                    </button>
+
+                    <div className="flex gap-1.5">
+                      <input
+                        type="url"
+                        value={customCoverInput}
+                        onChange={(e) => setCustomCoverInput(e.target.value)}
+                        placeholder="Or paste image URL (https://...)"
+                        className="h-9 min-w-0 flex-1 rounded-xl border border-black/15 px-2.5 text-xs text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const trimmed = customCoverInput.trim()
+                          if (/^https?:\/\//i.test(trimmed)) {
+                            setCoverImage(trimmed)
+                            setCustomCoverPicked(true)
+                            setCustomCoverInput('')
+                            toast.success('Cover URL applied')
+                          } else {
+                            toast.error('Paste a valid https:// image URL')
+                          }
+                        }}
+                        className="h-9 rounded-xl bg-[#0A0A0A] px-3 text-xs font-semibold text-white hover:bg-[#262626]"
+                      >
+                        Use
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

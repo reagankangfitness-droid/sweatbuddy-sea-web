@@ -21,7 +21,7 @@ import {
 import { toast } from 'sonner'
 import { getCategoryLabel } from '@/lib/directory-constants'
 import { formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
-import { getDefaultCoverForCategory } from '@/lib/sg-spots'
+import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { DuplicateEventButton } from '@/components/host/DuplicateEventButton'
 import { HostSignOutButton } from '@/components/host/HostSignOutButton'
 
@@ -292,8 +292,6 @@ export function AccountHubClient({
                   item.event.startsAt,
                   item.event.endsAt,
                 )
-                const coverSrc =
-                  item.event.coverImage || getDefaultCoverForCategory(item.event.category)
                 const isOffered = item.status === 'OFFERED'
                 const isWaitlisted = item.status === 'WAITLISTED'
                 const isConfirmed = item.status === 'CONFIRMED'
@@ -305,11 +303,11 @@ export function AccountHubClient({
                   >
                     <div className="flex min-w-0 items-start gap-4">
                       <div className="hidden h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-[#F6F6F5] sm:block">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={coverSrc}
-                          alt={item.event.title}
-                          className="h-full w-full object-cover"
+                        <EventCoverVisual
+                          coverImage={item.event.coverImage}
+                          title={item.event.title}
+                          category={item.event.category}
+                          size="thumb"
                         />
                       </div>
                       <div className="min-w-0">
@@ -440,7 +438,6 @@ export function AccountHubClient({
           ) : (
             hostedEvents.map((event) => {
               const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
-              const coverSrc = event.coverImage || getDefaultCoverForCategory(event.category)
               const isPast = new Date(event.startsAt).getTime() < nowMs
 
               return (
@@ -450,11 +447,11 @@ export function AccountHubClient({
                 >
                   <div className="flex min-w-0 items-start gap-4">
                     <div className="hidden h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-[#F6F6F5] sm:block">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={coverSrc}
-                        alt={event.title}
-                        className="h-full w-full object-cover"
+                      <EventCoverVisual
+                        coverImage={event.coverImage}
+                        title={event.title}
+                        category={event.category}
+                        size="thumb"
                       />
                     </div>
                     <div className="min-w-0">

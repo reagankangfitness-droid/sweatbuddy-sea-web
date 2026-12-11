@@ -21,9 +21,10 @@ import {
   getPublicHostedEventBySlug,
 } from '@/lib/hosted-events'
 import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
-import { getDefaultCoverForCategory } from '@/lib/sg-spots'
+import { isPosterCover } from '@/lib/poster-studio'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
+import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { EventRsvpForm } from '@/components/events/EventRsvpForm'
 
 export const dynamic = 'force-dynamic'
@@ -38,9 +39,33 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const event = await getPublicHostedEventBySlug(slug)
   if (!event) return { title: 'Event not found' }
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
+  const title = `${event.title} — ${dateLabel}`
+  const description = `${dateLabel}, ${timeLabel} · ${event.locationName} · ${formatSgd(event.priceCents)}. RSVP with instant QR ticket on SweatBuddies.`
+  const ogImageUrl = `${getAppBaseUrl()}/api/events/${event.slug}/og`
+
   return {
-    title: `${event.title} — ${dateLabel}`,
-    description: `${dateLabel}, ${timeLabel} · ${event.locationName} · ${formatSgd(event.priceCents)}. RSVP with instant QR ticket on SweatBuddies.`,
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: 'website',
+      url: `${getAppBaseUrl()}/e/${event.slug}`,
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: event.title,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [ogImageUrl],
+    },
   }
 }
 
@@ -69,7 +94,7 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
   }
 
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
-  const coverSrc = event.coverImage || getDefaultCoverForCategory(event.category)
+  const isPoster = isPosterCover(event.coverImage)
   const mapsHref =
     event.locationUrl ||
     (event.latitude !== null && event.longitude !== null
@@ -160,13 +185,16 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
           {/* LEFT COLUMN: Poster, Host, Attendee Stack, Mini Location Card */}
           <div className="space-y-4 lg:sticky lg:top-24">
             <div className="relative aspect-square w-full overflow-hidden rounded-3xl border border-black/10 bg-[#F6F6F5] shadow-[0_14px_40px_rgba(10,10,10,0.08)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={coverSrc}
-                alt={event.title}
-                className="h-full w-full object-cover"
+              <EventCoverVisual
+                coverImage={event.coverImage}
+                title={event.title}
+                category={event.category}
+                subtitle={event.locationName}
+                dateLabel={`${dateLabel} · ${timeLabel}`}
+                badgeLabel={formatSgd(event.priceCents)}
+                size="poster"
               />
-              {event.listedOnMap && (
+              {event.listedOnMap && !isPoster && (
                 <span className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#0A0A0A] backdrop-blur">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   On Live SG Map

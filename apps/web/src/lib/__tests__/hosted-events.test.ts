@@ -20,6 +20,13 @@ import {
   sanitizeCoverImageUrl,
 } from '@/lib/hosted-events'
 import { buildWhatsAppBlastMessage, getDefaultCoverForCategory } from '@/lib/sg-spots'
+import {
+  POSTER_THEMES,
+  encodePosterCover,
+  getNextShuffledCover,
+  isPosterCover,
+  parsePosterCover,
+} from '@/lib/poster-studio'
 import { buildEventIcs } from '@/lib/ics'
 import { getUpcomingSessions, type ScheduleRow } from '@/lib/weekly-sessions'
 
@@ -289,5 +296,30 @@ describe('Host utility wedge helpers', () => {
     expect(ics).toContain('GEO:1.2806;103.8706\r\n')
     expect(ics).toContain('Route: https://www.strava.com/routes/123456')
     expect(ics).toContain('Map: https://maps.google.com/?q=1.2806\\,103.8706')
+  })
+
+  it('encodes, parses, sanitizes, and shuffles Poster Studio covers cleanly', () => {
+    const encoded = encodePosterCover('swiss-flyer', 'mono')
+    expect(encoded).toBe('poster:swiss-flyer:mono')
+    expect(isPosterCover(encoded)).toBe(true)
+    expect(isPosterCover('/images/hero/run-club.jpg')).toBe(false)
+
+    const parsed = parsePosterCover(encoded)
+    expect(parsed?.theme.id).toBe('swiss-flyer')
+    expect(parsed?.fontStyle).toBe('mono')
+
+    // Valid poster strings pass through sanitizeCoverImageUrl; unknown themes are rejected
+    expect(sanitizeCoverImageUrl('poster:marina-sunrise:editorial')).toBe(
+      'poster:marina-sunrise:editorial',
+    )
+    expect(sanitizeCoverImageUrl('poster:night-track')).toBe('poster:night-track:mono')
+    expect(sanitizeCoverImageUrl('poster:nonexistent-theme:sans')).toBeNull()
+
+    // Shuffle interleaves posters and category photos without getting stuck
+    const first = getNextShuffledCover('/images/unrelated.jpg', 'running')
+    expect(first).toBe(encodePosterCover(POSTER_THEMES[0].id, POSTER_THEMES[0].defaultFont))
+    const second = getNextShuffledCover(first, 'running')
+    expect(second).not.toBe(first)
+    expect(second.startsWith('/images/')).toBe(true)
   })
 })

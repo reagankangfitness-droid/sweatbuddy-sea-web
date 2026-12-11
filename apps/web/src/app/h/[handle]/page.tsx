@@ -12,9 +12,9 @@ import {
 import { prisma } from '@/lib/prisma'
 import { getCategoryLabel } from '@/lib/directory-constants'
 import { computeCapacityStats, formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
-import { getDefaultCoverForCategory } from '@/lib/sg-spots'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
+import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { CopyHostCalendarButton } from '@/components/account/CopyHostCalendarButton'
 
 export const dynamic = 'force-dynamic'
@@ -170,7 +170,6 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
             <div className="mt-4 space-y-4">
               {upcomingEvents.map((event) => {
                 const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
-                const coverSrc = event.coverImage || getDefaultCoverForCategory(event.category)
                 const confirmedCount = event.rsvps.filter((r) => r.status === 'CONFIRMED').length
                 const pendingCount = event.rsvps.filter(
                   (r) =>
@@ -191,11 +190,12 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
                   >
                     <div className="flex min-w-0 items-start gap-4">
                       <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-[#F6F6F5]">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={coverSrc}
-                          alt={event.title}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                        <EventCoverVisual
+                          coverImage={event.coverImage}
+                          title={event.title}
+                          category={event.category}
+                          size="thumb"
+                          className="transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                       </div>
 

@@ -18,6 +18,7 @@ import {
   type LiveMapEvent,
   type SportGlyphKind,
 } from '@/lib/live-map'
+import { isPosterCover } from '@/lib/poster-studio'
 
 const STYLE_URL =
   process.env.NEXT_PUBLIC_OPENFREEMAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron'
@@ -114,6 +115,10 @@ function attachCoverPhoto(
   coverImage: string,
   alt: string,
 ) {
+  if (isPosterCover(coverImage)) {
+    button.classList.remove('sb-live-pin--has-photo')
+    return
+  }
   if (media.querySelector('img')) {
     button.classList.add('sb-live-pin--has-photo')
     return

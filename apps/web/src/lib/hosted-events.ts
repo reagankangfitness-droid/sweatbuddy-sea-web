@@ -1,5 +1,6 @@
 import { customAlphabet } from 'nanoid'
 import { prisma } from '@/lib/prisma'
+import { parsePosterCover } from '@/lib/poster-studio'
 
 export const PENDING_HOLD_MINUTES = 15
 export const PENDING_HOLD_MS = PENDING_HOLD_MINUTES * 60 * 1000
@@ -137,6 +138,10 @@ export function extractSgDateAndTimes(
 export function sanitizeCoverImageUrl(value: string | null | undefined): string | null {
   const trimmed = value?.trim()
   if (!trimmed) return null
+  if (trimmed.startsWith('poster:')) {
+    const parsed = parsePosterCover(trimmed)
+    return parsed ? `poster:${parsed.theme.id}:${parsed.fontStyle}` : null
+  }
   if (trimmed.startsWith('/images/') && !trimmed.includes('..')) {
     return trimmed
   }

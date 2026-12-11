@@ -577,18 +577,18 @@ export function LiveRadarHome({
         <img
           src="/images/brand/hero-clubhouse.jpg"
           alt="Friends laughing together outdoors after a morning run"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_28%]"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_20%] sm:object-[50%_28%]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#171612]/70 via-[#171612]/25 to-[#171612]/90"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#171612]/80 via-[#171612]/20 to-[#171612]/90"
         />
 
         {/* Floating Transparent Navigation */}
         <SiteHeader variant="overlay" />
 
         {/* Hero Middle + Oversized Butter-Yellow Wordmark */}
-        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-4 pb-6 pt-8 sm:px-6 sm:pb-10 sm:pt-12 lg:px-8">
+        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-4 pb-6 pt-3 sm:px-6 sm:pb-10 sm:pt-12 lg:px-8">
           {/* Upper-left subtle editorial intro */}
           <div className="max-w-xs sm:max-w-sm">
             <p className="text-sm font-medium leading-relaxed text-white/90 sm:text-[15px]">
@@ -831,37 +831,39 @@ export function LiveRadarHome({
                 </div>
               )}
 
-              {/* Category pills */}
-              <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/10 bg-white/95 p-1 shadow-md backdrop-blur-md">
-                <button
-                  type="button"
-                  onClick={() => setCategory(null)}
-                  className={`h-7 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors ${
-                    category === null
-                      ? 'bg-[#0A0A0A] text-white'
-                      : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
-                  }`}
-                >
-                  All
-                </button>
-                {DIRECTORY_CATEGORIES.map((cat) => {
-                  const active = category === cat.slug
-                  return (
-                    <button
-                      key={cat.slug}
-                      type="button"
-                      onClick={() => setCategory(active ? null : cat.slug)}
-                      className={`h-7 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors ${
-                        active
-                          ? 'bg-[#0A0A0A] text-white'
-                          : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
-                      }`}
-                    >
-                      {cat.shortLabel}
-                    </button>
-                  )
-                })}
-              </div>
+              {/* Category pills (shown inside map bar only in full-screen mode to avoid duplicate row) */}
+              {fullScreenMap && (
+                <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/10 bg-white/95 p-1 shadow-md backdrop-blur-md">
+                  <button
+                    type="button"
+                    onClick={() => setCategory(null)}
+                    className={`h-7 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors ${
+                      category === null
+                        ? 'bg-[#171612] text-[#F4EB7A]'
+                        : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#171612]'
+                    }`}
+                  >
+                    All
+                  </button>
+                  {DIRECTORY_CATEGORIES.map((cat) => {
+                    const active = category === cat.slug
+                    return (
+                      <button
+                        key={cat.slug}
+                        type="button"
+                        onClick={() => setCategory(active ? null : cat.slug)}
+                        className={`h-7 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors ${
+                          active
+                            ? 'bg-[#171612] text-[#F4EB7A]'
+                            : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#171612]'
+                        }`}
+                      >
+                        {cat.shortLabel}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
               {/* Fullscreen Map Toggle (Desktop) */}
               <button
                 type="button"
@@ -1300,7 +1302,15 @@ export function LiveRadarHome({
           </div>
 
           {/* Scrollable Feed Body */}
-          <div className="flex-1 overflow-y-auto px-3 py-3 lg:px-4">
+          <div
+            className={`flex-1 overflow-y-auto px-3 py-3 lg:max-h-none lg:px-4 ${
+              fullScreenMap
+                ? ''
+                : mobileSheetExpanded
+                  ? 'max-h-[60dvh]'
+                  : 'max-h-[340px]'
+            }`}
+          >
             {mode === 'live' ? (
               filteredEvents.length > 0 ? (
                 <div className="space-y-2.5">

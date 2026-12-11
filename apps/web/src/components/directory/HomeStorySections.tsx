@@ -324,13 +324,12 @@ export function HomeStorySections({
               </p>
             </div>
 
-            <div className="group relative min-h-[220px] overflow-hidden rounded-xl bg-[#171612]">
+            <div className="group relative min-h-[250px] overflow-hidden rounded-xl bg-[#171612] sm:min-h-[220px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/brand/bento-host-card.jpg"
                 alt="Independent fitness host carrying a canvas gym tote and rolled mat"
-                loading="lazy"
-                className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
+                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.03]"
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#171612]/65 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">

@@ -238,11 +238,11 @@ export function DoorCheckInClient({
   return (
     <div className="mx-auto w-full max-w-xl px-4 pb-16 pt-5">
       {/* Dark High-Contrast Resy-Style Door Header */}
-      <div className="rounded-2xl bg-[#0A0A0A] p-5 text-white shadow-sm">
+      <div className="rounded-2xl bg-[#171612] p-5 text-white shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-white/60">
-              Pacer door check-in · {hostName}
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#F4EB7A]">
+              [ Door check-in · {hostName} ]
             </p>
             <h1 className="mt-1 truncate text-lg font-semibold tracking-[-0.02em]">
               {eventTitle}
@@ -278,7 +278,7 @@ export function DoorCheckInClient({
             <button
               type="button"
               onClick={() => setScannerOpen(true)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-[#0A0A0A] hover:bg-white/90"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F4EB7A] px-3 text-xs font-semibold text-[#171612] hover:bg-[#EBE063]"
             >
               <Camera className="h-3.5 w-3.5" />
               Scan QR

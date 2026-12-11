@@ -17,6 +17,19 @@ export interface PosterTheme {
 
 export const POSTER_THEMES: PosterTheme[] = [
   {
+    id: 'clubhouse-olive',
+    label: 'Clubhouse Olive',
+    mode: 'gradient',
+    ink: 'light',
+    cssBackground:
+      'radial-gradient(115% 95% at 15% 15%, #7C795C 0%, #6B684E 52%, #3D3B2C 100%)',
+    ogBackground: 'linear-gradient(135deg, #7C795C 0%, #6B684E 58%, #3B392A 100%)',
+    accentBadgeBg: '#F4EB7A',
+    accentBadgeText: '#171612',
+    swatch: 'linear-gradient(135deg, #6B684E 60%, #F4EB7A 60%)',
+    defaultFont: 'sans',
+  },
+  {
     id: 'marina-sunrise',
     label: 'Sunrise Glow',
     mode: 'gradient',

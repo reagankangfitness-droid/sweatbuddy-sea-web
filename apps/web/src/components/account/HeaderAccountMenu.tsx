@@ -34,7 +34,12 @@ function getInitials(account: HeaderAccountSummary): string {
   return label.slice(0, 2).toUpperCase() || 'SB'
 }
 
-export function HeaderAccountMenu() {
+interface HeaderAccountMenuProps {
+  variant?: 'light' | 'dark'
+}
+
+export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps) {
+  const isDark = variant === 'dark'
   const pathname = usePathname()
   const router = useRouter()
   const [account, setAccount] = useState<HeaderAccountSummary | null>(null)
@@ -142,7 +147,11 @@ export function HeaderAccountMenu() {
     return (
       <div
         aria-hidden="true"
-        className="h-9 w-9 shrink-0 rounded-full border border-black/10 bg-[#F6F6F5] sm:h-10 sm:w-16"
+        className={`h-9 w-9 shrink-0 rounded-full border sm:w-16 ${
+          isDark
+            ? 'border-white/20 bg-white/10'
+            : 'border-[#171612]/10 bg-[#EFECE5]'
+        }`}
       />
     )
   }
@@ -157,7 +166,11 @@ export function HeaderAccountMenu() {
             setAuthModalOpen(true)
             setAuthError(null)
           }}
-          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-black/15 bg-white px-2.5 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] sm:h-10 sm:px-3.5 sm:text-sm"
+          className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors sm:px-3.5 ${
+            isDark
+              ? 'border-white/25 bg-white/10 text-white backdrop-blur-xs hover:border-[#F4EB7A] hover:text-[#F4EB7A]'
+              : 'border-[#171612]/15 bg-white text-[#171612] hover:border-[#171612]'
+          }`}
         >
           <User className="h-3.5 w-3.5 sm:hidden" />
           <span className="hidden whitespace-nowrap min-[400px]:inline">Sign in</span>
@@ -292,13 +305,19 @@ export function HeaderAccountMenu() {
         onClick={() => setMenuOpen((prev) => !prev)}
         aria-expanded={menuOpen}
         aria-label="Open account menu"
-        className={`inline-flex h-9 items-center gap-2 rounded-full border p-1 text-xs font-semibold transition-colors sm:h-10 sm:pl-1 sm:pr-3 ${
-          pathname.startsWith('/me') || pathname === '/host'
-            ? 'border-[#0A0A0A] bg-[#F6F6F5] text-[#0A0A0A]'
-            : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+        className={`inline-flex h-9 items-center gap-2 rounded-full border p-1 text-xs font-semibold transition-colors sm:pl-1 sm:pr-3 ${
+          isDark
+            ? 'border-white/25 bg-[#171612]/60 text-white backdrop-blur-xs hover:border-[#F4EB7A]'
+            : pathname.startsWith('/me') || pathname === '/host'
+              ? 'border-[#171612] bg-[#EFECE5] text-[#171612]'
+              : 'border-[#171612]/15 bg-white text-[#171612] hover:border-[#171612]'
         }`}
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0A0A0A] text-[11px] font-bold text-white">
+        <span
+          className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${
+            isDark ? 'bg-[#F4EB7A] text-[#171612]' : 'bg-[#171612] text-[#F4EB7A]'
+          }`}
+        >
           {getInitials(account)}
         </span>
         <span className="hidden max-w-[96px] truncate sm:inline">{displayName}</span>

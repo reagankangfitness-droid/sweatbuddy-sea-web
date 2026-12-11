@@ -569,138 +569,161 @@ export function LiveRadarHome({
   }
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F6] text-[#0A0A0A]">
-      <SiteHeader />
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#171612]">
+      {/* SECTION 1: Full-Bleed Candid Editorial Hero ("The social club" Brand Rhythm) */}
+      <section className="relative flex min-h-[500px] flex-col justify-between overflow-hidden bg-[#171612] text-white sm:min-h-[580px] lg:min-h-[630px]">
+        {/* Full-bleed warm 35mm candid lifestyle photograph */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/brand/hero-clubhouse.jpg"
+          alt="Friends laughing together outdoors after a morning run"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_28%]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#171612]/70 via-[#171612]/25 to-[#171612]/90"
+        />
 
-      {/* SECTION 1: Welcoming Warm Stone-Cream Hero (Nomadtable warmth + Sweatpals instant search) */}
-      <section className="relative mx-auto w-full max-w-4xl px-4 pb-6 pt-7 text-center sm:px-6 sm:pb-8 sm:pt-11 lg:pt-12">
-        {/* Live Singapore pulse pill */}
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#0A0A0A]/10 bg-white px-3.5 py-1.5 text-xs font-medium text-[#4A4742] shadow-[0_4px_18px_rgba(18,16,14,0.06)]">
-          <span className="relative flex h-2 w-2 shrink-0">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-          </span>
-          <span>
-            <strong className="font-semibold text-[#0A0A0A]">{eventsState.length} sessions</strong>{' '}
-            live this week
-            {timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
-          </span>
-        </div>
+        {/* Floating Transparent Navigation */}
+        <SiteHeader variant="overlay" />
 
-        {/* Warm human headline */}
-        <h1 className="mx-auto mt-4 max-w-2xl text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] text-[#0A0A0A] sm:text-5xl">
-          Find your crew to sweat with.
-        </h1>
-
-        <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#524E47] sm:text-base">
-          Independent runs, racquet mixers &amp; outdoor Pilates. Solo-friendly, zero app download
-          — today, not someday.
-        </p>
-
-        {/* Sweatpals-style instant search pill */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            scrollToMapStage()
-          }}
-          className="mx-auto mt-5 flex max-w-xl items-center gap-2 rounded-full border border-[#0A0A0A]/15 bg-white p-1.5 pl-4 shadow-[0_10px_30px_rgba(18,16,14,0.07)] transition-colors focus-within:border-[#0A0A0A] sm:mt-6"
-        >
-          <Search className="h-4 w-4 shrink-0 text-[#78736A]" aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 5K run, padel, Pilates, or a neighbourhood..."
-            aria-label="Search fitness sessions"
-            className="h-9 min-w-0 flex-1 bg-transparent text-sm text-[#0A0A0A] placeholder:text-[#8A847A] focus:outline-none sm:h-10"
-          />
-          {query && (
+        {/* Hero Middle + Oversized Butter-Yellow Wordmark */}
+        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-between px-4 pb-6 pt-8 sm:px-6 sm:pb-10 sm:pt-12 lg:px-8">
+          {/* Upper-left subtle editorial intro */}
+          <div className="max-w-xs sm:max-w-sm">
+            <p className="text-sm font-medium leading-relaxed text-white/90 sm:text-[15px]">
+              Connect with real people through weekly outdoor runs, racquet mixers &amp; mat
+              sessions.
+            </p>
             <button
               type="button"
-              onClick={() => setQuery('')}
-              aria-label="Clear search"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#78736A] hover:bg-[#F2EFE9] hover:text-[#0A0A0A]"
+              onClick={scrollToMapStage}
+              className="mt-3 inline-flex items-center gap-2 border-b border-white/40 pb-1 text-xs font-medium text-white transition-colors hover:border-[#F4EB7A] hover:text-[#F4EB7A]"
             >
-              <X className="h-3.5 w-3.5" />
+              <span>Discover your next session</span>
+              <ArrowDown className="h-3.5 w-3.5" />
             </button>
-          )}
-          <button
-            type="submit"
-            aria-label="Explore matching sessions on map"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-white transition-transform hover:bg-[#262626] active:scale-95 sm:h-10 sm:w-10"
-          >
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </form>
+          </div>
 
-        {/* 1-tap activity chips synced to live map & cards */}
-        <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setCategory(null)}
-            className={`h-8 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-              category === null
-                ? 'bg-[#0A0A0A] text-white'
-                : 'border border-[#0A0A0A]/10 bg-white text-[#4A4742] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
-            }`}
-          >
-            All ({eventsState.length})
-          </button>
-          {DIRECTORY_CATEGORIES.map((cat) => {
-            const active = category === cat.slug
-            return (
-              <button
-                key={cat.slug}
-                type="button"
-                onClick={() => {
-                  setCategory(active ? null : cat.slug)
-                }}
-                className={`h-8 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? 'bg-[#0A0A0A] text-white'
-                    : 'border border-[#0A0A0A]/10 bg-white text-[#4A4742] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
-                }`}
-              >
-                {cat.shortLabel}
-              </button>
-            )
-          })}
-        </div>
+          {/* Lower: Live Facepile Pill + Full-Width Butter-Yellow Display Wordmark */}
+          <div className="mt-16 sm:mt-20">
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-white/20 bg-[#171612]/65 px-2.5 py-1.5 backdrop-blur-md">
+              <div className="flex items-center -space-x-1.5">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#171612] bg-[#6B684E] text-[10px] font-semibold text-white">
+                  M
+                </span>
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#171612] bg-[#2D2B22] text-[10px] font-semibold text-[#FAF9F5]">
+                  K
+                </span>
+                <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#F4EB7A] px-1.5 font-mono text-[10px] font-bold text-[#171612]">
+                  +{eventsState.length}
+                </span>
+              </div>
+              <span className="pr-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-white/90">
+                Upcoming sessions{timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
+              </span>
+            </div>
 
-        {/* Seamless primary CTAs */}
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-          <button
-            type="button"
-            onClick={scrollToMapStage}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#262626]"
-          >
-            Explore live map
-            <ArrowDown className="h-3.5 w-3.5" />
-          </button>
-          <Link
-            href="/host/new"
-            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#0A0A0A]/15 bg-white px-5 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Host a session
-          </Link>
+            <div className="mt-3 flex items-baseline justify-between gap-2">
+              <h1 className="text-[clamp(2.9rem,11vw,8.25rem)] font-semibold leading-[0.88] tracking-[-0.048em] text-[#F4EB7A]">
+                Sweatbuddies
+                <sup className="ml-1 align-super text-[0.16em] font-medium tracking-normal text-[#F4EB7A]/80">
+                  TM
+                </sup>
+              </h1>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* SECTION 2: Interactive Live Singapore Map Stage (Framed Editorial Canvas + Optional Fullscreen) */}
+      {/* SECTION 2: Interactive Live Map Stage on Warm Stone Canvas */}
       <section
         id="live-map"
         className={
           fullScreenMap
             ? 'fixed inset-0 z-50 flex flex-col bg-white'
-            : 'mx-auto w-full max-w-[1440px] scroll-mt-20 px-3 sm:px-5 lg:px-6'
+            : 'mx-auto w-full max-w-[1440px] scroll-mt-6 px-4 pb-12 pt-10 sm:px-6 sm:pt-14 lg:px-8'
         }
       >
+        {!fullScreenMap && (
+          <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#6B684E]">
+                [ Live map ]
+              </p>
+              <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-[#171612] sm:text-3xl">
+                Find your crew to sweat with.
+              </h2>
+            </div>
+
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              {/* Clean editorial search bar */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                }}
+                className="flex w-full items-center gap-2 rounded-full border border-[#171612]/15 bg-white p-1 pl-3.5 transition-colors focus-within:border-[#171612] sm:w-[300px]"
+              >
+                <Search className="h-3.5 w-3.5 shrink-0 text-[#6B684E]" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search 5K run, padel, Pilates..."
+                  aria-label="Search fitness sessions"
+                  className="h-8 min-w-0 flex-1 bg-transparent text-xs text-[#171612] placeholder:text-[#8A847A] focus:outline-none"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    aria-label="Clear search"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#6B684E] hover:bg-[#EFECE5] hover:text-[#171612]"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </form>
+
+              {/* 1-tap activity filter chips */}
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => setCategory(null)}
+                  className={`h-8 shrink-0 rounded-full px-3 text-xs font-medium transition-colors ${
+                    category === null
+                      ? 'bg-[#171612] text-[#F4EB7A]'
+                      : 'border border-[#171612]/12 bg-white text-[#57534E] hover:border-[#171612] hover:text-[#171612]'
+                  }`}
+                >
+                  All ({eventsState.length})
+                </button>
+                {DIRECTORY_CATEGORIES.map((cat) => {
+                  const active = category === cat.slug
+                  return (
+                    <button
+                      key={cat.slug}
+                      type="button"
+                      onClick={() => setCategory(active ? null : cat.slug)}
+                      className={`h-8 shrink-0 rounded-full px-3 text-xs font-medium transition-colors ${
+                        active
+                          ? 'bg-[#171612] text-[#F4EB7A]'
+                          : 'border border-[#171612]/12 bg-white text-[#57534E] hover:border-[#171612] hover:text-[#171612]'
+                      }`}
+                    >
+                      {cat.shortLabel}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        )}
         <div
-          className={`relative flex flex-1 flex-col overflow-hidden border-[#0A0A0A]/10 bg-white ${
+          className={`relative flex flex-1 flex-col overflow-hidden border-[#171612]/12 bg-white ${
             fullScreenMap
               ? 'h-dvh w-full rounded-none border-0'
-              : 'rounded-[28px] border shadow-[0_20px_60px_rgba(18,16,14,0.08)] lg:h-[680px] xl:h-[720px]'
+              : 'rounded-2xl border shadow-[0_18px_50px_rgba(23,22,18,0.07)] lg:h-[660px] xl:h-[700px]'
           }`}
         >
           {/* Map Stage */}
@@ -1728,6 +1751,8 @@ export function LiveRadarHome({
       {!fullScreenMap && (
         <HomeStorySections
           featuredEvents={filteredEvents.length > 0 ? filteredEvents : eventsState}
+          totalEventsCount={eventsState.length}
+          totalClubsCount={communities.length}
           nowMs={nowMs}
           myPulses={myPulses}
           pulseBusyId={pulseBusyId}

@@ -1,6 +1,10 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { PENDING_HOLD_MINUTES, PENDING_HOLD_MS } from '@/lib/hosted-events'
+import {
+  PENDING_HOLD_MINUTES,
+  PENDING_HOLD_MS,
+  parseEventGroupBuckets,
+} from '@/lib/hosted-events'
 import {
   sendHostedEventTicketEmail,
   sendWaitlistOfferEmail,
@@ -15,6 +19,7 @@ export interface BackfillEventMeta {
   locationName: string
   locationUrl: string | null
   capacity: number | null
+  groupBuckets?: unknown
   priceCents: number
   status: string
   host: {
@@ -53,15 +58,18 @@ export async function expireStaleHoldsTx(
 
 /**
  * Count spots currently occupied (CONFIRMED + unexpired PENDING_PAYMENT + unexpired OFFERED).
+ * Optionally scoped to a specific groupLabel (case-insensitive).
  */
 export async function countActiveSpotsTx(
   tx: Prisma.TransactionClient,
   hostedEventId: string,
   now: Date,
+  groupLabel?: string | null,
 ): Promise<number> {
   return tx.eventRsvp.count({
     where: {
       hostedEventId,
+      ...(groupLabel ? { groupLabel: { equals: groupLabel, mode: 'insensitive' } } : {}),
       OR: [
         { status: 'CONFIRMED' },
         { status: { in: ['PENDING_PAYMENT', 'OFFERED'] }, expiresAt: { gt: now } },
@@ -72,6 +80,7 @@ export async function countActiveSpotsTx(
 
 /**
  * Atomically backfill open capacity from FIFO WAITLISTED guests.
+ * Supports both flat-capacity events and per-group pace/wave buckets.
  * Caller MUST hold a `SELECT ... FOR UPDATE` lock on `hosted_events`.
  */
 export async function promoteWaitlistInTx(
@@ -81,36 +90,62 @@ export async function promoteWaitlistInTx(
 ): Promise<PromotedAttendee[]> {
   if (event.status !== 'PUBLISHED') return []
 
-  let openSpots: number
-  if (event.capacity === null || event.capacity <= 0) {
-    openSpots = 50
-  } else {
-    const activeCount = await countActiveSpotsTx(tx, event.id, now)
-    openSpots = event.capacity - activeCount
-  }
-
-  if (openSpots <= 0) return []
-
-  const candidates = await tx.eventRsvp.findMany({
-    where: {
-      hostedEventId: event.id,
-      status: 'WAITLISTED',
-    },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    take: openSpots,
-    select: {
-      id: true,
-      ticketCode: true,
-      name: true,
-      email: true,
-    },
-  })
-
-  if (candidates.length === 0) return []
-
+  const buckets = parseEventGroupBuckets(event.groupBuckets)
   const isPaid = event.priceCents > 0
   const newStatus: 'CONFIRMED' | 'OFFERED' = isPaid ? 'OFFERED' : 'CONFIRMED'
   const expiresAt = isPaid ? new Date(now.getTime() + PENDING_HOLD_MS) : null
+
+  let overallRemaining: number
+  if (event.capacity === null || event.capacity <= 0) {
+    overallRemaining = 50
+  } else {
+    const totalActive = await countActiveSpotsTx(tx, event.id, now)
+    overallRemaining = Math.max(0, event.capacity - totalActive)
+  }
+
+  if (overallRemaining <= 0) return []
+
+  const candidates: Array<{ id: string; ticketCode: string; name: string; email: string }> = []
+
+  if (buckets.length > 0) {
+    // Promote FIFO per pace/level/wave bucket while respecting overall event capacity
+    for (const bucket of buckets) {
+      if (overallRemaining <= 0) break
+      let bucketOpen = overallRemaining
+      if (bucket.capacity !== null && bucket.capacity > 0) {
+        const bucketActive = await countActiveSpotsTx(tx, event.id, now, bucket.label)
+        bucketOpen = Math.min(overallRemaining, Math.max(0, bucket.capacity - bucketActive))
+      }
+      if (bucketOpen <= 0) continue
+
+      const bucketCandidates = await tx.eventRsvp.findMany({
+        where: {
+          hostedEventId: event.id,
+          status: 'WAITLISTED',
+          groupLabel: { equals: bucket.label, mode: 'insensitive' },
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: bucketOpen,
+        select: { id: true, ticketCode: true, name: true, email: true },
+      })
+
+      candidates.push(...bucketCandidates)
+      overallRemaining -= bucketCandidates.length
+    }
+  } else {
+    const flatCandidates = await tx.eventRsvp.findMany({
+      where: {
+        hostedEventId: event.id,
+        status: 'WAITLISTED',
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: overallRemaining,
+      select: { id: true, ticketCode: true, name: true, email: true },
+    })
+    candidates.push(...flatCandidates)
+  }
+
+  if (candidates.length === 0) return []
 
   const promoted: PromotedAttendee[] = []
   for (const candidate of candidates) {
@@ -213,17 +248,19 @@ export async function reconcileAndBackfillEvent(
 }
 
 /**
- * Compute 1-based FIFO waitlist position for a WAITLISTED RSVP.
+ * Compute 1-based FIFO waitlist position for a WAITLISTED RSVP (optionally scoped to groupLabel).
  */
 export async function getWaitlistPosition(
   hostedEventId: string,
   rsvpCreatedAt: Date,
   rsvpId: string,
+  groupLabel?: string | null,
 ): Promise<number> {
   const ahead = await prisma.eventRsvp.count({
     where: {
       hostedEventId,
       status: 'WAITLISTED',
+      ...(groupLabel ? { groupLabel: { equals: groupLabel, mode: 'insensitive' } } : {}),
       OR: [
         { createdAt: { lt: rsvpCreatedAt } },
         { createdAt: rsvpCreatedAt, id: { lt: rsvpId } },

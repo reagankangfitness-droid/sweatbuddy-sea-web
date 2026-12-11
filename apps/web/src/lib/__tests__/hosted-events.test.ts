@@ -8,11 +8,15 @@ import {
   verifyHostSessionToken,
 } from '@/lib/host-auth'
 import {
+  computeAttendeeReliabilityMap,
+  computeCancelCutoffState,
   computeCapacityStats,
+  computeGroupBucketStats,
   extractSgDateAndTimes,
   formatSgd,
   generateEventSlug,
   generateTicketCode,
+  parseEventGroupBuckets,
   sanitizeCoverImageUrl,
 } from '@/lib/hosted-events'
 import { buildWhatsAppBlastMessage, getDefaultCoverForCategory } from '@/lib/sg-spots'
@@ -191,5 +195,99 @@ describe('Host utility wedge helpers', () => {
 
     expect(slugifyHostHandle('@Marina Sunrise Crew!')).toBe('marina-sunrise-crew')
     expect(slugifyHostHandle('  ECP__Runners 2026 ')).toBe('ecp-runners-2026')
+  })
+
+  it('parses pace/wave group buckets and computes per-group live spots & waitlists', () => {
+    const buckets = parseEventGroupBuckets([
+      { label: '5K Chill', capacity: 2 },
+      { label: '5k chill', capacity: 99 }, // duplicate ignored
+      { label: '10K Tempo', capacity: null },
+      { label: '  ', capacity: 5 }, // blank ignored
+    ])
+    expect(buckets).toEqual([
+      { label: '5K Chill', capacity: 2 },
+      { label: '10K Tempo', capacity: null },
+    ])
+
+    const now = new Date('2026-12-11T04:00:00.000Z')
+    const futureHold = new Date('2026-12-11T04:10:00.000Z')
+    const expiredHold = new Date('2026-12-11T03:50:00.000Z')
+    const stats = computeGroupBucketStats(
+      buckets,
+      [
+        { groupLabel: '5K Chill', status: 'CONFIRMED', expiresAt: null },
+        { groupLabel: '5K Chill', status: 'PENDING_PAYMENT', expiresAt: futureHold },
+        { groupLabel: '5K Chill', status: 'PENDING_PAYMENT', expiresAt: expiredHold },
+        { groupLabel: '5K Chill', status: 'WAITLISTED', expiresAt: null },
+        { groupLabel: '10K Tempo', status: 'CONFIRMED', expiresAt: null },
+      ],
+      now,
+    )
+
+    expect(stats[0]).toMatchObject({
+      label: '5K Chill',
+      confirmedCount: 1,
+      activeCount: 2,
+      waitlistCount: 1,
+      spotsLeft: 0,
+      isFull: true,
+    })
+    expect(stats[1]).toMatchObject({
+      label: '10K Tempo',
+      confirmedCount: 1,
+      spotsLeft: null,
+      isFull: false,
+    })
+  })
+
+  it('evaluates cancellation cutoff windows accurately', () => {
+    const startsAt = new Date('2026-12-12T00:00:00.000Z') // Sat 08:00 SGT
+    const before = new Date('2026-12-10T23:00:00.000Z') // 25h before
+    const after = new Date('2026-12-11T01:00:00.000Z') // 23h before
+
+    expect(computeCancelCutoffState(startsAt, null, after).isPastCutoff).toBe(false)
+    expect(computeCancelCutoffState(startsAt, 24, before).isPastCutoff).toBe(false)
+    expect(computeCancelCutoffState(startsAt, 24, after).isPastCutoff).toBe(true)
+    expect(computeCancelCutoffState(startsAt, 24, after).label).toBe('Cancel up to 24h before start')
+  })
+
+  it('computes attendee reliability tiers (regulars vs no-show flakes) across past events', () => {
+    const now = new Date('2026-12-11T04:00:00.000Z')
+    const lastWeek = new Date('2026-12-04T00:00:00.000Z')
+    const inProgress = new Date('2026-12-11T03:30:00.000Z') // 30m ago -> must NOT count as no-show
+
+    const map = computeAttendeeReliabilityMap(
+      [
+        { email: 'regular@sg.com', status: 'CONFIRMED', checkedInAt: lastWeek, eventStartsAt: lastWeek },
+        { email: 'regular@sg.com', status: 'CONFIRMED', checkedInAt: lastWeek, eventStartsAt: lastWeek },
+        { email: 'regular@sg.com', status: 'CONFIRMED', checkedInAt: lastWeek, eventStartsAt: lastWeek },
+        { email: 'flake@sg.com', status: 'CONFIRMED', checkedInAt: null, eventStartsAt: lastWeek },
+        { email: 'flake@sg.com', status: 'CONFIRMED', checkedInAt: null, eventStartsAt: lastWeek },
+        { email: 'active@sg.com', status: 'CONFIRMED', checkedInAt: null, eventStartsAt: inProgress },
+      ],
+      now,
+    )
+
+    expect(map['regular@sg.com']).toMatchObject({ tier: 'regular', attendedCount: 3, badgeLabel: 'Regular · 3×' })
+    expect(map['flake@sg.com']).toMatchObject({ tier: 'flake', noShowCount: 2, badgeLabel: '2 no-shows' })
+    expect(map['active@sg.com']).toMatchObject({ tier: 'first_timer', noShowCount: 0 })
+  })
+
+  it('embeds exact GEO coordinates and Strava route URL into .ics calendar invites', () => {
+    const ics = buildEventIcs({
+      uid: 'evt-geo-1',
+      title: 'Marina Barrage Sunrise 5K',
+      location: 'Marina Barrage',
+      latitude: 1.2806,
+      longitude: 103.8706,
+      routeUrl: 'https://www.strava.com/routes/123456',
+      startsAt: new Date('2026-12-12T23:30:00.000Z'),
+      endsAt: null,
+      eventUrl: 'https://web-kappa-two-24.vercel.app/e/marina-5k',
+    })
+
+    expect(ics).toContain('GEO:1.2806;103.8706\r\n')
+    expect(ics).toContain('Route: https://www.strava.com/routes/123456')
+    expect(ics).toContain('Map: https://maps.google.com/?q=1.2806\\,103.8706')
   })
 })

@@ -151,6 +151,217 @@ export function sanitizeCoverImageUrl(value: string | null | undefined): string 
   return null
 }
 
+export interface EventGroupBucket {
+  label: string
+  capacity: number | null
+}
+
+export interface EventGroupBucketStat extends EventGroupBucket {
+  confirmedCount: number
+  activeCount: number
+  waitlistCount: number
+  spotsLeft: number | null
+  isFull: boolean
+}
+
+export const DEFAULT_GROUP_TEMPLATES: Record<string, EventGroupBucket[]> = {
+  running: [
+    { label: '5K Chill', capacity: 15 },
+    { label: '5K Steady', capacity: 15 },
+    { label: '10K Tempo', capacity: 10 },
+  ],
+  'racquet-sports': [
+    { label: 'Beginner', capacity: 8 },
+    { label: 'Intermediate', capacity: 8 },
+    { label: 'Advanced', capacity: 8 },
+  ],
+  pilates: [
+    { label: 'Wave 1 (Early)', capacity: 15 },
+    { label: 'Wave 2', capacity: 15 },
+  ],
+  'social-fitness': [
+    { label: 'Chill / Beginner', capacity: 15 },
+    { label: 'Open Pace', capacity: 15 },
+  ],
+}
+
+export function parseEventGroupBuckets(raw: unknown): EventGroupBucket[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const buckets: EventGroupBucket[] = []
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const obj = item as { label?: unknown; capacity?: unknown }
+    const label = typeof obj.label === 'string' ? obj.label.trim().slice(0, 48) : ''
+    if (!label) continue
+    const dedupeKey = label.toLowerCase()
+    if (seen.has(dedupeKey)) continue
+    seen.add(dedupeKey)
+
+    let capacity: number | null = null
+    if (typeof obj.capacity === 'number' && Number.isInteger(obj.capacity) && obj.capacity > 0) {
+      capacity = Math.min(5000, obj.capacity)
+    } else if (typeof obj.capacity === 'string' && obj.capacity.trim() !== '') {
+      const parsed = Number(obj.capacity)
+      if (Number.isInteger(parsed) && parsed > 0) {
+        capacity = Math.min(5000, parsed)
+      }
+    }
+
+    buckets.push({ label, capacity })
+    if (buckets.length >= 6) break
+  }
+
+  return buckets
+}
+
+export function computeGroupBucketStats(
+  buckets: EventGroupBucket[],
+  rsvps: Array<{
+    groupLabel?: string | null
+    status: string
+    expiresAt?: Date | string | null
+  }>,
+  now: Date = new Date(),
+): EventGroupBucketStat[] {
+  const nowMs = now.getTime()
+  return buckets.map((bucket) => {
+    const key = bucket.label.toLowerCase()
+    let confirmedCount = 0
+    let activeCount = 0
+    let waitlistCount = 0
+
+    for (const rsvp of rsvps) {
+      if ((rsvp.groupLabel ?? '').trim().toLowerCase() !== key) continue
+      if (rsvp.status === 'CONFIRMED') {
+        confirmedCount++
+        activeCount++
+      } else if (
+        (rsvp.status === 'PENDING_PAYMENT' || rsvp.status === 'OFFERED') &&
+        rsvp.expiresAt &&
+        new Date(rsvp.expiresAt).getTime() > nowMs
+      ) {
+        activeCount++
+      } else if (rsvp.status === 'WAITLISTED') {
+        waitlistCount++
+      }
+    }
+
+    const { spotsLeft, isFull } = computeCapacityStats(bucket.capacity, activeCount)
+    return {
+      ...bucket,
+      confirmedCount,
+      activeCount,
+      waitlistCount,
+      spotsLeft,
+      isFull,
+    }
+  })
+}
+
+export interface CancelCutoffState {
+  hasCutoff: boolean
+  cutoffHours: number | null
+  cutoffAt: string | null
+  isPastCutoff: boolean
+  label: string | null
+}
+
+export function computeCancelCutoffState(
+  startsAt: Date | string,
+  cancelCutoffHours: number | null | undefined,
+  now: Date = new Date(),
+): CancelCutoffState {
+  if (!cancelCutoffHours || cancelCutoffHours <= 0) {
+    return {
+      hasCutoff: false,
+      cutoffHours: null,
+      cutoffAt: null,
+      isPastCutoff: false,
+      label: null,
+    }
+  }
+  const startMs = new Date(startsAt).getTime()
+  const cutoffMs = startMs - cancelCutoffHours * 60 * 60 * 1000
+  return {
+    hasCutoff: true,
+    cutoffHours: cancelCutoffHours,
+    cutoffAt: new Date(cutoffMs).toISOString(),
+    isPastCutoff: now.getTime() > cutoffMs,
+    label: `Cancel up to ${cancelCutoffHours}h before start`,
+  }
+}
+
+export type AttendeeReliabilityTier = 'regular' | 'returning' | 'flake' | 'first_timer'
+
+export interface AttendeeReliability {
+  attendedCount: number
+  noShowCount: number
+  tier: AttendeeReliabilityTier
+  badgeLabel: string
+}
+
+/**
+ * Compute per-email attendance reliability across a host's past published events
+ * (excluding the current event). Past cutoff = 2h after startsAt so in-progress
+ * sessions never falsely count as no-shows.
+ */
+export function computeAttendeeReliabilityMap(
+  pastRsvps: Array<{
+    email: string
+    status: string
+    checkedInAt: Date | string | null
+    eventStartsAt: Date | string
+  }>,
+  now: Date = new Date(),
+): Record<string, AttendeeReliability> {
+  const twoHoursAgoMs = now.getTime() - 2 * 60 * 60 * 1000
+  const stats = new Map<string, { attended: number; noShow: number }>()
+
+  for (const row of pastRsvps) {
+    if (row.status !== 'CONFIRMED') continue
+    const emailKey = row.email.trim().toLowerCase()
+    if (!emailKey) continue
+    const entry = stats.get(emailKey) ?? { attended: 0, noShow: 0 }
+    if (row.checkedInAt) {
+      entry.attended++
+    } else if (new Date(row.eventStartsAt).getTime() < twoHoursAgoMs) {
+      entry.noShow++
+    }
+    stats.set(emailKey, entry)
+  }
+
+  const out: Record<string, AttendeeReliability> = {}
+  for (const [email, counts] of stats.entries()) {
+    let tier: AttendeeReliabilityTier
+    let badgeLabel: string
+    if (counts.attended >= 3) {
+      tier = 'regular'
+      badgeLabel = `Regular · ${counts.attended}×`
+    } else if (counts.noShow >= 2 && counts.noShow >= counts.attended) {
+      tier = 'flake'
+      badgeLabel = `${counts.noShow} no-shows`
+    } else if (counts.attended >= 1) {
+      tier = 'returning'
+      badgeLabel = `Attended ${counts.attended}×`
+    } else if (counts.noShow === 1) {
+      tier = 'flake'
+      badgeLabel = '1 no-show'
+    } else {
+      tier = 'first_timer'
+      badgeLabel = 'First-timer'
+    }
+    out[email] = {
+      attendedCount: counts.attended,
+      noShowCount: counts.noShow,
+      tier,
+      badgeLabel,
+    }
+  }
+  return out
+}
+
 export interface PublicHostedEventBeacon {
   status: 'ON_DRY' | 'SHELTERED' | 'DELAYED'
   note: string | null
@@ -169,6 +380,7 @@ export interface PublicHostedEventView {
   endsAt: string | null
   locationName: string
   locationUrl: string | null
+  routeUrl: string | null
   latitude: number | null
   longitude: number | null
   coverImage: string | null
@@ -177,6 +389,9 @@ export interface PublicHostedEventView {
   paceOrLevel: string | null
   wetWeatherPlan: string | null
   soloFriendly: boolean
+  requireEmergencyContact: boolean
+  cancelCutoffHours: number | null
+  groupBuckets: EventGroupBucketStat[]
   seriesId: string | null
   capacity: number | null
   priceCents: number
@@ -216,7 +431,7 @@ export async function getPublicHostedEventBySlug(
           ],
         },
         orderBy: { createdAt: 'desc' },
-        select: { status: true, name: true, goingSolo: true },
+        select: { status: true, name: true, goingSolo: true, groupLabel: true, expiresAt: true },
       },
     },
   })
@@ -255,6 +470,9 @@ export async function getPublicHostedEventBySlug(
     confirmedCount + pendingCount + offeredCount,
   )
 
+  const parsedBuckets = parseEventGroupBuckets(event.groupBuckets)
+  const groupBucketStats = computeGroupBucketStats(parsedBuckets, event.rsvps, now)
+
   return {
     id: event.id,
     slug: event.slug,
@@ -266,6 +484,7 @@ export async function getPublicHostedEventBySlug(
     endsAt: event.endsAt ? event.endsAt.toISOString() : null,
     locationName: event.locationName,
     locationUrl: event.locationUrl,
+    routeUrl: event.routeUrl,
     latitude: event.latitude,
     longitude: event.longitude,
     coverImage: event.coverImage,
@@ -274,6 +493,9 @@ export async function getPublicHostedEventBySlug(
     paceOrLevel: event.paceOrLevel,
     wetWeatherPlan: event.wetWeatherPlan,
     soloFriendly: event.soloFriendly,
+    requireEmergencyContact: event.requireEmergencyContact,
+    cancelCutoffHours: event.cancelCutoffHours,
+    groupBuckets: groupBucketStats,
     seriesId: event.seriesId,
     capacity: event.capacity,
     priceCents: event.priceCents,

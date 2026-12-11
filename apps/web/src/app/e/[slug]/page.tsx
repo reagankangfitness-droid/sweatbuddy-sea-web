@@ -8,6 +8,7 @@ import {
   Clock,
   CloudRain,
   MapPin,
+  Route,
   Sparkles,
   Users,
 } from 'lucide-react'
@@ -55,8 +56,14 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
     notFound()
   }
 
-  // If a hold/offer expired while guests are waiting, cascade FIFO promotion before rendering
-  if (event.waitlistCount > 0 && event.spotsLeft !== null && event.spotsLeft > 0) {
+  // If a hold/offer expired while guests are waiting (flat or per-group), cascade FIFO promotion before rendering
+  const hasGroupReconcileNeed = event.groupBuckets.some(
+    (b) => b.waitlistCount > 0 && (b.spotsLeft === null || b.spotsLeft > 0),
+  )
+  if (
+    event.waitlistCount > 0 &&
+    ((event.spotsLeft !== null && event.spotsLeft > 0) || hasGroupReconcileNeed)
+  ) {
     await reconcileAndBackfillEvent(event.id, getAppBaseUrl())
     event = (await getPublicHostedEventBySlug(slug)) ?? event
   }
@@ -268,6 +275,28 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
                   : 'Open pin in Google Maps'}
               </p>
             </a>
+
+            {/* Strava / Route Map Card (when provided by host) */}
+            {event.routeUrl && (
+              <a
+                href={event.routeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group block rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-[#0A0A0A]"
+              >
+                <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Route className="h-3.5 w-3.5 text-[#0A0A0A]" />
+                    Route preview
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </div>
+                <p className="mt-2 text-sm font-semibold text-[#0A0A0A]">
+                  View Strava / GPX route map
+                </p>
+                <p className="mt-0.5 truncate text-xs text-[#525252]">{event.routeUrl}</p>
+              </a>
+            )}
           </div>
 
           {/* RIGHT COLUMN: Title, Date/Time Capsule, Sweat Chips, RSVP Card, About */}
@@ -283,6 +312,11 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
                 <span className="rounded-full border border-black/10 px-3 py-1 font-mono text-[11px] text-[#525252]">
                   {capacityLabel}
                 </span>
+                {event.cancelCutoffHours && (
+                  <span className="rounded-full border border-black/10 px-3 py-1 font-mono text-[11px] text-[#525252]">
+                    {event.cancelCutoffHours}h cancel cutoff
+                  </span>
+                )}
               </div>
 
               <h1 className="mt-3.5 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
@@ -339,6 +373,9 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
               isFull={event.isFull}
               waitlistCount={event.waitlistCount}
               isCancelled={event.status === 'CANCELLED'}
+              groupBuckets={event.groupBuckets}
+              requireEmergencyContact={event.requireEmergencyContact}
+              cancelCutoffHours={event.cancelCutoffHours}
               defaultAttendee={
                 currentAccount
                   ? {

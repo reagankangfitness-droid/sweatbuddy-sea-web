@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { customAlphabet } from 'nanoid'
 import { z } from 'zod'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { normalizeCategorySlug } from '@/lib/directory-constants'
 import { getCurrentHost } from '@/lib/host-auth'
@@ -8,6 +9,7 @@ import {
   DEFAULT_WAIVER_TEXT,
   computeCapacityStats,
   generateEventSlug,
+  parseEventGroupBuckets,
   sanitizeCoverImageUrl,
 } from '@/lib/hosted-events'
 import { getDefaultCoverForCategory } from '@/lib/sg-spots'
@@ -37,6 +39,13 @@ const createEventSchema = z.object({
     .refine((val) => /^https?:\/\//i.test(val), 'Location link must use http or https.')
     .optional()
     .or(z.literal('')),
+  routeUrl: z
+    .string()
+    .trim()
+    .url('Route link must be a valid URL starting with https://')
+    .refine((val) => /^https?:\/\//i.test(val), 'Route link must use http or https.')
+    .optional()
+    .or(z.literal('')),
   latitude: z.number().min(1.1).max(1.5).nullable().optional(),
   longitude: z.number().min(103.5).max(104.2).nullable().optional(),
   coverImage: z.string().trim().max(500).optional().or(z.literal('')),
@@ -45,6 +54,19 @@ const createEventSchema = z.object({
   paceOrLevel: z.string().trim().max(80).optional().or(z.literal('')),
   wetWeatherPlan: z.string().trim().max(80).optional().or(z.literal('')),
   soloFriendly: z.boolean().optional(),
+  requireEmergencyContact: z.boolean().optional(),
+  cancelCutoffHours: z
+    .union([z.number().int().min(1).max(168), z.null(), z.literal('')])
+    .optional(),
+  groupBuckets: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(48),
+        capacity: z.union([z.number().int().min(1).max(5000), z.null()]).optional(),
+      }),
+    )
+    .max(6)
+    .optional(),
   repeatWeeks: z.number().int().min(1).max(4).optional(),
   capacity: z
     .union([z.number().int().min(1).max(5000), z.null(), z.literal('')])
@@ -185,9 +207,22 @@ export async function POST(request: NextRequest) {
   }
   const priceCents = Math.round(priceDollars * 100)
 
-  const capacity =
-    typeof input.capacity === 'number' && Number.isFinite(input.capacity)
+  const normalizedBuckets = parseEventGroupBuckets(input.groupBuckets ?? [])
+  const hasGroupBuckets = normalizedBuckets.length > 0
+  const allGroupsCapped = hasGroupBuckets && normalizedBuckets.every((b) => b.capacity !== null)
+  const totalBucketCap = allGroupsCapped
+    ? normalizedBuckets.reduce((sum, b) => sum + (b.capacity ?? 0), 0)
+    : null
+
+  const capacity = hasGroupBuckets
+    ? totalBucketCap
+    : typeof input.capacity === 'number' && Number.isFinite(input.capacity)
       ? input.capacity
+      : null
+
+  const cancelCutoffHours =
+    typeof input.cancelCutoffHours === 'number' && Number.isFinite(input.cancelCutoffHours)
+      ? input.cancelCutoffHours
       : null
 
   let communitySlug: string | null = null
@@ -228,6 +263,7 @@ export async function POST(request: NextRequest) {
         endsAt: weekEnd,
         locationName: input.locationName,
         locationUrl: input.locationUrl || null,
+        routeUrl: input.routeUrl || null,
         latitude: input.latitude ?? null,
         longitude: input.longitude ?? null,
         coverImage: safeCover,
@@ -236,6 +272,11 @@ export async function POST(request: NextRequest) {
         paceOrLevel: input.paceOrLevel || null,
         wetWeatherPlan: input.wetWeatherPlan || null,
         soloFriendly: input.soloFriendly ?? true,
+        requireEmergencyContact: input.requireEmergencyContact ?? false,
+        cancelCutoffHours,
+        groupBuckets: hasGroupBuckets
+          ? (normalizedBuckets as unknown as Prisma.InputJsonValue)
+          : Prisma.JsonNull,
         seriesId,
         capacity,
         priceCents,

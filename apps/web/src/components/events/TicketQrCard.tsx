@@ -21,12 +21,15 @@ interface TicketQrCardProps {
   ticketCode: string
   status: string
   attendeeName: string
+  groupLabel?: string | null
   qrValue: string
   priceCents: number
   checkedInAt: string | null
   expiresAt: string | null
   waitlistPosition: number | null
   promotedFromWaitlist: boolean
+  cancelCutoffHours?: number | null
+  isPastCancelCutoff?: boolean
 }
 
 function formatRemaining(expiresAtIso: string | null, nowMs: number): string | null {
@@ -42,12 +45,15 @@ export function TicketQrCard({
   ticketCode,
   status,
   attendeeName,
+  groupLabel = null,
   qrValue,
   priceCents,
   checkedInAt,
   expiresAt,
   waitlistPosition,
   promotedFromWaitlist,
+  cancelCutoffHours = null,
+  isPastCancelCutoff = false,
 }: TicketQrCardProps) {
   const router = useRouter()
   const [polls, setPolls] = useState(0)
@@ -152,6 +158,7 @@ export function TicketQrCard({
                   : promotedFromWaitlist
                     ? 'Confirmed from waitlist'
                     : 'Spot confirmed'}
+                {groupLabel ? ` · ${groupLabel}` : ''}
               </span>
             </>
           ) : isOffered ? (
@@ -317,7 +324,12 @@ export function TicketQrCard({
             </a>
 
             {!checkedInAt &&
-              (!confirmCancel ? (
+              (isPastCancelCutoff && priceCents > 0 ? (
+                <p className="rounded-xl border border-black/10 bg-[#F6F6F5] px-3.5 py-2.5 text-center text-xs text-[#525252]">
+                  The {cancelCutoffHours}h cancellation cutoff has passed for paid tickets. Message
+                  the host if you can&apos;t attend.
+                </p>
+              ) : !confirmCancel ? (
                 <button
                   type="button"
                   onClick={() => setConfirmCancel(true)}

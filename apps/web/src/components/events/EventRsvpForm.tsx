@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, CheckCircle2, Clock, Lock, ShieldCheck } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Clock, Lock, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatSgd } from '@/lib/hosted-events'
+import { formatSgd, type EventGroupBucketStat } from '@/lib/hosted-events'
 
 interface EventRsvpFormProps {
   slug: string
@@ -13,6 +13,9 @@ interface EventRsvpFormProps {
   isFull: boolean
   waitlistCount: number
   isCancelled: boolean
+  groupBuckets?: EventGroupBucketStat[]
+  requireEmergencyContact?: boolean
+  cancelCutoffHours?: number | null
   defaultAttendee?: {
     name?: string | null
     email?: string | null
@@ -27,21 +30,39 @@ export function EventRsvpForm({
   isFull,
   waitlistCount,
   isCancelled,
+  groupBuckets = [],
+  requireEmergencyContact = false,
+  cancelCutoffHours = null,
   defaultAttendee,
 }: EventRsvpFormProps) {
   const router = useRouter()
   const [name, setName] = useState(defaultAttendee?.name ?? '')
   const [email, setEmail] = useState(defaultAttendee?.email ?? '')
   const [phone, setPhone] = useState(defaultAttendee?.phone ?? '')
+  const [selectedGroup, setSelectedGroup] = useState<string>(() => {
+    if (groupBuckets.length === 0) return ''
+    const firstOpen = groupBuckets.find((b) => !b.isFull)
+    return firstOpen?.label ?? groupBuckets[0].label
+  })
+  const [emergencyContactName, setEmergencyContactName] = useState('')
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState('')
   const [goingSolo, setGoingSolo] = useState(false)
   const [waiverAccepted, setWaiverAccepted] = useState(false)
+  const [waiverSignedName, setWaiverSignedName] = useState(defaultAttendee?.name ?? '')
   const [waiverExpanded, setWaiverExpanded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [waitlistMode, setWaitlistMode] = useState(isFull)
+  const [forcedWaitlist, setForcedWaitlist] = useState(false)
+
+  const activeBucket =
+    groupBuckets.length > 0
+      ? groupBuckets.find((b) => b.label === selectedGroup) ?? groupBuckets[0]
+      : null
+  const waitlistMode = forcedWaitlist || (activeBucket ? activeBucket.isFull : isFull)
+  const effectiveWaitlistCount = activeBucket ? activeBucket.waitlistCount : waitlistCount
 
   const isPaid = priceCents > 0
-  const nextPosition = waitlistCount + 1
+  const nextPosition = effectiveWaitlistCount + 1
 
   if (isCancelled) {
     return (
@@ -58,8 +79,26 @@ export function EventRsvpForm({
     event.preventDefault()
     setError(null)
 
+    if (groupBuckets.length > 0 && !activeBucket) {
+      setError('Please pick your pace, level, or wave group.')
+      return
+    }
+
+    if (requireEmergencyContact) {
+      if (emergencyContactName.trim().length < 2 || emergencyContactPhone.trim().length < 6) {
+        setError('Please enter your emergency contact name and phone number.')
+        return
+      }
+    }
+
     if (!waiverAccepted) {
       setError('Please accept the liability waiver to continue.')
+      return
+    }
+
+    const signed = waiverSignedName.trim()
+    if (signed.length < 2) {
+      setError('Please type your full name to sign the digital waiver.')
       return
     }
 
@@ -72,6 +111,14 @@ export function EventRsvpForm({
           name: name.trim(),
           email: email.trim(),
           phone: phone.trim(),
+          groupLabel: activeBucket?.label || undefined,
+          emergencyContactName: requireEmergencyContact
+            ? emergencyContactName.trim()
+            : undefined,
+          emergencyContactPhone: requireEmergencyContact
+            ? emergencyContactPhone.trim()
+            : undefined,
+          waiverSignedName: signed,
           goingSolo,
           waiverAccepted: true,
           joinWaitlist: waitlistMode,
@@ -81,7 +128,7 @@ export function EventRsvpForm({
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
         if (response.status === 409 && data.waitlistAvailable) {
-          setWaitlistMode(true)
+          setForcedWaitlist(true)
           const msg = 'The last spot was just taken—tap below to join the auto-waitlist!'
           setError(msg)
           toast.info(msg)
@@ -140,7 +187,7 @@ export function EventRsvpForm({
         </div>
         {waitlistMode ? (
           <span className="rounded-full bg-[#F6F6F5] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#525252]">
-            {waitlistCount > 0 ? `${waitlistCount} in line` : 'First in line'}
+            {effectiveWaitlistCount > 0 ? `${effectiveWaitlistCount} in line` : 'First in line'}
           </span>
         ) : (
           isPaid && (
@@ -163,6 +210,53 @@ export function EventRsvpForm({
       )}
 
       <div className="mt-5 space-y-4">
+        {/* 1-Tap Pace / Level / Wave Group Picker */}
+        {groupBuckets.length > 0 && (
+          <div>
+            <span className="block text-xs font-semibold text-[#0A0A0A]">
+              Pick your group <span className="text-[#737373]">*</span>
+            </span>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {groupBuckets.map((bucket) => {
+                const selected = activeBucket?.label === bucket.label
+                const spotsLabel =
+                  bucket.capacity === null
+                    ? `${bucket.confirmedCount} going · Open`
+                    : bucket.isFull
+                      ? bucket.waitlistCount > 0
+                        ? `Full · ${bucket.waitlistCount} waiting`
+                        : 'Full · Waitlist'
+                      : `${bucket.spotsLeft} of ${bucket.capacity} left`
+                return (
+                  <button
+                    key={bucket.label}
+                    type="button"
+                    onClick={() => {
+                      setSelectedGroup(bucket.label)
+                      setForcedWaitlist(false)
+                      setError(null)
+                    }}
+                    className={`rounded-xl border px-3 py-2.5 text-left transition-all ${
+                      selected
+                        ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
+                        : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+                    }`}
+                  >
+                    <p className="truncate text-xs font-semibold">{bucket.label}</p>
+                    <p
+                      className={`mt-0.5 font-mono text-[10px] ${
+                        selected ? 'text-white/75' : 'text-[#525252]'
+                      }`}
+                    >
+                      {spotsLabel}
+                    </p>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         <div>
           <label htmlFor="rsvp-name" className="block text-xs font-semibold text-[#0A0A0A]">
             Full name
@@ -173,7 +267,13 @@ export function EventRsvpForm({
             required
             autoComplete="name"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              const nextName = e.target.value
+              setName(nextName)
+              if (!waiverSignedName || waiverSignedName === name) {
+                setWaiverSignedName(nextName)
+              }
+            }}
             placeholder="Alex Tan"
             className="mt-1.5 h-11 w-full rounded-xl border border-black/15 bg-white px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#737373] focus:border-[#0A0A0A] focus:outline-none"
           />
@@ -211,6 +311,36 @@ export function EventRsvpForm({
           />
         </div>
 
+        {/* Emergency Contact (ICE) — shown only when host requires it */}
+        {requireEmergencyContact && (
+          <div className="rounded-xl border border-black/10 bg-[#F6F6F5]/60 p-3.5 space-y-3">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0A0A0A]">
+              <ShieldAlert className="h-3.5 w-3.5 text-[#0A0A0A]" />
+              Emergency contact (ICE) <span className="text-[#737373]">*</span>
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <input
+                type="text"
+                required
+                value={emergencyContactName}
+                onChange={(e) => setEmergencyContactName(e.target.value)}
+                placeholder="Contact name"
+                aria-label="Emergency contact name"
+                className="h-10 w-full rounded-xl border border-black/15 bg-white px-3 text-xs text-[#0A0A0A] placeholder:text-[#737373] focus:border-[#0A0A0A] focus:outline-none"
+              />
+              <input
+                type="tel"
+                required
+                value={emergencyContactPhone}
+                onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                placeholder="+65 9876 5432"
+                aria-label="Emergency contact phone"
+                className="h-10 w-full rounded-xl border border-black/15 bg-white px-3 text-xs text-[#0A0A0A] placeholder:text-[#737373] focus:border-[#0A0A0A] focus:outline-none"
+              />
+            </div>
+          </div>
+        )}
+
         {/* Going solo 1-tap toggle */}
         <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-black/10 bg-[#F6F6F5]/60 px-3.5 py-2.5 text-xs">
           <span>
@@ -225,8 +355,8 @@ export function EventRsvpForm({
           />
         </label>
 
-        {/* 1-tap Liability Waiver */}
-        <div className="rounded-xl border border-black/10 bg-[#F6F6F5] p-3.5">
+        {/* Inline Digital Liability Waiver + Typed Signature */}
+        <div className="rounded-xl border border-black/10 bg-[#F6F6F5] p-3.5 space-y-3">
           <div className="flex items-start gap-2.5">
             <input
               id="rsvp-waiver"
@@ -250,7 +380,31 @@ export function EventRsvpForm({
               </button>
             </div>
           </div>
+
+          <div className="border-t border-black/10 pt-2.5">
+            <label
+              htmlFor="rsvp-waiver-sign"
+              className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#525252]"
+            >
+              Digital signature (type full name) *
+            </label>
+            <input
+              id="rsvp-waiver-sign"
+              type="text"
+              required
+              value={waiverSignedName}
+              onChange={(e) => setWaiverSignedName(e.target.value)}
+              placeholder="Alex Tan"
+              className="mt-1.5 h-10 w-full rounded-xl border border-black/15 bg-white px-3 text-sm italic text-[#0A0A0A] placeholder:not-italic placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+            />
+          </div>
         </div>
+
+        {cancelCutoffHours && (
+          <p className="text-center font-mono text-[11px] text-[#525252]">
+            Cancellation cutoff: up to {cancelCutoffHours}h before start
+          </p>
+        )}
 
         {error && (
           <p

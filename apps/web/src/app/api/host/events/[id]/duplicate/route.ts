@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
 import { generateEventSlug } from '@/lib/hosted-events'
@@ -53,6 +54,7 @@ export async function POST(
       endsAt: nextEndsAt,
       locationName: source.locationName,
       locationUrl: source.locationUrl,
+      routeUrl: source.routeUrl,
       latitude: source.latitude,
       longitude: source.longitude,
       coverImage: source.coverImage,
@@ -61,6 +63,12 @@ export async function POST(
       paceOrLevel: source.paceOrLevel,
       wetWeatherPlan: source.wetWeatherPlan,
       soloFriendly: source.soloFriendly,
+      requireEmergencyContact: source.requireEmergencyContact,
+      cancelCutoffHours: source.cancelCutoffHours,
+      groupBuckets:
+        source.groupBuckets === null
+          ? Prisma.JsonNull
+          : (source.groupBuckets as Prisma.InputJsonValue),
       seriesId: source.seriesId,
       capacity: source.capacity,
       priceCents: source.priceCents,

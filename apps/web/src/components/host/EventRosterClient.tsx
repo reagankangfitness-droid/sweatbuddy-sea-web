@@ -18,7 +18,11 @@ import {
   UserMinus,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { formatSgd, type PublicHostedEventBeacon } from '@/lib/hosted-events'
+import {
+  formatSgd,
+  type AttendeeReliability,
+  type PublicHostedEventBeacon,
+} from '@/lib/hosted-events'
 import { buildWhatsAppBlastMessage } from '@/lib/sg-spots'
 
 export interface RosterRsvpItem {
@@ -27,6 +31,11 @@ export interface RosterRsvpItem {
   name: string
   email: string
   phone: string | null
+  groupLabel: string | null
+  goingSolo: boolean
+  emergencyContactName: string | null
+  emergencyContactPhone: string | null
+  waiverSignedName: string | null
   status: string
   amountCents: number
   paidAt: string | null
@@ -36,6 +45,7 @@ export interface RosterRsvpItem {
   expiresAt: string | null
   checkedInAt: string | null
   createdAt: string
+  reliability: AttendeeReliability
 }
 
 interface EventRosterClientProps {
@@ -49,6 +59,7 @@ interface EventRosterClientProps {
   sweatTags: string[]
   capacity: number | null
   priceCents: number
+  groupLabels?: string[]
   publicPath: string
   initialRsvps: RosterRsvpItem[]
   initialBeacon: PublicHostedEventBeacon | null
@@ -68,6 +79,7 @@ export function EventRosterClient({
   sweatTags,
   capacity,
   priceCents,
+  groupLabels = [],
   publicPath,
   initialRsvps,
   initialBeacon,
@@ -77,6 +89,7 @@ export function EventRosterClient({
   const [rsvps, setRsvps] = useState<RosterRsvpItem[]>(initialRsvps)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<StatusFilter>('all')
+  const [groupFilter, setGroupFilter] = useState<string>('all')
   const [copied, setCopied] = useState(false)
   const [copiedBlast, setCopiedBlast] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -121,6 +134,14 @@ export function EventRosterClient({
     }
   }, [rsvps, capacity])
 
+  const availableGroups = useMemo(() => {
+    const set = new Set<string>(groupLabels)
+    for (const r of rsvps) {
+      if (r.groupLabel) set.add(r.groupLabel)
+    }
+    return Array.from(set)
+  }, [groupLabels, rsvps])
+
   const filteredRsvps = useMemo(() => {
     const q = query.trim().toLowerCase()
     const matches = rsvps.filter((rsvp) => {
@@ -132,11 +153,15 @@ export function EventRosterClient({
         return false
       }
       if (filter === 'pending' && rsvp.status !== 'PENDING_PAYMENT') return false
+      if (groupFilter !== 'all') {
+        if ((rsvp.groupLabel ?? '').toLowerCase() !== groupFilter.toLowerCase()) return false
+      }
       if (!q) return true
       return (
         rsvp.name.toLowerCase().includes(q) ||
         rsvp.email.toLowerCase().includes(q) ||
         (rsvp.phone ?? '').toLowerCase().includes(q) ||
+        (rsvp.groupLabel ?? '').toLowerCase().includes(q) ||
         rsvp.ticketCode.toLowerCase().includes(q)
       )
     })
@@ -151,7 +176,7 @@ export function EventRosterClient({
     }
 
     return matches
-  }, [rsvps, query, filter])
+  }, [rsvps, query, filter, groupFilter])
 
   async function handleCopyLink() {
     const fullUrl =
@@ -588,6 +613,48 @@ export function EventRosterClient({
         ))}
       </div>
 
+      {/* Group / Pace Bucket Filter Pills (when session uses grouped slots) */}
+      {availableGroups.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+            Group:
+          </span>
+          <button
+            type="button"
+            onClick={() => setGroupFilter('all')}
+            className={`h-8 rounded-full px-3 text-xs font-semibold transition-colors ${
+              groupFilter === 'all'
+                ? 'bg-[#0A0A0A] text-white'
+                : 'border border-black/10 bg-[#F6F6F5] text-[#404040] hover:border-[#0A0A0A]'
+            }`}
+          >
+            All groups
+          </button>
+          {availableGroups.map((label) => {
+            const count = rsvps.filter(
+              (r) =>
+                r.status === 'CONFIRMED' &&
+                (r.groupLabel ?? '').toLowerCase() === label.toLowerCase(),
+            ).length
+            const active = groupFilter.toLowerCase() === label.toLowerCase()
+            return (
+              <button
+                key={label}
+                type="button"
+                onClick={() => setGroupFilter(active ? 'all' : label)}
+                className={`h-8 rounded-full px-3 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-[#0A0A0A] text-white'
+                    : 'border border-black/10 bg-white text-[#404040] hover:border-[#0A0A0A]'
+                }`}
+              >
+                {label} ({count})
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       {/* Roster list */}
       {filteredRsvps.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-black/15 bg-[#F6F6F5]/60 px-6 py-12 text-center">
@@ -626,6 +693,29 @@ export function EventRosterClient({
                     <span className="rounded-md bg-[#F6F6F5] px-2 py-0.5 font-mono text-[11px] font-medium text-[#404040]">
                       {rsvp.ticketCode}
                     </span>
+                    {rsvp.groupLabel && (
+                      <span className="rounded-full border border-black/15 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#0A0A0A]">
+                        {rsvp.groupLabel}
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        rsvp.reliability.tier === 'regular'
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : rsvp.reliability.tier === 'flake'
+                            ? 'bg-amber-50 text-amber-900'
+                            : rsvp.reliability.tier === 'returning'
+                              ? 'bg-[#F6F6F5] text-[#404040]'
+                              : 'border border-black/10 text-[#737373]'
+                      }`}
+                    >
+                      {rsvp.reliability.badgeLabel}
+                    </span>
+                    {rsvp.goingSolo && (
+                      <span className="rounded-full bg-[#F6F6F5] px-2 py-0.5 text-[10px] font-medium text-[#525252]">
+                        Solo
+                      </span>
+                    )}
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
                         isConfirmed
@@ -658,8 +748,13 @@ export function EventRosterClient({
                     {rsvp.phone && <span>· {rsvp.phone}</span>}
                     <span className="inline-flex items-center gap-1 text-[#737373]">
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      Waiver signed
+                      Waiver signed{rsvp.waiverSignedName ? ` (${rsvp.waiverSignedName})` : ''}
                     </span>
+                    {rsvp.emergencyContactName && rsvp.emergencyContactPhone && (
+                      <span className="text-[#525252]">
+                        · ICE: <strong className="font-medium text-[#0A0A0A]">{rsvp.emergencyContactName}</strong> ({rsvp.emergencyContactPhone})
+                      </span>
+                    )}
                   </div>
                 </div>
 

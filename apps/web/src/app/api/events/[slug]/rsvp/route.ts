@@ -6,6 +6,7 @@ import {
   formatSgEventDateTime,
   generateTicketCode,
   getAppBaseUrl,
+  parseEventGroupBuckets,
   PENDING_HOLD_MS,
 } from '@/lib/hosted-events'
 import {
@@ -24,6 +25,10 @@ const rsvpSchema = z.object({
   name: z.string().trim().min(2, 'Please enter your name.').max(160),
   email: z.string().trim().email('Please enter a valid email address.').max(255),
   phone: z.string().trim().min(6, 'Please enter a valid phone number.').max(40),
+  groupLabel: z.string().trim().max(80).optional().or(z.literal('')),
+  emergencyContactName: z.string().trim().max(160).optional().or(z.literal('')),
+  emergencyContactPhone: z.string().trim().max(40).optional().or(z.literal('')),
+  waiverSignedName: z.string().trim().max(160).optional().or(z.literal('')),
   waiverAccepted: z.literal(true, {
     errorMap: () => ({ message: 'You must accept the liability waiver to RSVP.' }),
   }),
@@ -55,8 +60,20 @@ export async function POST(
       return NextResponse.json({ error: firstError }, { status: 400 })
     }
 
-    const { name, phone, joinWaitlist, goingSolo } = parsed.data
+    const {
+      name,
+      phone,
+      groupLabel: rawGroupLabel,
+      emergencyContactName: rawIceName,
+      emergencyContactPhone: rawIcePhone,
+      waiverSignedName: rawWaiverSignedName,
+      joinWaitlist,
+      goingSolo,
+    } = parsed.data
     const email = parsed.data.email.toLowerCase()
+    const waiverSignedName = rawWaiverSignedName?.trim() || name
+    const emergencyContactName = rawIceName?.trim() || null
+    const emergencyContactPhone = rawIcePhone?.trim() || null
     const now = new Date()
 
     const txResult = await prisma.$transaction(async (tx) => {
@@ -81,6 +98,32 @@ export async function POST(
       if (event.status === 'CANCELLED') {
         throw new RsvpBusinessError('This session has been cancelled.', 400)
       }
+
+      // Validate emergency contact when required by the host
+      if (event.requireEmergencyContact) {
+        if (!emergencyContactName || emergencyContactName.length < 2) {
+          throw new RsvpBusinessError('Please add an emergency contact name.', 400)
+        }
+        if (!emergencyContactPhone || emergencyContactPhone.length < 6) {
+          throw new RsvpBusinessError('Please add an emergency contact phone number.', 400)
+        }
+      }
+
+      // Resolve selected pace/level/wave group bucket when event uses grouped slots
+      const eventBuckets = parseEventGroupBuckets(event.groupBuckets)
+      let selectedBucket: { label: string; capacity: number | null } | null = null
+      if (eventBuckets.length > 0) {
+        const requested = (rawGroupLabel ?? '').trim().toLowerCase()
+        selectedBucket =
+          eventBuckets.find((b) => b.label.toLowerCase() === requested) ?? null
+        if (!selectedBucket) {
+          throw new RsvpBusinessError(
+            'Please pick your pace, level, or wave group before confirming.',
+            400,
+          )
+        }
+      }
+      const resolvedGroupLabel = selectedBucket?.label ?? null
 
       // 1. Expire stale 15-minute payment holds & waitlist offers, then backfill FIFO waitlisted guests first
       await expireStaleHoldsTx(tx, event.id, now)
@@ -135,16 +178,24 @@ export async function POST(
       const extraBackfilled = await promoteWaitlistInTx(tx, event, now)
       const allBackfilled = [...backfilled, ...extraBackfilled]
 
-      // 5. Check live capacity
+      // 5. Check live capacity (both selected pace/wave group bucket AND overall event cap)
       const activeCount = await countActiveSpotsTx(tx, event.id, now)
-      const isAtCapacity =
+      const overallAtCapacity =
         event.capacity !== null && event.capacity > 0 && activeCount >= event.capacity
+
+      let bucketAtCapacity = false
+      if (selectedBucket && selectedBucket.capacity !== null && selectedBucket.capacity > 0) {
+        const bucketActive = await countActiveSpotsTx(tx, event.id, now, selectedBucket.label)
+        bucketAtCapacity = bucketActive >= selectedBucket.capacity
+      }
+
+      const isAtCapacity = overallAtCapacity || bucketAtCapacity
 
       if (isAtCapacity) {
         // Already on waitlist? Return their existing position
         const existingWaitlist = await tx.eventRsvp.findFirst({
           where: { hostedEventId: event.id, email, status: 'WAITLISTED' },
-          select: { id: true, ticketCode: true, createdAt: true },
+          select: { id: true, ticketCode: true, createdAt: true, groupLabel: true },
         })
 
         if (existingWaitlist) {
@@ -152,6 +203,9 @@ export async function POST(
             where: {
               hostedEventId: event.id,
               status: 'WAITLISTED',
+              ...(existingWaitlist.groupLabel
+                ? { groupLabel: { equals: existingWaitlist.groupLabel, mode: 'insensitive' } }
+                : {}),
               OR: [
                 { createdAt: { lt: existingWaitlist.createdAt } },
                 { createdAt: existingWaitlist.createdAt, id: { lt: existingWaitlist.id } },
@@ -170,7 +224,9 @@ export async function POST(
 
         if (!joinWaitlist) {
           throw new RsvpBusinessError(
-            'This session is currently full. Join the waitlist to be notified automatically if a spot opens.',
+            resolvedGroupLabel
+              ? `${resolvedGroupLabel} is currently full. Join the waitlist to be notified automatically if a spot opens.`
+              : 'This session is currently full. Join the waitlist to be notified automatically if a spot opens.',
             409,
             { waitlistAvailable: true },
           )
@@ -184,7 +240,11 @@ export async function POST(
             name,
             email,
             phone,
+            groupLabel: resolvedGroupLabel,
             goingSolo: Boolean(goingSolo),
+            emergencyContactName,
+            emergencyContactPhone,
+            waiverSignedName,
             waiverAcceptedAt: now,
             waiverVersion: 'v1',
             status: 'WAITLISTED',
@@ -197,6 +257,9 @@ export async function POST(
           where: {
             hostedEventId: event.id,
             status: 'WAITLISTED',
+            ...(resolvedGroupLabel
+              ? { groupLabel: { equals: resolvedGroupLabel, mode: 'insensitive' } }
+              : {}),
             OR: [
               { createdAt: { lt: waitlisted.createdAt } },
               { createdAt: waitlisted.createdAt, id: { lte: waitlisted.id } },
@@ -230,7 +293,11 @@ export async function POST(
           name,
           email,
           phone,
+          groupLabel: resolvedGroupLabel,
           goingSolo: Boolean(goingSolo),
+          emergencyContactName,
+          emergencyContactPhone,
+          waiverSignedName,
           waiverAcceptedAt: now,
           waiverVersion: 'v1',
           status: isPaid ? 'PENDING_PAYMENT' : 'CONFIRMED',

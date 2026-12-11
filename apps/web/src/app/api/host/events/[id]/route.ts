@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { normalizeCategorySlug } from '@/lib/directory-constants'
 import { getCurrentHost } from '@/lib/host-auth'
-import { DEFAULT_WAIVER_TEXT, sanitizeCoverImageUrl } from '@/lib/hosted-events'
+import {
+  DEFAULT_WAIVER_TEXT,
+  parseEventGroupBuckets,
+  sanitizeCoverImageUrl,
+} from '@/lib/hosted-events'
 
 export const runtime = 'nodejs'
 
@@ -28,6 +33,13 @@ const updateEventSchema = z.object({
     .refine((val) => /^https?:\/\//i.test(val), 'Location link must use http or https.')
     .optional()
     .or(z.literal('')),
+  routeUrl: z
+    .string()
+    .trim()
+    .url('Route link must be a valid URL starting with https://')
+    .refine((val) => /^https?:\/\//i.test(val), 'Route link must use http or https.')
+    .optional()
+    .or(z.literal('')),
   latitude: z.number().min(1.1).max(1.5).nullable().optional(),
   longitude: z.number().min(103.5).max(104.2).nullable().optional(),
   coverImage: z.string().trim().max(500).optional().or(z.literal('')),
@@ -36,6 +48,19 @@ const updateEventSchema = z.object({
   paceOrLevel: z.string().trim().max(80).optional().or(z.literal('')),
   wetWeatherPlan: z.string().trim().max(80).optional().or(z.literal('')),
   soloFriendly: z.boolean().optional(),
+  requireEmergencyContact: z.boolean().optional(),
+  cancelCutoffHours: z
+    .union([z.number().int().min(1).max(168), z.null(), z.literal('')])
+    .optional(),
+  groupBuckets: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(48),
+        capacity: z.union([z.number().int().min(1).max(5000), z.null()]).optional(),
+      }),
+    )
+    .max(6)
+    .optional(),
   capacity: z
     .union([z.number().int().min(1).max(5000), z.null(), z.literal('')])
     .optional(),
@@ -115,10 +140,28 @@ export async function PATCH(
   }
   const priceCents = Math.round(priceDollars * 100)
 
-  const capacity =
-    typeof input.capacity === 'number' && Number.isFinite(input.capacity)
+  const bucketsProvided = input.groupBuckets !== undefined
+  const normalizedBuckets = bucketsProvided
+    ? parseEventGroupBuckets(input.groupBuckets)
+    : parseEventGroupBuckets(existing.groupBuckets)
+  const hasGroupBuckets = normalizedBuckets.length > 0
+  const allGroupsCapped = hasGroupBuckets && normalizedBuckets.every((b) => b.capacity !== null)
+  const totalBucketCap = allGroupsCapped
+    ? normalizedBuckets.reduce((sum, b) => sum + (b.capacity ?? 0), 0)
+    : null
+
+  const capacity = hasGroupBuckets
+    ? totalBucketCap
+    : typeof input.capacity === 'number' && Number.isFinite(input.capacity)
       ? input.capacity
       : null
+
+  const cancelCutoffHours =
+    input.cancelCutoffHours === undefined
+      ? existing.cancelCutoffHours
+      : typeof input.cancelCutoffHours === 'number' && Number.isFinite(input.cancelCutoffHours)
+        ? input.cancelCutoffHours
+        : null
 
   let communitySlug: string | null = null
   if (input.communitySlug) {
@@ -140,6 +183,7 @@ export async function PATCH(
       endsAt,
       locationName: input.locationName,
       locationUrl: input.locationUrl || null,
+      routeUrl: input.routeUrl !== undefined ? input.routeUrl || null : existing.routeUrl,
       latitude: input.latitude !== undefined ? input.latitude : existing.latitude,
       longitude: input.longitude !== undefined ? input.longitude : existing.longitude,
       coverImage:
@@ -155,6 +199,16 @@ export async function PATCH(
       wetWeatherPlan:
         input.wetWeatherPlan !== undefined ? input.wetWeatherPlan || null : existing.wetWeatherPlan,
       soloFriendly: input.soloFriendly ?? existing.soloFriendly,
+      requireEmergencyContact:
+        input.requireEmergencyContact ?? existing.requireEmergencyContact,
+      cancelCutoffHours,
+      ...(bucketsProvided
+        ? {
+            groupBuckets: hasGroupBuckets
+              ? (normalizedBuckets as unknown as Prisma.InputJsonValue)
+              : Prisma.JsonNull,
+          }
+        : {}),
       capacity,
       priceCents,
       waiverText: input.waiverText || DEFAULT_WAIVER_TEXT,

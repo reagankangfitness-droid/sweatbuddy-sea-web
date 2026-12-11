@@ -6,9 +6,11 @@ import { prisma } from '@/lib/prisma'
 import { getCategoryLabel } from '@/lib/directory-constants'
 import { getCurrentHost } from '@/lib/host-auth'
 import {
+  computeAttendeeReliabilityMap,
   formatSgEventDateTime,
   formatSgd,
   getAppBaseUrl,
+  parseEventGroupBuckets,
   type PublicHostedEventBeacon,
 } from '@/lib/hosted-events'
 import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
@@ -73,30 +75,75 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
   // Expire any stale unpaid holds/offers and auto-promote waitlisted guests before loading roster
   await reconcileAndBackfillEvent(event.id, getAppBaseUrl())
 
-  const [rsvps, latestBeacon] = await Promise.all([
+  const [rsvps, latestBeacon, pastHostRsvps] = await Promise.all([
     prisma.eventRsvp.findMany({
       where: { hostedEventId: event.id },
       orderBy: [{ createdAt: 'desc' }],
     }),
     getLatestHostedBeacon(event.id),
+    prisma.eventRsvp
+      .findMany({
+        where: {
+          hostedEventId: { not: event.id },
+          status: 'CONFIRMED',
+          hostedEvent: {
+            hostId: host.id,
+            status: 'PUBLISHED',
+          },
+        },
+        select: {
+          email: true,
+          status: true,
+          checkedInAt: true,
+          hostedEvent: { select: { startsAt: true } },
+        },
+        take: 2500,
+      })
+      .catch(() => []),
   ])
 
-  const serializedRsvps: RosterRsvpItem[] = rsvps.map((r) => ({
-    id: r.id,
-    ticketCode: r.ticketCode,
-    name: r.name,
-    email: r.email,
-    phone: r.phone,
-    status: r.status,
-    amountCents: r.amountCents,
-    paidAt: r.paidAt ? r.paidAt.toISOString() : null,
-    waiverAcceptedAt: r.waiverAcceptedAt.toISOString(),
-    promotedAt: r.promotedAt ? r.promotedAt.toISOString() : null,
-    cancelledAt: r.cancelledAt ? r.cancelledAt.toISOString() : null,
-    expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null,
-    checkedInAt: r.checkedInAt ? r.checkedInAt.toISOString() : null,
-    createdAt: r.createdAt.toISOString(),
-  }))
+  const reliabilityByEmail = computeAttendeeReliabilityMap(
+    pastHostRsvps.map((row) => ({
+      email: row.email,
+      status: row.status,
+      checkedInAt: row.checkedInAt,
+      eventStartsAt: row.hostedEvent.startsAt,
+    })),
+  )
+
+  const groupBuckets = parseEventGroupBuckets(event.groupBuckets)
+
+  const serializedRsvps: RosterRsvpItem[] = rsvps.map((r) => {
+    const emailKey = r.email.trim().toLowerCase()
+    const history = reliabilityByEmail[emailKey] ?? {
+      attendedCount: 0,
+      noShowCount: 0,
+      tier: 'first_timer' as const,
+      badgeLabel: 'First-timer',
+    }
+    return {
+      id: r.id,
+      ticketCode: r.ticketCode,
+      name: r.name,
+      email: r.email,
+      phone: r.phone,
+      groupLabel: r.groupLabel,
+      goingSolo: r.goingSolo,
+      emergencyContactName: r.emergencyContactName,
+      emergencyContactPhone: r.emergencyContactPhone,
+      waiverSignedName: r.waiverSignedName,
+      status: r.status,
+      amountCents: r.amountCents,
+      paidAt: r.paidAt ? r.paidAt.toISOString() : null,
+      waiverAcceptedAt: r.waiverAcceptedAt.toISOString(),
+      promotedAt: r.promotedAt ? r.promotedAt.toISOString() : null,
+      cancelledAt: r.cancelledAt ? r.cancelledAt.toISOString() : null,
+      expiresAt: r.expiresAt ? r.expiresAt.toISOString() : null,
+      checkedInAt: r.checkedInAt ? r.checkedInAt.toISOString() : null,
+      createdAt: r.createdAt.toISOString(),
+      reliability: history,
+    }
+  })
 
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
 
@@ -179,6 +226,7 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
           sweatTags={event.sweatTags}
           capacity={event.capacity}
           priceCents={event.priceCents}
+          groupLabels={groupBuckets.map((b) => b.label)}
           publicPath={`/e/${event.slug}`}
           initialRsvps={serializedRsvps}
           initialBeacon={latestBeacon}

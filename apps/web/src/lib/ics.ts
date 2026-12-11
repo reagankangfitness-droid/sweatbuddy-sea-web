@@ -16,6 +16,9 @@ export interface IcsEventInput {
   description?: string | null
   location: string
   locationUrl?: string | null
+  routeUrl?: string | null
+  latitude?: number | null
+  longitude?: number | null
   startsAt: Date
   endsAt?: Date | null
   eventUrl: string
@@ -27,9 +30,22 @@ export function buildEventIcs(input: IcsEventInput): string {
     ? new Date(input.endsAt)
     : new Date(start.getTime() + 60 * 60 * 1000)
 
+  const hasValidGeo =
+    typeof input.latitude === 'number' &&
+    typeof input.longitude === 'number' &&
+    Number.isFinite(input.latitude) &&
+    Number.isFinite(input.longitude) &&
+    Math.abs(input.latitude) <= 90 &&
+    Math.abs(input.longitude) <= 180
+
+  const pinUrl =
+    input.locationUrl ||
+    (hasValidGeo ? `https://maps.google.com/?q=${input.latitude},${input.longitude}` : null)
+
   const descriptionParts = [
     input.description?.trim() || null,
-    input.locationUrl ? `Map: ${input.locationUrl}` : null,
+    pinUrl ? `Map: ${pinUrl}` : null,
+    input.routeUrl?.trim() ? `Route: ${input.routeUrl.trim()}` : null,
     `Event details: ${input.eventUrl}`,
   ].filter(Boolean)
 
@@ -46,6 +62,7 @@ export function buildEventIcs(input: IcsEventInput): string {
     `DTEND:${formatIcsUtc(end)}`,
     `SUMMARY:${escapeIcsText(input.title)}`,
     `LOCATION:${escapeIcsText(input.location)}`,
+    ...(hasValidGeo ? [`GEO:${input.latitude};${input.longitude}`] : []),
     `DESCRIPTION:${escapeIcsText(descriptionParts.join('\n\n'))}`,
     `URL:${input.eventUrl}`,
     'END:VEVENT',

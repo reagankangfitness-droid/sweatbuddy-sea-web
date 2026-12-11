@@ -9,21 +9,32 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   CloudRain,
   Globe,
   Image as ImageIcon,
+  Layers,
   Mail,
   MapPin,
+  Plus,
   Repeat,
+  Route,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Ticket,
+  Trash2,
   Users,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { DIRECTORY_CATEGORIES, getCategoryLabel } from '@/lib/directory-constants'
-import { DEFAULT_WAIVER_TEXT, formatSgd } from '@/lib/hosted-events'
+import {
+  DEFAULT_GROUP_TEMPLATES,
+  DEFAULT_WAIVER_TEXT,
+  formatSgd,
+  type EventGroupBucket,
+} from '@/lib/hosted-events'
 import { resolveSgVenueCoordinates } from '@/lib/live-map'
 import {
   CURATED_COVER_PRESETS,
@@ -61,6 +72,7 @@ export interface ComposerInitialValues {
   endTime: string
   locationName: string
   locationUrl: string
+  routeUrl?: string
   latitude: number | null
   longitude: number | null
   coverImage: string
@@ -69,6 +81,9 @@ export interface ComposerInitialValues {
   paceOrLevel: string
   wetWeatherPlan: string
   soloFriendly: boolean
+  requireEmergencyContact?: boolean
+  cancelCutoffHours?: number | null
+  groupBuckets?: EventGroupBucket[]
   capacity: string
   priceDollars: string
   waiverText: string
@@ -93,6 +108,7 @@ interface SavedDraftPayload {
   endTime: string
   locationName: string
   locationUrl: string
+  routeUrl: string
   latitude: number | null
   longitude: number | null
   coverImage: string
@@ -101,6 +117,9 @@ interface SavedDraftPayload {
   paceOrLevel: string
   wetWeatherPlan: string
   soloFriendly: boolean
+  requireEmergencyContact: boolean
+  cancelCutoffHours: number | null
+  groupBuckets: EventGroupBucket[]
   repeatWeeks: number
   capacity: string
   priceDollars: string
@@ -124,6 +143,7 @@ export function LumaEventComposer({
   const [repeatWeeks, setRepeatWeeks] = useState(1)
   const [locationName, setLocationName] = useState(initialValues.locationName)
   const [locationUrl, setLocationUrl] = useState(initialValues.locationUrl)
+  const [routeUrl, setRouteUrl] = useState(initialValues.routeUrl ?? '')
   const [latitude, setLatitude] = useState<number | null>(initialValues.latitude)
   const [longitude, setLongitude] = useState<number | null>(initialValues.longitude)
   const [coverImage, setCoverImage] = useState(
@@ -135,6 +155,15 @@ export function LumaEventComposer({
   const [paceOrLevel, setPaceOrLevel] = useState(initialValues.paceOrLevel)
   const [wetWeatherPlan, setWetWeatherPlan] = useState(initialValues.wetWeatherPlan)
   const [soloFriendly, setSoloFriendly] = useState(initialValues.soloFriendly)
+  const [requireEmergencyContact, setRequireEmergencyContact] = useState(
+    Boolean(initialValues.requireEmergencyContact),
+  )
+  const [cancelCutoffHours, setCancelCutoffHours] = useState<number | null>(
+    initialValues.cancelCutoffHours ?? null,
+  )
+  const [groupBuckets, setGroupBuckets] = useState<EventGroupBucket[]>(
+    initialValues.groupBuckets ?? [],
+  )
   const [capacity, setCapacity] = useState(initialValues.capacity)
   const [priceDollars, setPriceDollars] = useState(initialValues.priceDollars)
   const [description, setDescription] = useState(initialValues.description)
@@ -149,8 +178,12 @@ export function LumaEventComposer({
   const [customCoverInput, setCustomCoverInput] = useState('')
   const [showSpotList, setShowSpotList] = useState(false)
   const [showLocationUrl, setShowLocationUrl] = useState(Boolean(initialValues.locationUrl))
+  const [showRouteUrl, setShowRouteUrl] = useState(Boolean(initialValues.routeUrl))
   const [editingPrice, setEditingPrice] = useState(Number(initialValues.priceDollars) > 0)
   const [editingCapacity, setEditingCapacity] = useState(false)
+  const [showGroupsEditor, setShowGroupsEditor] = useState(
+    (initialValues.groupBuckets?.length ?? 0) > 0,
+  )
   const [showWaiverEditor, setShowWaiverEditor] = useState(false)
   const [showCommunityPicker, setShowCommunityPicker] = useState(
     Boolean(initialValues.communitySlug),
@@ -217,6 +250,7 @@ export function LumaEventComposer({
         endTime,
         locationName,
         locationUrl,
+        routeUrl,
         latitude,
         longitude,
         coverImage,
@@ -225,11 +259,24 @@ export function LumaEventComposer({
         paceOrLevel,
         wetWeatherPlan,
         soloFriendly,
+        requireEmergencyContact,
+        cancelCutoffHours,
+        groupBuckets,
         repeatWeeks,
         capacity,
         priceDollars,
         waiverText,
       }
+
+      const cleanBuckets = v.groupBuckets
+        .map((b) => ({
+          label: b.label.trim().slice(0, 48),
+          capacity:
+            typeof b.capacity === 'number' && Number.isInteger(b.capacity) && b.capacity > 0
+              ? b.capacity
+              : null,
+        }))
+        .filter((b) => b.label.length > 0)
 
       const numericCapacity = v.capacity.trim() === '' ? null : Number(v.capacity)
       const numericPrice = v.priceDollars.trim() === '' ? 0 : Number(v.priceDollars)
@@ -250,6 +297,7 @@ export function LumaEventComposer({
         endTime: v.endTime.trim() || undefined,
         locationName: v.locationName.trim(),
         locationUrl: v.locationUrl.trim() || undefined,
+        routeUrl: v.routeUrl.trim() || undefined,
         latitude: coords.latitude,
         longitude: coords.longitude,
         coverImage: v.coverImage || getDefaultCoverForCategory(v.category),
@@ -258,6 +306,9 @@ export function LumaEventComposer({
         paceOrLevel: v.paceOrLevel.trim() || undefined,
         wetWeatherPlan: v.wetWeatherPlan.trim() || undefined,
         soloFriendly: v.soloFriendly,
+        requireEmergencyContact: v.requireEmergencyContact,
+        cancelCutoffHours: v.cancelCutoffHours,
+        groupBuckets: cleanBuckets,
         ...(mode === 'create' ? { repeatWeeks: v.repeatWeeks } : { status }),
         capacity: numericCapacity,
         priceDollars: numericPrice,
@@ -274,6 +325,7 @@ export function LumaEventComposer({
       endTime,
       locationName,
       locationUrl,
+      routeUrl,
       latitude,
       longitude,
       coverImage,
@@ -282,6 +334,9 @@ export function LumaEventComposer({
       paceOrLevel,
       wetWeatherPlan,
       soloFriendly,
+      requireEmergencyContact,
+      cancelCutoffHours,
+      groupBuckets,
       repeatWeeks,
       capacity,
       priceDollars,
@@ -385,6 +440,10 @@ export function LumaEventComposer({
         setLocationUrl(draft.locationUrl)
         setShowLocationUrl(true)
       }
+      if (draft.routeUrl) {
+        setRouteUrl(draft.routeUrl)
+        setShowRouteUrl(true)
+      }
       if (typeof draft.latitude === 'number') setLatitude(draft.latitude)
       if (typeof draft.longitude === 'number') setLongitude(draft.longitude)
       if (draft.coverImage) {
@@ -396,6 +455,16 @@ export function LumaEventComposer({
       if (draft.paceOrLevel) setPaceOrLevel(draft.paceOrLevel)
       if (draft.wetWeatherPlan) setWetWeatherPlan(draft.wetWeatherPlan)
       if (typeof draft.soloFriendly === 'boolean') setSoloFriendly(draft.soloFriendly)
+      if (typeof draft.requireEmergencyContact === 'boolean') {
+        setRequireEmergencyContact(draft.requireEmergencyContact)
+      }
+      if (draft.cancelCutoffHours !== undefined) {
+        setCancelCutoffHours(draft.cancelCutoffHours)
+      }
+      if (Array.isArray(draft.groupBuckets) && draft.groupBuckets.length > 0) {
+        setGroupBuckets(draft.groupBuckets)
+        setShowGroupsEditor(true)
+      }
       if (typeof draft.repeatWeeks === 'number') setRepeatWeeks(draft.repeatWeeks)
       if (draft.capacity !== undefined) setCapacity(draft.capacity)
       if (draft.priceDollars !== undefined) {
@@ -417,6 +486,7 @@ export function LumaEventComposer({
           endTime: draft.endTime ?? '09:00',
           locationName: draft.locationName,
           locationUrl: draft.locationUrl ?? '',
+          routeUrl: draft.routeUrl ?? '',
           latitude: draft.latitude ?? null,
           longitude: draft.longitude ?? null,
           coverImage: draft.coverImage ?? getDefaultCoverForCategory(draft.category ?? 'running'),
@@ -425,6 +495,9 @@ export function LumaEventComposer({
           paceOrLevel: draft.paceOrLevel ?? '',
           wetWeatherPlan: draft.wetWeatherPlan ?? '',
           soloFriendly: draft.soloFriendly ?? true,
+          requireEmergencyContact: draft.requireEmergencyContact ?? false,
+          cancelCutoffHours: draft.cancelCutoffHours ?? null,
+          groupBuckets: draft.groupBuckets ?? [],
           repeatWeeks: draft.repeatWeeks ?? 1,
           capacity: draft.capacity ?? '25',
           priceDollars: draft.priceDollars ?? '0',
@@ -450,6 +523,7 @@ export function LumaEventComposer({
       endTime,
       locationName,
       locationUrl,
+      routeUrl,
       latitude,
       longitude,
       coverImage,
@@ -458,6 +532,9 @@ export function LumaEventComposer({
       paceOrLevel,
       wetWeatherPlan,
       soloFriendly,
+      requireEmergencyContact,
+      cancelCutoffHours,
+      groupBuckets,
       repeatWeeks,
       capacity,
       priceDollars,
@@ -479,6 +556,7 @@ export function LumaEventComposer({
     endTime,
     locationName,
     locationUrl,
+    routeUrl,
     latitude,
     longitude,
     coverImage,
@@ -487,6 +565,9 @@ export function LumaEventComposer({
     paceOrLevel,
     wetWeatherPlan,
     soloFriendly,
+    requireEmergencyContact,
+    cancelCutoffHours,
+    groupBuckets,
     repeatWeeks,
     capacity,
     priceDollars,
@@ -904,25 +985,52 @@ export function LumaEventComposer({
                 })}
               </div>
 
-              <div className="mt-3 border-t border-black/10 pt-2.5">
+              <div className="mt-3 flex flex-col gap-2 border-t border-black/10 pt-2.5">
                 {showLocationUrl ? (
                   <input
                     id="event-location-url"
                     type="url"
-                    placeholder="https://maps.google.com/?q=..."
+                    placeholder="Google Maps pin URL (https://maps.google.com/?q=...)"
                     value={locationUrl}
                     onChange={(e) => setLocationUrl(e.target.value)}
                     className="h-9 w-full rounded-xl border border-black/10 bg-white px-3 text-xs text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
                   />
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setShowLocationUrl(true)}
-                    className="text-[11px] font-semibold text-[#525252] hover:text-[#0A0A0A]"
-                  >
-                    + Add custom Google Maps pin link
-                  </button>
-                )}
+                ) : null}
+
+                {showRouteUrl ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-black/10 bg-white px-3 focus-within:border-[#0A0A0A]">
+                    <Route className="h-3.5 w-3.5 shrink-0 text-[#525252]" />
+                    <input
+                      id="event-route-url"
+                      type="url"
+                      placeholder="Strava / GPX / Route map URL (https://www.strava.com/routes/...)"
+                      value={routeUrl}
+                      onChange={(e) => setRouteUrl(e.target.value)}
+                      className="h-9 min-w-0 flex-1 bg-transparent text-xs text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:outline-none"
+                    />
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-3">
+                  {!showLocationUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setShowLocationUrl(true)}
+                      className="text-[11px] font-semibold text-[#525252] hover:text-[#0A0A0A]"
+                    >
+                      + Custom Google Maps link
+                    </button>
+                  )}
+                  {!showRouteUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setShowRouteUrl(true)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#525252] hover:text-[#0A0A0A]"
+                    >
+                      <Route className="h-3 w-3" />+ Strava / Route link
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -1092,15 +1200,23 @@ export function LumaEventComposer({
                       <Users className="h-4 w-4 text-[#525252]" />
                       Capacity
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setEditingCapacity((prev) => !prev)}
-                      className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#0A0A0A] hover:bg-black/10"
-                    >
-                      {capacity.trim() ? `${capacity} spots · Auto-Waitlist` : 'Unlimited'}
-                    </button>
+                    {groupBuckets.length > 0 ? (
+                      <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#525252]">
+                        {groupBuckets.every((b) => b.capacity !== null)
+                          ? `${groupBuckets.reduce((sum, b) => sum + (b.capacity ?? 0), 0)} spots (${groupBuckets.length} groups)`
+                          : `Per-group (${groupBuckets.length} groups)`}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setEditingCapacity((prev) => !prev)}
+                        className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#0A0A0A] hover:bg-black/10"
+                      >
+                        {capacity.trim() ? `${capacity} spots · Auto-Waitlist` : 'Unlimited'}
+                      </button>
+                    )}
                   </div>
-                  {editingCapacity && (
+                  {editingCapacity && groupBuckets.length === 0 && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-black/5 pt-3">
                       <input
                         type="number"
@@ -1123,6 +1239,188 @@ export function LumaEventComposer({
                       ))}
                     </div>
                   )}
+                </div>
+
+                {/* Pace / Level / Wave Groups (Simplified Fitness Vertical Wedge) */}
+                <div className="p-3.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <Layers className="h-4 w-4 text-[#525252]" />
+                      <div>
+                        <p className="text-sm font-medium text-[#0A0A0A]">
+                          Pace / Level / Wave groups
+                        </p>
+                        <p className="text-[11px] text-[#737373]">
+                          Optional buckets with per-group spots &amp; auto-waitlist
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (groupBuckets.length === 0) {
+                          const starter =
+                            DEFAULT_GROUP_TEMPLATES[category] ??
+                            DEFAULT_GROUP_TEMPLATES['social-fitness']
+                          setGroupBuckets(starter.map((b) => ({ ...b })))
+                          setShowGroupsEditor(true)
+                        } else {
+                          setShowGroupsEditor((prev) => !prev)
+                        }
+                      }}
+                      className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#0A0A0A] hover:bg-black/10"
+                    >
+                      {groupBuckets.length > 0 ? `${groupBuckets.length} groups` : 'Single group'}
+                    </button>
+                  </div>
+
+                  {showGroupsEditor && (
+                    <div className="mt-3 space-y-2 border-t border-black/5 pt-3">
+                      {groupBuckets.map((bucket, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            maxLength={48}
+                            value={bucket.label}
+                            placeholder="Group label (e.g. 5K Chill)"
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setGroupBuckets((prev) =>
+                                prev.map((b, i) => (i === idx ? { ...b, label: val } : b)),
+                              )
+                            }}
+                            className="h-9 min-w-0 flex-1 rounded-xl border border-black/15 px-3 text-xs font-medium text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+                          />
+                          <input
+                            type="number"
+                            min={1}
+                            max={5000}
+                            value={bucket.capacity ?? ''}
+                            placeholder="Open"
+                            onChange={(e) => {
+                              const raw = e.target.value.trim()
+                              const cap = raw === '' ? null : Math.max(1, Math.floor(Number(raw)))
+                              setGroupBuckets((prev) =>
+                                prev.map((b, i) =>
+                                  i === idx
+                                    ? { ...b, capacity: Number.isFinite(cap) ? cap : null }
+                                    : b,
+                                ),
+                              )
+                            }}
+                            className="h-9 w-20 rounded-xl border border-black/15 px-2.5 text-xs font-semibold text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Remove group"
+                            onClick={() =>
+                              setGroupBuckets((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-black/10 text-[#737373] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        {groupBuckets.length < 6 ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setGroupBuckets((prev) => [
+                                ...prev,
+                                { label: `Group ${prev.length + 1}`, capacity: 15 },
+                              ])
+                            }
+                            className="inline-flex h-8 items-center gap-1 rounded-full border border-black/15 px-3 text-[11px] font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Add group
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-[#737373]">Max 6 groups</span>
+                        )}
+
+                        {groupBuckets.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGroupBuckets([])
+                              setShowGroupsEditor(false)
+                            }}
+                            className="text-[11px] font-medium text-[#737373] underline underline-offset-4 hover:text-[#0A0A0A]"
+                          >
+                            Back to single group
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Emergency Contact (ICE) toggle */}
+                <div className="flex items-center justify-between gap-3 p-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <ShieldAlert className="h-4 w-4 text-[#525252]" />
+                    <div>
+                      <p className="text-sm font-medium text-[#0A0A0A]">
+                        Require emergency contact
+                      </p>
+                      <p className="text-[11px] text-[#737373]">
+                        Collect ICE name &amp; phone for trail runs, outdoor HIIT &amp; plunges
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={requireEmergencyContact}
+                    onClick={() => setRequireEmergencyContact((prev) => !prev)}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                      requireEmergencyContact ? 'bg-[#0A0A0A]' : 'bg-black/15'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        requireEmergencyContact ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* Cancellation Cutoff row */}
+                <div className="flex flex-wrap items-center justify-between gap-3 p-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <Clock className="h-4 w-4 text-[#525252]" />
+                    <div>
+                      <p className="text-sm font-medium text-[#0A0A0A]">Cancellation cutoff</p>
+                      <p className="text-[11px] text-[#737373]">
+                        Lock late paid cancels &amp; display cutoff on event page
+                      </p>
+                    </div>
+                  </div>
+                  <div className="inline-flex rounded-full border border-black/10 bg-[#F6F6F5] p-0.5">
+                    {[
+                      { hrs: null, label: 'Anytime' },
+                      { hrs: 6, label: '6h' },
+                      { hrs: 12, label: '12h' },
+                      { hrs: 24, label: '24h' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        onClick={() => setCancelCutoffHours(opt.hrs)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                          cancelCutoffHours === opt.hrs
+                            ? 'bg-[#0A0A0A] text-white'
+                            : 'text-[#525252] hover:text-[#0A0A0A]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Solo-Friendly toggle */}

@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
-import { extractSgDateAndTimes } from '@/lib/hosted-events'
+import { extractSgDateAndTimes, parseEventGroupBuckets } from '@/lib/hosted-events'
 import { getDefaultCoverForCategory } from '@/lib/sg-spots'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
@@ -79,6 +79,7 @@ export default async function HostEditEventPage({ params }: PageProps) {
             endTime,
             locationName: event.locationName,
             locationUrl: event.locationUrl ?? '',
+            routeUrl: event.routeUrl ?? '',
             latitude: event.latitude,
             longitude: event.longitude,
             coverImage: event.coverImage ?? getDefaultCoverForCategory(event.category),
@@ -87,6 +88,9 @@ export default async function HostEditEventPage({ params }: PageProps) {
             paceOrLevel: event.paceOrLevel ?? '',
             wetWeatherPlan: event.wetWeatherPlan ?? '',
             soloFriendly: event.soloFriendly,
+            requireEmergencyContact: event.requireEmergencyContact,
+            cancelCutoffHours: event.cancelCutoffHours,
+            groupBuckets: parseEventGroupBuckets(event.groupBuckets),
             capacity: event.capacity === null ? '' : String(event.capacity),
             priceDollars: event.priceCents > 0 ? String(event.priceCents / 100) : '0',
             waiverText: event.waiverText,

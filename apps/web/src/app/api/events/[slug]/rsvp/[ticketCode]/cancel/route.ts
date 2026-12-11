@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getAppBaseUrl } from '@/lib/hosted-events'
+import { computeCancelCutoffState, getAppBaseUrl } from '@/lib/hosted-events'
 import {
   expireStaleHoldsTx,
   notifyPromotedAttendees,
@@ -58,6 +58,14 @@ export async function POST(
       }
     }
 
+    const cutoff = computeCancelCutoffState(event.startsAt, event.cancelCutoffHours, now)
+    if (cutoff.isPastCutoff && rsvp.status === 'CONFIRMED' && rsvp.amountCents > 0) {
+      return {
+        error: `The cancellation cutoff (${event.cancelCutoffHours}h before start) has passed for paid tickets. Please message the host directly.`,
+        httpStatus: 400 as const,
+      }
+    }
+
     await tx.eventRsvp.update({
       where: { id: rsvp.id },
       data: {
@@ -73,6 +81,7 @@ export async function POST(
     return {
       ok: true as const,
       alreadyCancelled: false,
+      lateCancel: cutoff.isPastCutoff,
       rsvpStatus: 'CANCELLED',
       event,
       promoted,
@@ -89,6 +98,7 @@ export async function POST(
   return NextResponse.json({
     ok: true,
     alreadyCancelled: result.alreadyCancelled,
+    lateCancel: 'lateCancel' in result ? result.lateCancel : false,
     status: result.rsvpStatus,
     promotedCount: result.promoted.length,
   })

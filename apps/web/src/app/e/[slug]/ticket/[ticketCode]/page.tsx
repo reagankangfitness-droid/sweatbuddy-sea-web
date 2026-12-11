@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowUpRight, Calendar, Clock, MapPin, ShieldCheck } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import {
+  computeCancelCutoffState,
   formatSgEventDateTime,
   formatSgd,
   getAppBaseUrl,
@@ -66,10 +67,11 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
 
   const waitlistPosition =
     rsvp.status === 'WAITLISTED'
-      ? await getWaitlistPosition(rsvp.hostedEventId, rsvp.createdAt, rsvp.id)
+      ? await getWaitlistPosition(rsvp.hostedEventId, rsvp.createdAt, rsvp.id, rsvp.groupLabel)
       : null
 
   const event = rsvp.hostedEvent
+  const cutoff = computeCancelCutoffState(event.startsAt, event.cancelCutoffHours)
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
   const hostName = event.host.clubName || event.host.name || 'Community Host'
   const mapsHref =
@@ -95,12 +97,15 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
           ticketCode={rsvp.ticketCode}
           status={rsvp.status}
           attendeeName={rsvp.name}
+          groupLabel={rsvp.groupLabel}
           qrValue={qrValue}
           priceCents={event.priceCents}
           checkedInAt={rsvp.checkedInAt ? rsvp.checkedInAt.toISOString() : null}
           expiresAt={rsvp.expiresAt ? rsvp.expiresAt.toISOString() : null}
           waitlistPosition={waitlistPosition}
           promotedFromWaitlist={Boolean(rsvp.promotedAt)}
+          cancelCutoffHours={event.cancelCutoffHours}
+          isPastCancelCutoff={cutoff.isPastCutoff}
         />
 
         {/* Event summary card */}
@@ -145,6 +150,14 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
               <span>Attendee</span>
               <span className="font-semibold text-[#0A0A0A]">{rsvp.name}</span>
             </div>
+            {rsvp.groupLabel && (
+              <div className="flex items-center justify-between text-xs text-[#525252]">
+                <span>Group</span>
+                <span className="rounded-full bg-[#F6F6F5] px-2.5 py-0.5 font-semibold text-[#0A0A0A]">
+                  {rsvp.groupLabel}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between text-xs text-[#525252]">
               <span>Amount</span>
               <span className="font-semibold text-[#0A0A0A]">{formatSgd(rsvp.amountCents)}</span>
@@ -152,7 +165,7 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
             <div className="flex items-center justify-between text-xs text-[#525252]">
               <span className="flex items-center gap-1">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#0A0A0A]" />
-                Waiver signed
+                Waiver signed{rsvp.waiverSignedName ? ` (${rsvp.waiverSignedName})` : ''}
               </span>
               <span className="font-mono text-[11px] text-[#0A0A0A]">
                 {rsvp.waiverAcceptedAt.toLocaleDateString('en-SG', {

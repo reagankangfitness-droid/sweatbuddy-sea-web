@@ -1010,7 +1010,7 @@ export function EventRosterClient({
               <div>
                 <h2 className="text-sm font-semibold text-[#0A0A0A]">Live weather &amp; status</h2>
                 <p className="mt-0.5 text-xs text-[#6B665E]">
-                  Updates <span className="font-mono">/e/{slug}</span> and your Live SG Map pin
+                  Updates <span className="font-mono">/e/{slug}</span> and your Live Map pin
                   immediately.
                 </p>
               </div>

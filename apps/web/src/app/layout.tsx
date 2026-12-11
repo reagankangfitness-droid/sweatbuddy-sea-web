@@ -20,9 +20,9 @@ const geistMono = Geist_Mono({
 })
 
 const BASE_URL = 'https://www.sweatbuddies.co'
-const SITE_TITLE = 'SweatBuddies — Independent & Outdoor Fitness Communities in Singapore'
+const SITE_TITLE = 'SweatBuddies — Independent & Outdoor Fitness Communities'
 const SITE_DESCRIPTION =
-  'A curated directory of independent and outdoor Singapore fitness communities: run clubs, racquet sports, social fitness collectives, and outdoor mat Pilates.'
+  'Discover and host independent outdoor fitness sessions — run clubs, racquet socials, social fitness collectives, and outdoor mat Pilates.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
@@ -32,13 +32,13 @@ export const metadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   keywords: [
-    'Singapore fitness communities',
-    'Singapore run clubs',
-    'Singapore pickleball community',
-    'Singapore padel social',
-    'Singapore social fitness',
-    'Singapore outdoor pilates',
-    'independent fitness Singapore',
+    'fitness communities',
+    'independent run clubs',
+    'pickleball social',
+    'padel community',
+    'social fitness',
+    'outdoor pilates',
+    'fitness event hosting',
     'SweatBuddies',
   ],
   authors: [{ name: 'SweatBuddies' }],
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   openGraph: {
     type: 'website',
-    locale: 'en_SG',
+    locale: 'en_US',
     url: BASE_URL,
     siteName: 'SweatBuddies',
     title: SITE_TITLE,
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
         url: '/images/og-image.jpg',
         width: 1200,
         height: 630,
-        alt: 'SweatBuddies Singapore Fitness Community Directory',
+        alt: 'SweatBuddies — Independent & Outdoor Fitness Communities',
       },
     ],
   },

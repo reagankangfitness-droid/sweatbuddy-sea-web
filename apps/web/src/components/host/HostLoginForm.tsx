@@ -182,7 +182,7 @@ export function HostLoginForm({
               <input
                 id="host-club"
                 type="text"
-                placeholder="East Coast Track"
+                placeholder="Sunrise Track Crew"
                 value={clubName}
                 onChange={(e) => setClubName(e.target.value)}
                 className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] bg-white px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"

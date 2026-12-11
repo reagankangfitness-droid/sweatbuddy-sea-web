@@ -15,8 +15,7 @@ export default function ErrorPage({
       </p>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">Something went wrong</h1>
       <p className="mt-2 max-w-sm text-sm text-[#525252]">
-        We couldn&apos;t load this page right now. Try refreshing or return to the Singapore
-        directory.
+        We couldn&apos;t load this page right now. Try refreshing or return to the live map.
       </p>
       <div className="mt-6 flex items-center gap-3">
         <button

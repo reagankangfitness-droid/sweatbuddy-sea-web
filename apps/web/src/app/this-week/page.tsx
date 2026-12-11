@@ -18,9 +18,9 @@ import { SiteFooter } from '@/components/directory/SiteFooter'
 export const revalidate = 900
 
 export const metadata: Metadata = {
-  title: 'This Week in Singapore',
+  title: 'This Week',
   description:
-    'Free and social run clubs, racquet socials and outdoor workouts happening in Singapore over the next 7 days.',
+    'Free and social run clubs, racquet socials, and outdoor workouts happening over the next 7 days.',
 }
 
 const DAY_LABELS: Record<string, string> = {
@@ -71,13 +71,13 @@ export default async function ThisWeekPage({
   const confirmedOn = oldestConfirmation(scheduleRows) ?? SEED_CONFIRMED_ON
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
       <SiteHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-8 sm:px-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">Next 7 days</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">This week in Singapore</h1>
+            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">This week</h1>
           </div>
           <Link
             href="/host/new"

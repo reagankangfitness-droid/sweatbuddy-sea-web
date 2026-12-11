@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = {
   title: 'Create Session — SweatBuddies Host',
   description:
-    'Design and publish a Singapore fitness session with 1-tap waivers, PayNow/Card tickets, and automatic Live Map listing.',
+    'Design and publish a fitness session with 1-tap waivers, instant checkout, and automatic Live Map listing.',
 }
 
 function getDefaultSgDate(): string {
@@ -60,7 +60,7 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
             <ArrowLeft className="h-4 w-4" />
-            {host ? 'Your hosted sessions' : 'Back to Live SG Map'}
+            {host ? 'Your hosted sessions' : 'Back to Live Map'}
           </Link>
           {host ? (
             <span className="font-mono text-[11px] text-[#737373]">{host.email}</span>

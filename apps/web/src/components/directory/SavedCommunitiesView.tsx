@@ -77,7 +77,7 @@ export function SavedCommunitiesView({
             No saved communities yet
           </h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-[#525252]">
-            Tap the bookmark icon on any club in the directory to build your Singapore shortlist.
+            Tap the bookmark icon on any club in the directory to build your shortlist.
           </p>
           <Link
             href="/"

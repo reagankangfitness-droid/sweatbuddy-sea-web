@@ -23,9 +23,6 @@ export function SiteHeader() {
           <span className="truncate text-[15px] font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-[17px]">
             sweatbuddies
           </span>
-          <span className="hidden rounded-full border border-black/10 bg-[#F6F6F5] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#525252] sm:inline-flex">
-            SG
-          </span>
         </Link>
 
         <nav className="flex shrink-0 items-center gap-1 sm:gap-2" aria-label="Primary navigation">

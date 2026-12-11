@@ -182,7 +182,7 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
                   <span className="shrink-0 text-xs font-medium text-red-700">Cancelled</span>
                 ) : event.listedOnMap ? (
                   <span
-                    title="Live on Singapore map"
+                    title="Live on map"
                     className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
                   />
                 ) : null}

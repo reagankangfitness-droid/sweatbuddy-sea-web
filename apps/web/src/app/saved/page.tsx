@@ -8,7 +8,7 @@ export const revalidate = 60
 
 export const metadata: Metadata = {
   title: 'Saved Communities',
-  description: 'Your bookmarked Singapore fitness communities on SweatBuddies.',
+  description: 'Your bookmarked fitness communities on SweatBuddies.',
 }
 
 export default async function SavedPage() {

@@ -302,7 +302,7 @@ export function LiveMapCanvas({
         attributionControl: false,
       })
     } catch (error) {
-      setMapError(error instanceof Error ? error.message : 'Unable to load Singapore map.')
+      setMapError(error instanceof Error ? error.message : 'Unable to load live map.')
       return
     }
 
@@ -699,13 +699,13 @@ export function LiveMapCanvas({
 
   return (
     <div className={`relative h-full w-full overflow-hidden bg-[#F7F7F5] ${className}`}>
-      <div ref={containerRef} className="h-full w-full" aria-label="Live Singapore fitness map" />
+      <div ref={containerRef} className="h-full w-full" aria-label="Live fitness map" />
 
       {!mapReady && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#F7F7F5]/80">
           <div className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-xs font-medium text-[#0A0A0A] shadow-sm">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Loading live Singapore map…
+            Loading live map…
           </div>
         </div>
       )}

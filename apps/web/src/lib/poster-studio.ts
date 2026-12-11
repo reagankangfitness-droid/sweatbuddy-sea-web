@@ -18,7 +18,7 @@ export interface PosterTheme {
 export const POSTER_THEMES: PosterTheme[] = [
   {
     id: 'marina-sunrise',
-    label: 'Marina Sunrise',
+    label: 'Sunrise Glow',
     mode: 'gradient',
     ink: 'dark',
     cssBackground:
@@ -70,7 +70,7 @@ export const POSTER_THEMES: PosterTheme[] = [
   },
   {
     id: 'ecp-golden',
-    label: 'ECP Golden Hour',
+    label: 'Golden Hour',
     mode: 'gradient',
     ink: 'dark',
     cssBackground:

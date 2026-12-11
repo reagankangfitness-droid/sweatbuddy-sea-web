@@ -38,7 +38,7 @@ const TIMELINE_STEPS = [
     eyebrow: '6:50 AM',
     icon: Sun,
     lead: 'Check the live weather beacon',
-    body: '(Dry & On, Sheltered, or Delayed 15m) before stepping out into Singapore rain.',
+    body: '(Dry & On, Sheltered, or Delayed 15m) before stepping out in unpredictable weather.',
   },
   {
     eyebrow: '7:00 AM',
@@ -49,7 +49,7 @@ const TIMELINE_STEPS = [
   {
     eyebrow: '8:15 AM',
     icon: Coffee,
-    lead: 'Grab iced kopi after',
+    lead: 'Grab iced coffee after',
     body: 'with the other people who showed up solo too. Real community, same time next week.',
   },
 ] as const
@@ -71,7 +71,7 @@ export function HomeStorySections({
         <section className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#78736A]">
-              Live across Singapore
+              Live near you
             </p>
             <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
               Join sessions happening soon
@@ -240,7 +240,7 @@ export function HomeStorySections({
               href="/this-week"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4A4742] underline underline-offset-4 transition-colors hover:text-[#0A0A0A]"
             >
-              View full 7-day Singapore schedule
+              View full 7-day schedule
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -297,8 +297,8 @@ export function HomeStorySections({
                 Hosting a session? Put it on the map in 60 seconds.
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-white/75">
-                Get a Luma-style RSVP page with 1-tap Singapore liability waivers, PayNow &amp; Card
-                checkout, auto-waitlist backfill, live rain beacons, and your own{' '}
+                Get a Luma-style RSVP page with 1-tap digital liability waivers, instant checkout,
+                auto-waitlist backfill, live weather beacons, and your own{' '}
                 <span className="font-mono text-white">/h/</span> link-in-bio calendar.
               </p>
             </div>

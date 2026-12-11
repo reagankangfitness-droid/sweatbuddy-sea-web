@@ -264,7 +264,7 @@ export async function GET(
                   textTransform: 'uppercase',
                 }}
               >
-                SINGAPORE
+                LIVE SESSIONS
               </div>
             </div>
           </div>

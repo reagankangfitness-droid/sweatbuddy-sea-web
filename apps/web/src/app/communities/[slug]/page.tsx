@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: 'Community not found' }
   }
   return {
-    title: `${community.name} — ${getCategoryLabel(community.category)} in Singapore`,
+    title: `${community.name} — ${getCategoryLabel(community.category)}`,
     description: `${community.usualSchedule} · ${community.meetingPoint || community.usualArea}. ${community.description}`,
   }
 }
@@ -98,7 +98,7 @@ export default async function CommunityDetailPage({ params }: PageProps) {
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
             <ArrowLeft className="h-4 w-4" />
-            All Singapore communities
+            All communities
           </Link>
 
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">
@@ -342,7 +342,7 @@ export default async function CommunityDetailPage({ params }: PageProps) {
             <div className="mb-6 flex items-end justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold tracking-tight text-[#0A0A0A]">
-                  Similar communities in Singapore
+                  Similar communities
                 </h2>
                 <p className="mt-1 text-sm text-[#525252]">
                   More verified groups worth comparing before you pick one.

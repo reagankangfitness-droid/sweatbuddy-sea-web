@@ -14,9 +14,9 @@ import { DuplicateEventButton } from '@/components/host/DuplicateEventButton'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Host Workspace — SweatBuddies Singapore',
+  title: 'Host Workspace — SweatBuddies',
   description:
-    'Create standalone RSVP & ticketing links for Singapore fitness communities with 1-tap liability waivers, PayNow/Card checkout, and door check-in rosters.',
+    'Create standalone RSVP & ticketing links for independent fitness communities with 1-tap liability waivers, instant checkout, and door check-in rosters.',
 }
 
 interface PageProps {
@@ -38,7 +38,8 @@ export default async function HostDashboardPage({ searchParams }: PageProps) {
               Host sessions in one link
             </h1>
             <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
-              RSVPs, pace groups, digital waivers, and PayNow — zero app downloads for your crew.
+              RSVPs, pace groups, digital waivers, and instant checkout — zero app downloads for
+              your crew.
             </p>
           </div>
 
@@ -223,7 +224,7 @@ export default async function HostDashboardPage({ searchParams }: PageProps) {
                                 </span>
                               ) : event.listedOnMap ? (
                                 <span
-                                  title="Live on Singapore map"
+                                  title="Live on map"
                                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
                                 />
                               ) : null}

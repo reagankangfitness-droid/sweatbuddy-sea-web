@@ -496,7 +496,7 @@ export function AccountHubClient({
                                   </span>
                                 ) : event.listedOnMap ? (
                                   <span
-                                    title="Live on Singapore map"
+                                    title="Live on map"
                                     className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
                                   />
                                 ) : null}
@@ -645,7 +645,7 @@ export function AccountHubClient({
                   type="text"
                   value={clubName}
                   onChange={(e) => setClubName(e.target.value)}
-                  placeholder="Marina Sunrise Crew"
+                  placeholder="Sunrise Track Crew"
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
                 />
               </div>
@@ -664,7 +664,7 @@ export function AccountHubClient({
                   onChange={(e) =>
                     setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
                   }
-                  placeholder="marina-sunrise"
+                  placeholder="sunrise-track"
                   className="h-10 min-w-0 flex-1 bg-transparent px-1 font-mono text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:outline-none"
                 />
               </div>
@@ -679,7 +679,7 @@ export function AccountHubClient({
                 rows={3}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="Weekly easy-pace 5K runs around Marina Bay followed by iced kopi."
+                placeholder="Weekly easy-pace 5K runs followed by iced coffee. All paces & solo runners welcome."
                 className="mt-1.5 w-full rounded-lg border border-[#E2DFD9] p-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
               />
             </div>
@@ -696,7 +696,7 @@ export function AccountHubClient({
                     type="text"
                     value={instagram}
                     onChange={(e) => setInstagram(e.target.value)}
-                    placeholder="marinaruncrew"
+                    placeholder="sunrisetrackcrew"
                     className="h-10 min-w-0 flex-1 bg-transparent px-1 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:outline-none"
                   />
                 </div>
@@ -704,21 +704,22 @@ export function AccountHubClient({
 
               <div>
                 <label htmlFor="profile-area" className="block text-xs font-medium text-[#292524]">
-                  Usual area
+                  Home neighbourhood
                 </label>
-                <select
+                <input
                   id="profile-area"
+                  type="text"
+                  list="home-area-suggestions"
                   value={homeArea}
                   onChange={(e) => setHomeArea(e.target.value)}
-                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] bg-white px-2.5 text-sm text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
-                >
-                  <option value="">Select area</option>
+                  placeholder="e.g. Waterfront, Eastside, Downtown"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2DFD9] bg-white px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <datalist id="home-area-suggestions">
                   {SG_HOME_AREAS.map((area) => (
-                    <option key={area} value={area}>
-                      {area}
-                    </option>
+                    <option key={area} value={area} />
                   ))}
-                </select>
+                </datalist>
               </div>
 
               <div>

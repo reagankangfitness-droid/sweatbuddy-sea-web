@@ -688,7 +688,7 @@ export function LumaEventComposer({
       return
     }
     if (!locationName.trim()) {
-      setError('Pick a Singapore meeting spot or enter a venue name.')
+      setError('Pick a meeting spot or enter a venue name.')
       return
     }
     if (!date || !startTime) {
@@ -772,7 +772,7 @@ export function LumaEventComposer({
                 coverImage={coverImage}
                 title={title.trim() || 'Your session title appears here'}
                 category={category}
-                subtitle={locationName.trim() || 'Pick a Singapore meeting spot'}
+                subtitle={locationName.trim() || 'Add a meeting spot'}
                 dateLabel={previewDateLabel}
                 badgeLabel={formatSgd(priceCentsPreview)}
                 size="poster"
@@ -807,7 +807,7 @@ export function LumaEventComposer({
                       {title.trim() || 'Your session title appears here'}
                     </p>
                     <p className="mt-1 truncate text-xs text-white/80">
-                      {locationName.trim() || 'Pick a Singapore meeting spot'}
+                      {locationName.trim() || 'Add a meeting spot'}
                     </p>
                   </div>
                 </>
@@ -845,7 +845,7 @@ export function LumaEventComposer({
                   {(
                     [
                       { id: 'posters', label: 'Posters', icon: Palette },
-                      { id: 'photos', label: 'SG Photos', icon: ImageIcon },
+                      { id: 'photos', label: 'Photos', icon: ImageIcon },
                       { id: 'upload', label: 'Upload', icon: Upload },
                     ] as const
                   ).map((tab) => {
@@ -944,7 +944,7 @@ export function LumaEventComposer({
                 {coverStudioTab === 'photos' && (
                   <div className="mt-3">
                     <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-                      Curated SG sweat covers
+                      Curated sweat covers
                     </p>
                     <div className="mt-2 grid grid-cols-5 gap-2">
                       {CURATED_COVER_PRESETS.map((preset) => {
@@ -1049,7 +1049,7 @@ export function LumaEventComposer({
                       listedOnMap ? 'bg-emerald-500' : 'bg-[#A3A3A3]'
                     }`}
                   />
-                  {listedOnMap ? 'Live on Singapore Map' : 'Unlisted (Link only)'}
+                  {listedOnMap ? 'Live on Map' : 'Unlisted (Link only)'}
                 </span>
                 <span className="font-mono text-[10px] text-[#737373]">
                   {resolvedCoords.latitude.toFixed(4)}°N, {resolvedCoords.longitude.toFixed(4)}°E
@@ -1059,7 +1059,7 @@ export function LumaEventComposer({
                 {listedOnMap
                   ? matchedSpot
                     ? `Pinned at ${matchedSpot.area} (${matchedSpot.mrt}). Wet-weather shelter: ${matchedSpot.shelterNote}.`
-                    : 'Your session automatically drops a live interactive pin on the SweatBuddies Singapore homepage map.'
+                    : 'Your session automatically drops a live interactive pin on the SweatBuddies live map.'
                   : 'Only guests with your direct /e/ link can view and RSVP.'}
               </p>
             </div>
@@ -1147,7 +1147,7 @@ export function LumaEventComposer({
                     <Globe className="h-3 w-3" />
                     GMT+08:00
                   </span>
-                  <span className="mt-1 text-xs font-semibold text-[#0A0A0A]">Singapore</span>
+                  <span className="mt-1 text-xs font-semibold text-[#0A0A0A]">Local time</span>
                 </div>
               </div>
 
@@ -1189,7 +1189,7 @@ export function LumaEventComposer({
                   id="event-location"
                   type="text"
                   required
-                  placeholder="Add Singapore meeting spot (or tap a popular spot below)"
+                  placeholder="Add a meeting spot or venue"
                   value={locationName}
                   onFocus={() => setShowSpotList(true)}
                   onChange={(e) => {
@@ -1204,7 +1204,7 @@ export function LumaEventComposer({
                   onClick={() => setShowSpotList((prev) => !prev)}
                   className="shrink-0 rounded-full border border-black/10 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#404040] hover:border-[#0A0A0A]"
                 >
-                  {showSpotList ? 'Hide spots' : 'SG Spots'}
+                  {showSpotList ? 'Hide spots' : 'Popular spots'}
                 </button>
               </div>
 
@@ -1349,7 +1349,7 @@ export function LumaEventComposer({
               <div>
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0A0A0A]">
                   <CloudRain className="h-3.5 w-3.5 text-[#525252]" />
-                  SG wet-weather plan
+                  Wet-weather plan
                 </span>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {WET_WEATHER_PRESETS.map((plan) => {
@@ -1407,7 +1407,7 @@ export function LumaEventComposer({
                       className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#0A0A0A] hover:bg-black/10"
                     >
                       {priceCentsPreview > 0
-                        ? `${formatSgd(priceCentsPreview)} · Card & PayNow`
+                        ? `${formatSgd(priceCentsPreview)} · Instant checkout`
                         : 'Free'}
                     </button>
                   </div>
@@ -1431,7 +1431,7 @@ export function LumaEventComposer({
                         Set Free
                       </button>
                       <span className="text-[11px] text-[#737373]">
-                        Stripe Checkout (Card + PayNow)
+                        Instant Stripe Checkout
                       </span>
                     </div>
                   )}
@@ -1702,7 +1702,7 @@ export function LumaEventComposer({
                     </span>
                     <div>
                       <p className="text-sm font-medium text-[#0A0A0A]">
-                        List on Live Singapore Map
+                        List on Live Map
                       </p>
                       <p className="text-[11px] text-[#737373]">
                         Free discovery on the SweatBuddies homepage radar
@@ -1738,7 +1738,7 @@ export function LumaEventComposer({
                       1-Tap Liability Waiver
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#525252]">
-                      Standard SG Outdoor ✓
+                      Standard Outdoor ✓
                       {showWaiverEditor ? (
                         <ChevronUp className="h-3.5 w-3.5" />
                       ) : (
@@ -1932,7 +1932,7 @@ export function LumaEventComposer({
                       type="email"
                       required
                       autoFocus
-                      placeholder="you@runclub.sg"
+                      placeholder="you@yourclub.com"
                       value={authEmail}
                       onChange={(e) => setAuthEmail(e.target.value)}
                       className="mt-1 h-11 w-full rounded-xl border border-black/15 px-3.5 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"
@@ -1959,7 +1959,7 @@ export function LumaEventComposer({
                       <input
                         id="publish-club"
                         type="text"
-                        placeholder="Marina Sunrise Crew"
+                        placeholder="Sunrise Track Crew"
                         value={authClub}
                         onChange={(e) => setAuthClub(e.target.value)}
                         className="mt-1 h-10 w-full rounded-xl border border-black/15 px-3 text-sm text-[#0A0A0A] placeholder:text-[#A3A3A3] focus:border-[#0A0A0A] focus:outline-none"

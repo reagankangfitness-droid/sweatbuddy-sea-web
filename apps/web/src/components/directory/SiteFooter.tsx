@@ -7,7 +7,7 @@ export function SiteFooter() {
         <div>
           <p className="font-semibold tracking-tight text-[#0A0A0A]">sweatbuddies</p>
           <p className="mt-1 text-xs text-[#78736A]">
-            Independent Singapore fitness communities &amp; live outdoor sessions.
+            Independent fitness communities &amp; live outdoor sessions.
           </p>
         </div>
 

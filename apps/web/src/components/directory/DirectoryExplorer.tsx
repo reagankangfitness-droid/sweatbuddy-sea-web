@@ -150,7 +150,7 @@ export function DirectoryExplorer({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search clubs, areas, pace, or activities..."
-                aria-label="Search Singapore fitness communities"
+                aria-label="Search fitness communities"
                 className="h-11 w-full rounded-full border border-black/15 bg-[#F6F6F5] pl-10 pr-9 text-sm text-[#0A0A0A] placeholder:text-[#737373] transition-colors focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
               />
               {query && (
@@ -229,7 +229,7 @@ export function DirectoryExplorer({
               >
                 <div className="relative inline-flex items-center">
                   <select
-                    aria-label="Filter by Singapore area"
+                    aria-label="Filter by area"
                     value={region ?? ''}
                     onChange={(event) => setRegion(event.target.value || null)}
                     className={`h-9 appearance-none rounded-full border pl-3.5 pr-8 text-xs font-medium outline-none transition-colors ${
@@ -335,8 +335,8 @@ export function DirectoryExplorer({
           <div>
             <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
               {category
-                ? `Singapore ${getCategoryLabel(category)} Communities`
-                : 'Singapore Fitness Communities'}
+                ? `${getCategoryLabel(category)} Communities`
+                : 'Fitness Communities'}
             </h1>
             <p className="mt-1 text-sm text-[#525252]">
               Independent &amp; outdoor groups only—verified schedules, meeting spots, and direct
@@ -394,7 +394,7 @@ export function DirectoryExplorer({
                   No communities match these filters
                 </p>
                 <p className="mx-auto mt-2 max-w-sm text-sm text-[#525252]">
-                  Try broadening the area or time of day, or host your own Singapore session.
+                  Try broadening the area or time of day, or host your own session.
                 </p>
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                   <button

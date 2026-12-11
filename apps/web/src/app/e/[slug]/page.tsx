@@ -150,7 +150,7 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Live Singapore map
+            Live map
           </Link>
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">
             {getCategoryLabel(event.category)}
@@ -197,7 +197,7 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
               {event.listedOnMap && !isPoster && (
                 <span className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#0A0A0A] backdrop-blur">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  On Live SG Map
+                  On Live Map
                 </span>
               )}
             </div>

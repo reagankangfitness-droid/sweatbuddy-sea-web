@@ -49,10 +49,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!host) return { title: 'Host not found' }
   const displayName = host.clubName || host.name || `@${host.handle}`
   return {
-    title: `${displayName} — SweatBuddies Singapore`,
+    title: `${displayName} — SweatBuddies`,
     description:
       host.bio ||
-      `Upcoming Singapore fitness sessions hosted by ${displayName}. 1-tap RSVP, liability waivers, and QR passes on SweatBuddies.`,
+      `Upcoming fitness sessions hosted by ${displayName}. 1-tap RSVP, liability waivers, and QR passes on SweatBuddies.`,
   }
 }
 
@@ -83,7 +83,7 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Live Singapore map
+            Live map
           </Link>
           <CopyHostCalendarButton handle={host.handle} />
         </div>
@@ -156,13 +156,13 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
                 No upcoming sessions posted yet
               </p>
               <p className="mt-1 text-xs text-[#525252]">
-                Check back soon or browse what&apos;s happening live across Singapore today.
+                Check back soon or browse what&apos;s happening live today.
               </p>
               <Link
                 href="/"
                 className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-white hover:bg-[#262626]"
               >
-                Explore Live SG Map
+                Explore Live Map
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>

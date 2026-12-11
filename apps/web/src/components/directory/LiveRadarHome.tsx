@@ -522,7 +522,7 @@ export function LiveRadarHome({
         const inSg =
           latitude > 1.1 && latitude < 1.52 && longitude > 103.55 && longitude < 104.15
         if (!inSg) {
-          toast('You appear to be outside Singapore—showing all Singapore sessions.')
+          toast('Showing active sessions on the live map.')
           setLocating(false)
           return
         }
@@ -582,14 +582,14 @@ export function LiveRadarHome({
           </span>
           <span>
             <strong className="font-semibold text-[#0A0A0A]">{eventsState.length} sessions</strong>{' '}
-            live in Singapore this week
+            live this week
             {timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
           </span>
         </div>
 
         {/* Warm human headline */}
         <h1 className="mx-auto mt-4 max-w-2xl text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] text-[#0A0A0A] sm:text-5xl">
-          Find your crew to sweat with in Singapore.
+          Find your crew to sweat with.
         </h1>
 
         <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#524E47] sm:text-base">
@@ -610,8 +610,8 @@ export function LiveRadarHome({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Marina Bay, 5K run, padel, Pilates..."
-            aria-label="Search Singapore fitness sessions"
+            placeholder="Search 5K run, padel, Pilates, or a neighbourhood..."
+            aria-label="Search fitness sessions"
             className="h-9 min-w-0 flex-1 bg-transparent text-sm text-[#0A0A0A] placeholder:text-[#8A847A] focus:outline-none sm:h-10"
           />
           {query && (
@@ -1041,7 +1041,7 @@ export function LiveRadarHome({
         {/* DESKTOP FLOATING LEFT RAIL + MOBILE SCROLLABLE BOTTOM SHEET */}
         <aside
           className="relative z-20 -mt-5 flex w-full min-w-0 max-w-full flex-1 flex-col rounded-t-3xl border-t border-black/10 bg-white shadow-[0_-10px_35px_rgba(10,10,10,0.1)] lg:pointer-events-auto lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:w-[360px] lg:rounded-3xl lg:border lg:bg-white/95 lg:shadow-[0_18px_50px_rgba(10,10,10,0.14)] lg:backdrop-blur-xl xl:w-[396px]"
-          aria-label="Live Singapore sessions feed"
+          aria-label="Live sessions feed"
         >
           {/* Mobile sheet drag handle + expand toggle */}
           <div className="flex items-center justify-between px-4 pb-1 pt-2.5 lg:hidden">
@@ -1124,7 +1124,7 @@ export function LiveRadarHome({
                     </>
                   ) : (
                     <span className="truncate">
-                      {filteredClubs.length} independent Singapore{' '}
+                      {filteredClubs.length} independent{' '}
                       {filteredClubs.length === 1 ? 'club' : 'clubs'}
                     </span>
                   )}
@@ -1133,7 +1133,7 @@ export function LiveRadarHome({
                   {activeBounds
                     ? 'Filtered to visible map area'
                     : userLocation
-                      ? 'Sorted nearest to you · Singapore'
+                      ? 'Sorted nearest to you'
                       : mode === 'live'
                         ? timeCounts.today > 0
                           ? `${timeCounts.today} happening today · Tap "I'm going" to pulse live`
@@ -1225,10 +1225,10 @@ export function LiveRadarHome({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={
                   mode === 'live'
-                    ? 'Search runs, padel, Marina Bay…'
+                    ? 'Search runs, padel, Pilates, areas…'
                     : 'Search clubs, areas, pace…'
                 }
-                aria-label="Search live Singapore sessions and clubs"
+                aria-label="Search live sessions and clubs"
                 className="h-10 w-full rounded-full border border-black/15 bg-[#F6F6F5] pl-9 pr-8 text-xs text-[#0A0A0A] placeholder:text-[#737373] transition-colors focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
               />
               {query && (
@@ -1247,7 +1247,7 @@ export function LiveRadarHome({
             {mode === 'clubs' && (
               <div className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
                 <select
-                  aria-label="Filter by Singapore area"
+                  aria-label="Filter by area"
                   value={region ?? ''}
                   onChange={(e) => setRegion(e.target.value || null)}
                   className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold outline-none ${
@@ -1605,7 +1605,7 @@ export function LiveRadarHome({
                       }}
                       className="rounded-full bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-white"
                     >
-                      Show all Singapore
+                      Show all sessions
                     </button>
                     <button
                       type="button"

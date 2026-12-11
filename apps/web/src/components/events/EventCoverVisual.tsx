@@ -132,8 +132,8 @@ export function EventCoverVisual({
           <div
             className={`mt-2.5 flex items-center justify-between gap-2 border-t pt-2 font-mono text-[10px] ${borderColor} ${mutedColor}`}
           >
-            <span className="truncate">{subtitle || 'Singapore'}</span>
-            {size === 'poster' && <span className="shrink-0">SWEATBUDDIES SG</span>}
+            <span className="truncate">{subtitle || 'Live session'}</span>
+            {size === 'poster' && <span className="shrink-0">SWEATBUDDIES</span>}
           </div>
         )}
       </div>

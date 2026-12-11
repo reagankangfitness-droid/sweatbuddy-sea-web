@@ -14,8 +14,8 @@ export default function NotFound() {
           Page not found
         </h1>
         <p className="mt-3 text-sm text-[#525252]">
-          That community or page may have moved. Browse all verified Singapore fitness communities
-          in the directory.
+          That community or page may have moved. Browse active fitness communities and live sessions
+          on the map.
         </p>
         <Link
           href="/"

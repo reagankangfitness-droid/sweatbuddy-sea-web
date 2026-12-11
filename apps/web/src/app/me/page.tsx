@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Bookmark, Calendar, Plus, Ticket, User } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, Calendar, Plus, Ticket, User } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
 import { SiteHeader } from '@/components/directory/SiteHeader'
@@ -29,10 +29,19 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
 
   if (!account) {
     return (
-      <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
+      <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
         <SiteHeader />
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-14">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-12">
+          <div className="mb-6">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#524E47] transition-colors hover:text-[#0A0A0A]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Live Singapore Map
+            </Link>
+          </div>
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start lg:gap-14">
             <div>
               <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
@@ -174,7 +183,7 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
     query.tab === 'hosting' || query.tab === 'profile' ? query.tab : 'going'
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-12">

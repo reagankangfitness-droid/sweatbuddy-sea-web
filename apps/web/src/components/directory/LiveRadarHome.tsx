@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
+  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
@@ -14,6 +15,8 @@ import {
   Hand,
   LocateFixed,
   MapPin,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   Plus,
@@ -50,6 +53,7 @@ import {
   type MapCameraTarget,
   type UserCoordinates,
 } from '@/components/directory/LiveMapCanvas'
+import { HomeStorySections } from '@/components/directory/HomeStorySections'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 
@@ -156,6 +160,7 @@ export function LiveRadarHome({
   const [locating, setLocating] = useState(false)
   const [flyToUserKey, setFlyToUserKey] = useState(0)
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false)
+  const [fullScreenMap, setFullScreenMap] = useState(false)
   const [nowMs, setNowMs] = useState(serverNowMs)
 
   // Anonymous visitor identity & 1-tap "I'm going" + Live Beacon state
@@ -549,40 +554,187 @@ export function LiveRadarHome({
 
   const activeScrubberDay = scrubberDays.find((d) => d.date === scrubberDate) ?? null
 
+  function scrollToMapStage() {
+    if (typeof document === 'undefined') return
+    const el = document.getElementById('live-map')
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  function handleFocusEventFromCards(eventId: string) {
+    setMode('live')
+    setSelectedId(eventId)
+    scrollToMapStage()
+  }
+
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-white text-[#0A0A0A]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F6] text-[#0A0A0A]">
       <SiteHeader />
 
-      {/* OPTION A: Full-Bleed Live Map + Floating Desktop Rail / Mobile Bottom Sheet */}
-      <div className="relative flex flex-1 flex-col overflow-x-clip lg:h-[calc(100dvh-64px)] lg:min-h-[640px] lg:overflow-hidden">
-        {/* Map Stage */}
+      {/* SECTION 1: Welcoming Warm Stone-Cream Hero (Nomadtable warmth + Sweatpals instant search) */}
+      <section className="relative mx-auto w-full max-w-4xl px-4 pb-6 pt-7 text-center sm:px-6 sm:pb-8 sm:pt-11 lg:pt-12">
+        {/* Live Singapore pulse pill */}
+        <div className="inline-flex items-center gap-2 rounded-full border border-[#0A0A0A]/10 bg-white px-3.5 py-1.5 text-xs font-medium text-[#4A4742] shadow-[0_4px_18px_rgba(18,16,14,0.06)]">
+          <span className="relative flex h-2 w-2 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          <span>
+            <strong className="font-semibold text-[#0A0A0A]">{eventsState.length} sessions</strong>{' '}
+            live in Singapore this week
+            {timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
+          </span>
+        </div>
+
+        {/* Warm human headline */}
+        <h1 className="mx-auto mt-4 max-w-2xl text-[32px] font-semibold leading-[1.08] tracking-[-0.035em] text-[#0A0A0A] sm:text-5xl">
+          Find your crew to sweat with in Singapore.
+        </h1>
+
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#524E47] sm:text-base">
+          Independent runs, racquet mixers &amp; outdoor Pilates. Solo-friendly, zero app download
+          — today, not someday.
+        </p>
+
+        {/* Sweatpals-style instant search pill */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            scrollToMapStage()
+          }}
+          className="mx-auto mt-5 flex max-w-xl items-center gap-2 rounded-full border border-[#0A0A0A]/15 bg-white p-1.5 pl-4 shadow-[0_10px_30px_rgba(18,16,14,0.07)] transition-colors focus-within:border-[#0A0A0A] sm:mt-6"
+        >
+          <Search className="h-4 w-4 shrink-0 text-[#78736A]" aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search Marina Bay, 5K run, padel, Pilates..."
+            aria-label="Search Singapore fitness sessions"
+            className="h-9 min-w-0 flex-1 bg-transparent text-sm text-[#0A0A0A] placeholder:text-[#8A847A] focus:outline-none sm:h-10"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#78736A] hover:bg-[#F2EFE9] hover:text-[#0A0A0A]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="submit"
+            aria-label="Explore matching sessions on map"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-white transition-transform hover:bg-[#262626] active:scale-95 sm:h-10 sm:w-10"
+          >
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        </form>
+
+        {/* 1-tap activity chips synced to live map & cards */}
+        <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCategory(null)}
+            className={`h-8 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+              category === null
+                ? 'bg-[#0A0A0A] text-white'
+                : 'border border-[#0A0A0A]/10 bg-white text-[#4A4742] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
+            }`}
+          >
+            All ({eventsState.length})
+          </button>
+          {DIRECTORY_CATEGORIES.map((cat) => {
+            const active = category === cat.slug
+            return (
+              <button
+                key={cat.slug}
+                type="button"
+                onClick={() => {
+                  setCategory(active ? null : cat.slug)
+                }}
+                className={`h-8 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-[#0A0A0A] text-white'
+                    : 'border border-[#0A0A0A]/10 bg-white text-[#4A4742] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
+                }`}
+              >
+                {cat.shortLabel}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Seamless primary CTAs */}
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={scrollToMapStage}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#262626]"
+          >
+            Explore live map
+            <ArrowDown className="h-3.5 w-3.5" />
+          </button>
+          <Link
+            href="/host/new"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#0A0A0A]/15 bg-white px-5 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Host a session
+          </Link>
+        </div>
+      </section>
+
+      {/* SECTION 2: Interactive Live Singapore Map Stage (Framed Editorial Canvas + Optional Fullscreen) */}
+      <section
+        id="live-map"
+        className={
+          fullScreenMap
+            ? 'fixed inset-0 z-50 flex flex-col bg-white'
+            : 'mx-auto w-full max-w-[1440px] scroll-mt-20 px-3 sm:px-5 lg:px-6'
+        }
+      >
         <div
-          className={`relative w-full overflow-hidden transition-all duration-300 lg:absolute lg:inset-0 lg:h-full ${
-            mobileSheetExpanded ? 'h-[26dvh] min-h-[180px]' : 'h-[54dvh] min-h-[320px]'
+          className={`relative flex flex-1 flex-col overflow-hidden border-[#0A0A0A]/10 bg-white ${
+            fullScreenMap
+              ? 'h-dvh w-full rounded-none border-0'
+              : 'rounded-[28px] border shadow-[0_20px_60px_rgba(18,16,14,0.08)] lg:h-[680px] xl:h-[720px]'
           }`}
         >
-          <LiveMapCanvas
-            mode={mode}
-            liveEvents={filteredEvents}
-            communities={filteredClubs}
-            selectedId={selectedId}
-            hoveredId={hoveredId}
-            rippledId={rippledId}
-            onSelect={setSelectedId}
-            onHover={setHoveredId}
-            onUserViewportChange={(bounds) => setPendingViewportBounds(bounds)}
-            userLocation={userLocation}
-            flyToUserKey={flyToUserKey}
-            flyToTarget={flyToTarget}
-            disableAutoFit={Boolean(activeBounds || activeCorridor || isPlayingScrubber)}
-            isSingleDayView={Boolean(
-              scrubberDate || timeFilter === 'today' || timeFilter === 'tomorrow',
-            )}
-            nowMs={nowMs}
-          />
+          {/* Map Stage */}
+          <div
+            className={`relative w-full overflow-hidden transition-all duration-300 lg:absolute lg:inset-0 lg:h-full ${
+              fullScreenMap
+                ? 'h-[56dvh] min-h-[300px]'
+                : mobileSheetExpanded
+                  ? 'h-[26dvh] min-h-[180px]'
+                  : 'h-[50dvh] min-h-[320px]'
+            }`}
+          >
+            <LiveMapCanvas
+              mode={mode}
+              liveEvents={filteredEvents}
+              communities={filteredClubs}
+              selectedId={selectedId}
+              hoveredId={hoveredId}
+              rippledId={rippledId}
+              onSelect={setSelectedId}
+              onHover={setHoveredId}
+              onUserViewportChange={(bounds) => setPendingViewportBounds(bounds)}
+              userLocation={userLocation}
+              flyToUserKey={flyToUserKey}
+              flyToTarget={flyToTarget}
+              disableAutoFit={Boolean(activeBounds || activeCorridor || isPlayingScrubber)}
+              isSingleDayView={Boolean(
+                scrubberDate || timeFilter === 'today' || timeFilter === 'tomorrow',
+              )}
+              nowMs={nowMs}
+            />
 
-          {/* Floating Top Controls: Time + Category + SG Corridor Quick-Jump */}
-          <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col gap-2 lg:left-[428px] lg:right-4 lg:top-4">
+            {/* Floating Top Controls: Time + Category + SG Corridor Quick-Jump + Expand Map */}
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col gap-2 lg:left-[392px] lg:right-4 lg:top-4 xl:left-[428px]">
             {/* Row 1: Mode (mobile) + Time + Category */}
             <div className="no-scrollbar pointer-events-auto flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {/* Mobile mode switch */}
@@ -687,6 +839,25 @@ export function LiveRadarHome({
                   )
                 })}
               </div>
+              {/* Fullscreen Map Toggle (Desktop) */}
+              <button
+                type="button"
+                onClick={() => setFullScreenMap((prev) => !prev)}
+                aria-label={fullScreenMap ? 'Exit full screen map' : 'Expand full screen map'}
+                className="ml-auto hidden h-9 shrink-0 items-center gap-1.5 rounded-full border border-black/10 bg-white/95 px-3 text-xs font-semibold text-[#0A0A0A] shadow-md backdrop-blur-md transition-colors hover:border-[#0A0A0A] lg:inline-flex"
+              >
+                {fullScreenMap ? (
+                  <>
+                    <Minimize2 className="h-3.5 w-3.5" />
+                    Exit full screen
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    Full screen
+                  </>
+                )}
+              </button>
             </div>
 
             {/* Row 2: 1-Tap Singapore MRT / Corridor Quick-Jump Chips + Search This Area */}
@@ -740,7 +911,7 @@ export function LiveRadarHome({
 
           {/* Interactive 7-Day Live Scrubber (Desktop bottom-center of map, hidden while preview card open) */}
           {mode === 'live' && !selectedEvent && scrubberDays.length > 0 && (
-            <div className="pointer-events-none absolute bottom-5 left-[416px] right-[168px] z-20 hidden justify-center lg:flex">
+            <div className="pointer-events-none absolute bottom-5 left-[392px] right-[166px] z-20 hidden justify-center lg:flex xl:left-[428px]">
               <div className="no-scrollbar pointer-events-auto inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-black/10 bg-white/95 px-1.5 py-1.5 shadow-[0_10px_34px_rgba(10,10,10,0.14)] backdrop-blur-xl xl:gap-1.5 xl:px-2">
                 <button
                   type="button"
@@ -833,7 +1004,7 @@ export function LiveRadarHome({
 
           {/* Floating Selected Event / Club Map Preview Card */}
           {selectedEvent && (
-            <div className="fixed inset-x-3 bottom-3 z-40 max-h-[72dvh] overflow-y-auto rounded-2xl lg:absolute lg:bottom-6 lg:left-[428px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[400px] lg:overflow-visible">
+            <div className="fixed inset-x-3 bottom-3 z-40 max-h-[72dvh] overflow-y-auto rounded-2xl lg:absolute lg:bottom-6 lg:left-[392px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[390px] lg:overflow-visible xl:left-[428px] xl:w-[400px]">
               <SelectedLiveEventCard
                 event={selectedEvent}
                 nowMs={nowMs}
@@ -857,7 +1028,7 @@ export function LiveRadarHome({
           )}
 
           {selectedClub && (
-            <div className="fixed inset-x-3 bottom-3 z-40 max-h-[72dvh] overflow-y-auto rounded-2xl lg:absolute lg:bottom-6 lg:left-[428px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[380px] lg:overflow-visible">
+            <div className="fixed inset-x-3 bottom-3 z-40 max-h-[72dvh] overflow-y-auto rounded-2xl lg:absolute lg:bottom-6 lg:left-[392px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[370px] lg:overflow-visible xl:left-[428px] xl:w-[380px]">
               <SelectedClubCard
                 club={selectedClub}
                 distanceLabel={distanceFor(selectedClub.latitude, selectedClub.longitude)}
@@ -869,7 +1040,7 @@ export function LiveRadarHome({
 
         {/* DESKTOP FLOATING LEFT RAIL + MOBILE SCROLLABLE BOTTOM SHEET */}
         <aside
-          className="relative z-20 -mt-5 flex w-full min-w-0 max-w-full flex-1 flex-col rounded-t-3xl border-t border-black/10 bg-white shadow-[0_-10px_35px_rgba(10,10,10,0.1)] lg:pointer-events-auto lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:w-[396px] lg:rounded-3xl lg:border lg:bg-white/95 lg:shadow-[0_18px_50px_rgba(10,10,10,0.14)] lg:backdrop-blur-xl"
+          className="relative z-20 -mt-5 flex w-full min-w-0 max-w-full flex-1 flex-col rounded-t-3xl border-t border-black/10 bg-white shadow-[0_-10px_35px_rgba(10,10,10,0.1)] lg:pointer-events-auto lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:w-[360px] lg:rounded-3xl lg:border lg:bg-white/95 lg:shadow-[0_18px_50px_rgba(10,10,10,0.14)] lg:backdrop-blur-xl xl:w-[396px]"
           aria-label="Live Singapore sessions feed"
         >
           {/* Mobile sheet drag handle + expand toggle */}
@@ -933,7 +1104,7 @@ export function LiveRadarHome({
             {/* Headline & live count */}
             <div className="mt-1 flex items-center justify-between gap-2 lg:mt-3.5">
               <div className="min-w-0">
-                <h1 className="flex items-center gap-2 text-base font-semibold tracking-tight text-[#0A0A0A]">
+                <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-[#0A0A0A]">
                   {mode === 'live' ? (
                     <>
                       <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
@@ -957,7 +1128,7 @@ export function LiveRadarHome({
                       {filteredClubs.length === 1 ? 'club' : 'clubs'}
                     </span>
                   )}
-                </h1>
+                </h2>
                 <p className="mt-0.5 text-xs text-[#737373]">
                   {activeBounds
                     ? 'Filtered to visible map area'
@@ -1550,12 +1721,22 @@ export function LiveRadarHome({
             </Link>
           </div>
         </aside>
-      </div>
+        </div>
+      </section>
 
-      {/* Footer below fold on mobile */}
-      <div className="lg:hidden">
-        <SiteFooter />
-      </div>
+      {/* SECTIONS 3, 4 & 5: Swipeable Upcoming Cards + Solo Morning Story + Host Banner */}
+      {!fullScreenMap && (
+        <HomeStorySections
+          featuredEvents={filteredEvents.length > 0 ? filteredEvents : eventsState}
+          nowMs={nowMs}
+          myPulses={myPulses}
+          pulseBusyId={pulseBusyId}
+          onTogglePulse={handlePulseButtonClick}
+          onFocusOnMap={handleFocusEventFromCards}
+        />
+      )}
+
+      {!fullScreenMap && <SiteFooter />}
     </div>
   )
 }

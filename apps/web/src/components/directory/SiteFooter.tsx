@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-[#0A0A0A]/10 bg-[#0A0A0A] text-[#FAF9F5]">
+    <footer className="border-t border-white/10 bg-[#000000] text-[#FAFAFA]">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 py-12 text-sm sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-8">
         <div>
           <p className="text-xl font-semibold tracking-[-0.04em] text-[#F4EB7A]">

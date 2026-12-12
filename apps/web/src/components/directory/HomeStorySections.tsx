@@ -50,8 +50,8 @@ export function HomeStorySections({
 
   return (
     <div>
-      {/* SECTION 3: Obsidian Black Manifesto + Live Stats Band */}
-      <section className="w-full bg-[#0A0A0A] text-[#FAFAFA]">
+      {/* SECTION 3: Pure Black Manifesto + Live Stats Band */}
+      <section className="w-full bg-[#000000] text-[#FAFAFA]">
         <div className="mx-auto grid max-w-[1440px] gap-8 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-4">
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#F4EB7A]">

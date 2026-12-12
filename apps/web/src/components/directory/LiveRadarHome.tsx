@@ -570,16 +570,16 @@ export function LiveRadarHome({
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#0A0A0A]">
-      {/* SECTION 1: Inverted Nomadtable-Style Typography Hero Banner (Obsidian Black Gradient + Butter Yellow Type, No Caps) */}
-      <section className="relative overflow-hidden bg-[#0A0A0A] text-[#F4EB7A]">
-        {/* Atmospheric Black + Butter Yellow Halo Gradient */}
+      {/* SECTION 1: Inverted Nomadtable-Style Typography Hero Banner (Pure Jet Black + Crisp Neutral Studio Gradient + Butter Yellow Type, No Caps) */}
+      <section className="relative overflow-hidden bg-[#000000] text-[#F4EB7A]">
+        {/* Pure Achromatic Studio Gradient (zero brown/olive tint) */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_65%_at_50%_-15%,rgba(244,235,122,0.2)_0%,rgba(26,26,26,0.78)_44%,rgba(10,10,10,1)_82%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_85%_65%_at_50%_-15%,rgba(255,255,255,0.13)_0%,rgba(24,24,27,0.65)_42%,rgba(0,0,0,1)_80%)]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_22%,rgba(244,235,122,0.1)_0%,rgba(10,10,10,0)_56%)]"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/[0.04] via-transparent to-black"
         />
 
         {/* Floating Transparent Navigation */}
@@ -587,7 +587,7 @@ export function LiveRadarHome({
 
         <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pb-12 pt-8 text-center sm:px-6 sm:pb-16 sm:pt-12 lg:px-8 lg:pb-20 lg:pt-14">
           {/* Live Status Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#F4EB7A]/25 bg-white/[0.06] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/85 backdrop-blur-md">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/95 backdrop-blur-md">
             <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -601,26 +601,26 @@ export function LiveRadarHome({
 
           {/* Full-Width Lowercase Sweatbuddies Banner Wordmark in Butter Yellow */}
           <h1 className="mt-6 w-full text-center text-[clamp(2.85rem,12vw,9.25rem)] font-semibold lowercase leading-[0.9] tracking-[-0.055em] text-[#F4EB7A]">
-            sweat<span className="font-normal italic text-[#F4EB7A]/90">buddies</span>
+            sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
           </h1>
 
           {/* Friendly Lowercase Subtitle */}
-          <p className="mt-5 max-w-lg text-sm lowercase leading-relaxed text-[#F4EB7A]/80 sm:mt-6 sm:text-base">
+          <p className="mt-5 max-w-lg text-sm lowercase leading-relaxed text-[#F4EB7A]/90 sm:mt-6 sm:text-base">
             browse nearby runs, racquet mixers, and outdoor mat sessions. show up solo, leave with a
             crew. today, not someday.
           </p>
 
           {/* Compact Social-Proof Pills */}
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F4EB7A]/20 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/80 backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
               <strong className="font-semibold text-[#F4EB7A]">{communities.length}+</strong>
               local crews
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F4EB7A]/20 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/80 backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
               <strong className="font-semibold text-[#F4EB7A]">100%</strong>
               solo-friendly
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F4EB7A]/20 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/80 backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
               <strong className="font-semibold text-[#F4EB7A]">zero</strong>
               app download
             </span>
@@ -631,14 +631,14 @@ export function LiveRadarHome({
             <button
               type="button"
               onClick={scrollToMapStage}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-7 text-sm font-semibold lowercase text-[#0A0A0A] shadow-[0_6px_24px_rgba(0,0,0,0.28)] transition-colors hover:bg-[#EBE063] sm:w-auto"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-7 text-sm font-semibold lowercase text-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-colors hover:bg-[#EBE063] sm:w-auto"
             >
               <span>explore live map</span>
               <ArrowDown className="h-4 w-4" />
             </button>
             <Link
               href="/host/new"
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-[#F4EB7A]/35 bg-white/[0.05] px-7 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-white/[0.1] sm:w-auto"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-7 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-white/[0.12] sm:w-auto"
             >
               <span>host a session</span>
               <ArrowRight className="h-4 w-4" />

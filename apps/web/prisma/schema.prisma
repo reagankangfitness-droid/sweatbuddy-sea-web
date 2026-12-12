@@ -4036,21 +4036,27 @@ model IngestedPost {
 // =====================================================
 
 model Host {
-  id        String   @id @default(cuid())
-  email     String   @unique @db.VarChar(255)
-  name      String?  @db.VarChar(160)
-  clubName  String?  @map("club_name") @db.VarChar(160)
-  handle    String?  @unique @db.VarChar(60)
-  bio       String?  @db.Text
-  instagram String?  @db.VarChar(100)
-  homeArea             String?  @map("home_area") @db.VarChar(80)
-  phone                String?  @db.VarChar(40)
-  stripeAccountId      String?  @unique @map("stripe_account_id") @db.VarChar(120)
-  stripeChargesEnabled Boolean  @default(false) @map("stripe_charges_enabled")
-  createdAt            DateTime @default(now()) @map("created_at")
-  updatedAt            DateTime @updatedAt @map("updated_at")
+  id                   String    @id @default(cuid())
+  email                String    @unique @db.VarChar(255)
+  name                 String?   @db.VarChar(160)
+  clubName             String?   @map("club_name") @db.VarChar(160)
+  handle               String?   @unique @db.VarChar(60)
+  bio                  String?   @db.Text
+  instagram            String?   @db.VarChar(100)
+  stravaUrl            String?   @map("strava_url") @db.VarChar(255)
+  homeArea             String?   @map("home_area") @db.VarChar(80)
+  phone                String?   @db.VarChar(40)
+  isVerified           Boolean   @default(false) @map("is_verified")
+  verifiedAt           DateTime? @map("verified_at")
+  stripeAccountId      String?   @unique @map("stripe_account_id") @db.VarChar(120)
+  stripeChargesEnabled Boolean   @default(false) @map("stripe_charges_enabled")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
 
-  events HostedEvent[]
+  events           HostedEvent[]
+  feedbacks        EventFeedback[]
+  blockedAttendees HostBlockedAttendee[]
+  safetyReports    SafetyReport[]
 
   @@map("hosts")
 }
@@ -4094,6 +4100,8 @@ model HostedEvent {
   rsvps             EventRsvp[]
   blasts            HostEventBlast[]
   directorySessions DirectorySession[]
+  feedbacks         EventFeedback[]
+  safetyReports     SafetyReport[]
 
   @@index([hostId, startsAt])
   @@index([status, startsAt])
@@ -4132,7 +4140,8 @@ model EventRsvp {
   createdAt               DateTime  @default(now()) @map("created_at")
   updatedAt               DateTime  @updatedAt @map("updated_at")
 
-  hostedEvent HostedEvent @relation(fields: [hostedEventId], references: [id], onDelete: Cascade)
+  hostedEvent HostedEvent    @relation(fields: [hostedEventId], references: [id], onDelete: Cascade)
+  feedback    EventFeedback?
 
   @@index([hostedEventId, status, expiresAt])
   @@index([hostedEventId, status, createdAt])
@@ -4184,4 +4193,65 @@ model SessionStatusBeacon {
 
   @@index([occurrenceKey, createdAt])
   @@map("session_status_beacons")
+}
+
+// =====================================================
+// TRUST & SAFETY (Check-In-Gated Feedback, Host Blocks, Safety Reports)
+// =====================================================
+
+model EventFeedback {
+  id             String   @id @default(cuid())
+  hostedEventId  String   @map("hosted_event_id")
+  hostId         String   @map("host_id")
+  rsvpId         String   @unique @map("rsvp_id")
+  wouldJoinAgain Boolean  @map("would_join_again")
+  vibeTags       String[] @default([]) @map("vibe_tags")
+  privateNote    String?  @map("private_note") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  hostedEvent HostedEvent @relation(fields: [hostedEventId], references: [id], onDelete: Cascade)
+  host        Host        @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  rsvp        EventRsvp   @relation(fields: [rsvpId], references: [id], onDelete: Cascade)
+
+  @@index([hostId, createdAt])
+  @@index([hostedEventId])
+  @@map("event_feedbacks")
+}
+
+model HostBlockedAttendee {
+  id        String   @id @default(cuid())
+  hostId    String   @map("host_id")
+  email     String   @db.VarChar(255)
+  name      String?  @db.VarChar(160)
+  reason    String?  @db.VarChar(300)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  host Host @relation(fields: [hostId], references: [id], onDelete: Cascade)
+
+  @@unique([hostId, email])
+  @@index([hostId, createdAt])
+  @@map("host_blocked_attendees")
+}
+
+model SafetyReport {
+  id            String   @id @default(cuid())
+  hostedEventId String?  @map("hosted_event_id")
+  hostId        String?  @map("host_id")
+  targetLabel   String   @map("target_label") @db.VarChar(200)
+  reason        String   @db.VarChar(80)
+  details       String?  @db.Text
+  reporterEmail String?  @map("reporter_email") @db.VarChar(255)
+  status        String   @default("OPEN") @db.VarChar(30) // OPEN | RESOLVED | DISMISSED
+  adminNotes    String?  @map("admin_notes") @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  hostedEvent HostedEvent? @relation(fields: [hostedEventId], references: [id], onDelete: SetNull)
+  host        Host?        @relation(fields: [hostId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([hostId, status])
+  @@index([hostedEventId])
+  @@map("safety_reports")
 }

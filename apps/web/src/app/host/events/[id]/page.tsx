@@ -75,31 +75,12 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
   // Expire any stale unpaid holds/offers and auto-promote waitlisted guests before loading roster
   await reconcileAndBackfillEvent(event.id, getAppBaseUrl())
 
-  const [rsvps, latestBeacon, pastHostRsvps, recentBlasts] = await Promise.all([
+  const [rsvps, latestBeacon, recentBlasts, blockedRows] = await Promise.all([
     prisma.eventRsvp.findMany({
       where: { hostedEventId: event.id },
       orderBy: [{ createdAt: 'desc' }],
     }),
     getLatestHostedBeacon(event.id),
-    prisma.eventRsvp
-      .findMany({
-        where: {
-          hostedEventId: { not: event.id },
-          status: 'CONFIRMED',
-          hostedEvent: {
-            hostId: host.id,
-            status: 'PUBLISHED',
-          },
-        },
-        select: {
-          email: true,
-          status: true,
-          checkedInAt: true,
-          hostedEvent: { select: { startsAt: true } },
-        },
-        take: 2500,
-      })
-      .catch(() => []),
     prisma.hostEventBlast
       .findMany({
         where: { hostedEventId: event.id },
@@ -107,16 +88,48 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
         take: 10,
       })
       .catch(() => []),
+    prisma.hostBlockedAttendee
+      .findMany({
+        where: { hostId: host.id },
+        select: { email: true },
+      })
+      .catch(() => []),
   ])
 
+  const attendeeEmails = Array.from(
+    new Set(rsvps.map((r) => r.email.trim().toLowerCase()).filter(Boolean)),
+  )
+  const pastCommunityRsvps =
+    attendeeEmails.length > 0
+      ? await prisma.eventRsvp
+          .findMany({
+            where: {
+              hostedEventId: { not: event.id },
+              status: 'CONFIRMED',
+              email: { in: attendeeEmails },
+              hostedEvent: { status: 'PUBLISHED' },
+            },
+            select: {
+              email: true,
+              status: true,
+              checkedInAt: true,
+              hostedEvent: { select: { startsAt: true } },
+            },
+            take: 2500,
+          })
+          .catch(() => [])
+      : []
+
   const reliabilityByEmail = computeAttendeeReliabilityMap(
-    pastHostRsvps.map((row) => ({
+    pastCommunityRsvps.map((row) => ({
       email: row.email,
       status: row.status,
       checkedInAt: row.checkedInAt,
       eventStartsAt: row.hostedEvent.startsAt,
     })),
   )
+
+  const blockedEmails = blockedRows.map((b) => b.email.toLowerCase())
 
   const groupBuckets = parseEventGroupBuckets(event.groupBuckets)
 
@@ -244,6 +257,7 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
             sentAt: b.sentAt.toISOString(),
           }))}
           initialRsvps={serializedRsvps}
+          initialBlockedEmails={blockedEmails}
           initialBeacon={latestBeacon}
           justCreated={query.created === '1'}
         />

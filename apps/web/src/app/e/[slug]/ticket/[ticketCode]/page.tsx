@@ -16,6 +16,7 @@ import {
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { TicketQrCard } from '@/components/events/TicketQrCard'
+import { SessionFeedbackCard } from '@/components/events/SessionFeedbackCard'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,9 +38,12 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
   let rsvp = await prisma.eventRsvp.findUnique({
     where: { ticketCode },
     include: {
+      feedback: {
+        select: { wouldJoinAgain: true, vibeTags: true, privateNote: true },
+      },
       hostedEvent: {
         include: {
-          host: { select: { name: true, clubName: true } },
+          host: { select: { id: true, name: true, clubName: true } },
         },
       },
     },
@@ -55,9 +59,12 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
     const fresh = await prisma.eventRsvp.findUnique({
       where: { ticketCode },
       include: {
+        feedback: {
+          select: { wouldJoinAgain: true, vibeTags: true, privateNote: true },
+        },
         hostedEvent: {
           include: {
-            host: { select: { name: true, clubName: true } },
+            host: { select: { id: true, name: true, clubName: true } },
           },
         },
       },
@@ -107,6 +114,19 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
           cancelCutoffHours={event.cancelCutoffHours}
           isPastCancelCutoff={cutoff.isPastCutoff}
         />
+
+        {rsvp.status === 'CONFIRMED' && rsvp.checkedInAt && (
+          <SessionFeedbackCard
+            slug={event.slug}
+            hostedEventId={event.id}
+            hostId={event.host.id}
+            eventTitle={event.title}
+            hostName={hostName}
+            ticketCode={rsvp.ticketCode}
+            attendeeEmail={rsvp.email}
+            initialFeedback={rsvp.feedback ?? null}
+          />
+        )}
 
         {/* Event summary card */}
         <div className="mt-5 rounded-2xl border border-black/10 bg-white p-5">

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
+import { getHostTrustSummary } from '@/lib/host-trust'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { HostLoginForm } from '@/components/host/HostLoginForm'
@@ -64,13 +65,16 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
     )
   }
 
-  const [rsvpRows, hostedRows] = await Promise.all([
+  const [rsvpRows, hostedRows, hostTrust, blockedRows] = await Promise.all([
     prisma.eventRsvp.findMany({
       where: {
         email: { equals: account.email, mode: 'insensitive' },
         status: { in: ['CONFIRMED', 'OFFERED', 'WAITLISTED', 'PENDING_PAYMENT'] },
       },
       include: {
+        feedback: {
+          select: { id: true, wouldJoinAgain: true },
+        },
         hostedEvent: {
           include: {
             host: { select: { name: true, clubName: true } },
@@ -90,6 +94,14 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
       },
       take: 60,
     }),
+    getHostTrustSummary(account.id).catch(() => null),
+    prisma.hostBlockedAttendee
+      .findMany({
+        where: { hostId: account.id },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, email: true, name: true, reason: true, createdAt: true },
+      })
+      .catch(() => []),
   ])
 
   const tickets: MyTicketItem[] = rsvpRows.map((row) => ({
@@ -100,6 +112,7 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
     goingSolo: row.goingSolo,
     expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
     checkedInAt: row.checkedInAt ? row.checkedInAt.toISOString() : null,
+    hasFeedback: Boolean(row.feedback),
     event: {
       id: row.hostedEvent.id,
       slug: row.hostedEvent.slug,
@@ -113,6 +126,14 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
       hostName:
         row.hostedEvent.host.clubName || row.hostedEvent.host.name || 'Community Host',
     },
+  }))
+
+  const blockedAttendees = blockedRows.map((b) => ({
+    id: b.id,
+    email: b.email,
+    name: b.name,
+    reason: b.reason,
+    createdAt: b.createdAt.toISOString(),
   }))
 
   const hostedEvents: MyHostedItem[] = hostedRows.map((event) => ({
@@ -144,6 +165,8 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-10">
         <AccountHubClient
           initialProfile={account}
+          hostTrust={hostTrust}
+          initialBlockedAttendees={blockedAttendees}
           tickets={tickets}
           hostedEvents={hostedEvents}
           initialTab={initialTab}

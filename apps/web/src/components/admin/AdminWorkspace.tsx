@@ -15,6 +15,7 @@ import {
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
   Trash2,
   Upload,
   X,
@@ -22,6 +23,11 @@ import {
 import { toast } from 'sonner'
 import type { DirectoryCommunity } from '@/lib/directory'
 import { SessionsPanel } from '@/components/admin/SessionsPanel'
+import {
+  TrustSafetyPanel,
+  type AdminHostTrustItem,
+  type AdminSafetyReportItem,
+} from '@/components/admin/TrustSafetyPanel'
 import {
   DAY_OPTIONS,
   DIRECTORY_CATEGORIES,
@@ -190,16 +196,23 @@ export function AdminWorkspace({
   initialCommunities,
   initialNominations,
   initialReports,
+  initialSafetyReports = [],
+  initialHosts = [],
 }: {
   initialCommunities: DirectoryCommunity[]
   initialNominations: AdminNomination[]
   initialReports: AdminReport[]
+  initialSafetyReports?: AdminSafetyReportItem[]
+  initialHosts?: AdminHostTrustItem[]
 }) {
   const router = useRouter()
-  const [tab, setTab] = useState<'communities' | 'sessions' | 'import' | 'inbox'>('communities')
+  const [tab, setTab] = useState<'communities' | 'sessions' | 'import' | 'inbox' | 'safety'>(
+    'communities',
+  )
   const [communities, setCommunities] = useState(initialCommunities)
   const [nominations, setNominations] = useState(initialNominations)
   const [reports, setReports] = useState(initialReports)
+  const [openSafetyCount, setOpenSafetyCount] = useState(initialSafetyReports.length)
 
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
@@ -463,6 +476,25 @@ export function AdminWorkspace({
                 </span>
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => setTab('safety')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                tab === 'safety' ? 'bg-[#0A0A0A] text-[#F4EB7A]' : 'text-[#525252] hover:text-[#0A0A0A]'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Trust &amp; Safety
+              {openSafetyCount > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                    tab === 'safety' ? 'bg-[#F4EB7A] text-[#0A0A0A]' : 'bg-red-600 text-white'
+                  }`}
+                >
+                  {openSafetyCount}
+                </span>
+              )}
+            </button>
           </div>
 
           {tab === 'communities' && (
@@ -686,6 +718,14 @@ export function AdminWorkspace({
         )}
 
         {/* Tab 3: Inbox */}
+        {tab === 'safety' && (
+          <TrustSafetyPanel
+            initialReports={initialSafetyReports}
+            initialHosts={initialHosts}
+            onOpenReportCountChange={setOpenSafetyCount}
+          />
+        )}
+
         {tab === 'inbox' && (
           <section className="mt-6 grid gap-6 lg:grid-cols-2">
             {/* Nominations */}

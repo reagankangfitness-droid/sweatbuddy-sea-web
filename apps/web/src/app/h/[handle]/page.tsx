@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation'
 import {
   ArrowLeft,
   ArrowUpRight,
-  AtSign,
   Calendar,
   MapPin,
   Sparkles,
@@ -12,10 +11,17 @@ import {
 import { prisma } from '@/lib/prisma'
 import { getCategoryLabel } from '@/lib/directory-constants'
 import { computeCapacityStats, formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
+import { getHostTrustSummary } from '@/lib/host-trust'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { CopyHostCalendarButton } from '@/components/account/CopyHostCalendarButton'
+import {
+  HostSocialLinks,
+  HostTrustMetricsBar,
+  VerifiedHostBadge,
+} from '@/components/trust/VerifiedHostBadge'
+import { SafetyReportButton } from '@/components/trust/SafetyReportButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -71,6 +77,7 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
 
   const displayName = host.clubName || host.name || `@${host.handle}`
   const initials = displayName.trim().slice(0, 2).toUpperCase() || 'SB'
+  const hostTrust = await getHostTrustSummary(host.id).catch(() => null)
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
@@ -96,9 +103,12 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
                 {initials}
               </div>
               <div>
-                <p className="font-mono text-[11px] font-semibold text-[#737373]">
-                  /h/{host.handle}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-mono text-[11px] font-semibold text-[#737373]">
+                    /h/{host.handle}
+                  </p>
+                  <VerifiedHostBadge trust={hostTrust} size="md" />
+                </div>
                 <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
                   {displayName}
                 </h1>
@@ -115,16 +125,7 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
                   {host.homeArea}
                 </span>
               )}
-              {host.instagram && (
-                <a
-                  href={`https://instagram.com/${encodeURIComponent(host.instagram)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-black/15 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
-                >
-                  <AtSign className="h-3.5 w-3.5" />{host.instagram}
-                </a>
-              )}
+              <HostSocialLinks instagram={host.instagram} stravaUrl={host.stravaUrl} />
             </div>
           </div>
 
@@ -132,15 +133,20 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
             <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[#262626]">{host.bio}</p>
           )}
 
-          <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-black/10 pt-4 font-mono text-xs text-[#525252]">
-            <span>
-              <strong className="text-[#0A0A0A]">{upcomingEvents.length}</strong> upcoming
-            </span>
-            <span>·</span>
-            <span>
-              <strong className="text-[#0A0A0A]">{host.events.length}</strong> sessions hosted on
-              SweatBuddies
-            </span>
+          <HostTrustMetricsBar trust={hostTrust} />
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-4">
+            <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#525252]">
+              <span>
+                <strong className="text-[#0A0A0A]">{upcomingEvents.length}</strong> upcoming
+              </span>
+              <span>·</span>
+              <span>
+                <strong className="text-[#0A0A0A]">{host.events.length}</strong> sessions hosted on
+                SweatBuddies
+              </span>
+            </div>
+            <SafetyReportButton hostId={host.id} targetLabel={displayName} />
           </div>
         </div>
 

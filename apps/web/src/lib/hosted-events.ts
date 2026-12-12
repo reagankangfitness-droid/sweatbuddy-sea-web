@@ -1,6 +1,7 @@
 import { customAlphabet } from 'nanoid'
 import { prisma } from '@/lib/prisma'
 import { parsePosterCover } from '@/lib/poster-studio'
+import { getHostTrustSummary, type HostTrustSummary } from '@/lib/host-trust'
 
 export const PENDING_HOLD_MINUTES = 15
 export const PENDING_HOLD_MS = PENDING_HOLD_MINUTES * 60 * 1000
@@ -345,20 +346,24 @@ export function computeAttendeeReliabilityMap(
 
   const out: Record<string, AttendeeReliability> = {}
   for (const [email, counts] of stats.entries()) {
+    const totalPast = counts.attended + counts.noShow
     let tier: AttendeeReliabilityTier
     let badgeLabel: string
-    if (counts.attended >= 3) {
+    if (counts.attended >= 3 && counts.noShow === 0) {
       tier = 'regular'
-      badgeLabel = `Regular · ${counts.attended}×`
+      badgeLabel = `${counts.attended}/${totalPast} attended · Regular`
+    } else if (counts.attended >= 3 && counts.attended > counts.noShow) {
+      tier = 'regular'
+      badgeLabel = `${counts.attended}/${totalPast} attended · Regular`
     } else if (counts.noShow >= 2 && counts.noShow >= counts.attended) {
       tier = 'flake'
-      badgeLabel = `${counts.noShow} no-shows`
+      badgeLabel = `${counts.attended}/${totalPast} attended`
     } else if (counts.attended >= 1) {
       tier = 'returning'
-      badgeLabel = `Attended ${counts.attended}×`
-    } else if (counts.noShow === 1) {
+      badgeLabel = `${counts.attended}/${totalPast} attended`
+    } else if (counts.noShow >= 1) {
       tier = 'flake'
-      badgeLabel = '1 no-show'
+      badgeLabel = `0/${totalPast} attended`
     } else {
       tier = 'first_timer'
       badgeLabel = 'First-timer'
@@ -409,8 +414,10 @@ export interface PublicHostedEventView {
   currency: string
   waiverText: string
   status: string
+  hostId: string
   hostName: string
   hostHandle: string | null
+  hostTrust: HostTrustSummary | null
   confirmedCount: number
   soloCount: number
   recentAttendees: Array<{ firstName: string; goingSolo: boolean }>
@@ -450,21 +457,24 @@ export async function getPublicHostedEventBySlug(
   if (!event || event.status === 'ARCHIVED') return null
 
   const sixHoursAgo = new Date(now.getTime() - 6 * 60 * 60 * 1000)
-  const latestBeaconRow = await prisma.sessionStatusBeacon
-    .findFirst({
-      where: {
-        occurrenceKey: `hosted-${event.id}`,
-        createdAt: { gte: sixHoursAgo },
-      },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        status: true,
-        note: true,
-        reportedBy: true,
-        createdAt: true,
-      },
-    })
-    .catch(() => null)
+  const [latestBeaconRow, hostTrust] = await Promise.all([
+    prisma.sessionStatusBeacon
+      .findFirst({
+        where: {
+          occurrenceKey: `hosted-${event.id}`,
+          createdAt: { gte: sixHoursAgo },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          status: true,
+          note: true,
+          reportedBy: true,
+          createdAt: true,
+        },
+      })
+      .catch(() => null),
+    getHostTrustSummary(event.hostId).catch(() => null),
+  ])
 
   const confirmedRows = event.rsvps.filter((r) => r.status === 'CONFIRMED')
   const confirmedCount = confirmedRows.length
@@ -513,8 +523,10 @@ export async function getPublicHostedEventBySlug(
     currency: event.currency,
     waiverText: event.waiverText,
     status: event.status,
+    hostId: event.hostId,
     hostName: event.host.clubName || event.host.name || 'Community Host',
     hostHandle: event.host.handle ?? null,
+    hostTrust,
     confirmedCount,
     soloCount,
     recentAttendees,

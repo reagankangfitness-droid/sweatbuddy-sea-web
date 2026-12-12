@@ -108,6 +108,15 @@ export async function POST(
         throw new RsvpBusinessError('This session has been cancelled.', 400)
       }
 
+      // Enforce host's private blocklist quietly (no drama)
+      const isBlocked = await tx.hostBlockedAttendee.findUnique({
+        where: { hostId_email: { hostId: event.hostId, email } },
+        select: { id: true },
+      })
+      if (isBlocked) {
+        throw new RsvpBusinessError("Registration isn't available for this session.", 403)
+      }
+
       // Validate emergency contact when required by the host
       if (event.requireEmergencyContact) {
         if (!emergencyContactName || emergencyContactName.length < 2) {

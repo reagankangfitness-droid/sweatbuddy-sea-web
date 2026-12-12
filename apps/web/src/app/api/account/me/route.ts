@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost, slugifyHostHandle } from '@/lib/host-auth'
+import { sanitizeInstagramHandle, sanitizeStravaUrl } from '@/lib/host-trust-shared'
 
 export const runtime = 'nodejs'
 
@@ -11,6 +12,7 @@ const updateProfileSchema = z.object({
   handle: z.string().trim().max(50).optional().or(z.literal('')),
   bio: z.string().trim().max(500).optional().or(z.literal('')),
   instagram: z.string().trim().max(80).optional().or(z.literal('')),
+  stravaUrl: z.string().trim().max(250).optional().or(z.literal('')),
   homeArea: z.string().trim().max(80).optional().or(z.literal('')),
   phone: z.string().trim().max(40).optional().or(z.literal('')),
 })
@@ -82,14 +84,26 @@ export async function PATCH(request: NextRequest) {
   }
 
   const cleanInstagram =
-    input.instagram !== undefined
-      ? input.instagram
-          .trim()
-          .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
-          .replace(/^@+/, '')
-          .replace(/\/+$/, '')
-          .slice(0, 80) || null
-      : undefined
+    input.instagram !== undefined ? sanitizeInstagramHandle(input.instagram) : undefined
+
+  let cleanStravaUrl: string | null | undefined = undefined
+  if (input.stravaUrl !== undefined) {
+    if (input.stravaUrl.trim() === '') {
+      cleanStravaUrl = null
+    } else {
+      const sanitized = sanitizeStravaUrl(input.stravaUrl)
+      if (!sanitized) {
+        return NextResponse.json(
+          {
+            error:
+              'Please enter a valid Strava club or athlete link (e.g. strava.com/clubs/your-club).',
+          },
+          { status: 400 },
+        )
+      }
+      cleanStravaUrl = sanitized
+    }
+  }
 
   const updated = await prisma.host.update({
     where: { id: current.id },
@@ -99,6 +113,7 @@ export async function PATCH(request: NextRequest) {
       ...(nextHandle !== undefined ? { handle: nextHandle } : {}),
       ...(input.bio !== undefined ? { bio: input.bio.trim() || null } : {}),
       ...(cleanInstagram !== undefined ? { instagram: cleanInstagram } : {}),
+      ...(cleanStravaUrl !== undefined ? { stravaUrl: cleanStravaUrl } : {}),
       ...(input.homeArea !== undefined ? { homeArea: input.homeArea.trim() || null } : {}),
       ...(input.phone !== undefined ? { phone: input.phone.trim() || null } : {}),
     },
@@ -110,8 +125,12 @@ export async function PATCH(request: NextRequest) {
       handle: true,
       bio: true,
       instagram: true,
+      stravaUrl: true,
       homeArea: true,
       phone: true,
+      isVerified: true,
+      stripeAccountId: true,
+      stripeChargesEnabled: true,
     },
   })
 

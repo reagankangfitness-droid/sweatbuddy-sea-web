@@ -17,6 +17,7 @@ import {
   ScanLine,
   Search,
   Send,
+  ShieldBan,
   Sparkles,
   UserMinus,
   UserPlus,
@@ -80,6 +81,7 @@ interface EventRosterClientProps {
   initialDoorToken?: string | null
   initialBlasts?: HostBlastItem[]
   initialRsvps: RosterRsvpItem[]
+  initialBlockedEmails?: string[]
   initialBeacon: PublicHostedEventBeacon | null
   justCreated?: boolean
 }
@@ -104,10 +106,15 @@ export function EventRosterClient({
   initialDoorToken = null,
   initialBlasts = [],
   initialRsvps,
+  initialBlockedEmails = [],
   initialBeacon,
   justCreated = false,
 }: EventRosterClientProps) {
   const router = useRouter()
+  const [blockedEmails, setBlockedEmails] = useState<Set<string>>(
+    () => new Set(initialBlockedEmails.map((e) => e.toLowerCase())),
+  )
+  const [blockBusyEmail, setBlockBusyEmail] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('guests')
   const [doorMode, setDoorMode] = useState(false)
   const [doorRemainingOnly, setDoorRemainingOnly] = useState(false)
@@ -151,6 +158,50 @@ export function EventRosterClient({
   useEffect(() => {
     setRsvps(initialRsvps)
   }, [initialRsvps])
+
+  async function handleToggleBlockAttendee(rsvp: RosterRsvpItem) {
+    const emailKey = rsvp.email.trim().toLowerCase()
+    const currentlyBlocked = blockedEmails.has(emailKey)
+    if (
+      !currentlyBlocked &&
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        `Block ${rsvp.name} (${emailKey}) from RSVPing to your future sessions? They won't be notified publicly.`,
+      )
+    ) {
+      return
+    }
+    setBlockBusyEmail(emailKey)
+    try {
+      const response = await fetch('/api/host/blocks', {
+        method: currentlyBlocked ? 'DELETE' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          currentlyBlocked ? { email: emailKey } : { email: emailKey, name: rsvp.name },
+        ),
+      })
+      const data = (await response.json()) as { error?: string }
+      if (!response.ok) {
+        toast.error(data.error || 'Could not update blocklist.')
+        return
+      }
+      setBlockedEmails((prev) => {
+        const next = new Set(prev)
+        if (currentlyBlocked) next.delete(emailKey)
+        else next.add(emailKey)
+        return next
+      })
+      toast.success(
+        currentlyBlocked
+          ? `Unblocked ${rsvp.name}`
+          : `${rsvp.name} blocked from future sessions`,
+      )
+    } catch {
+      toast.error('Network error updating blocklist.')
+    } finally {
+      setBlockBusyEmail(null)
+    }
+  }
 
   const waitlistPositions = useMemo(() => {
     const queue = rsvps
@@ -1249,15 +1300,25 @@ export function EventRosterClient({
                               {rsvp.groupLabel}
                             </span>
                           )}
-                          {/* Quiet single semantic reliability text (no pill soup) */}
+                          {/* Host-only attendance reliability (never shown publicly) */}
                           {rsvp.reliability.tier === 'regular' && (
                             <span className="text-[11px] font-medium text-emerald-700">
+                              · {rsvp.reliability.badgeLabel}
+                            </span>
+                          )}
+                          {rsvp.reliability.tier === 'returning' && (
+                            <span className="text-[11px] font-medium text-[#44403C]">
                               · {rsvp.reliability.badgeLabel}
                             </span>
                           )}
                           {rsvp.reliability.tier === 'flake' && (
                             <span className="text-[11px] font-medium text-amber-700">
                               · {rsvp.reliability.badgeLabel}
+                            </span>
+                          )}
+                          {blockedEmails.has(rsvp.email.trim().toLowerCase()) && (
+                            <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">
+                              Blocked
                             </span>
                           )}
                           {rsvp.goingSolo && (
@@ -1367,6 +1428,29 @@ export function EventRosterClient({
                           Pass to next
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        disabled={blockBusyEmail === rsvp.email.trim().toLowerCase()}
+                        onClick={() => handleToggleBlockAttendee(rsvp)}
+                        title={
+                          blockedEmails.has(rsvp.email.trim().toLowerCase())
+                            ? 'Unblock attendee for future sessions'
+                            : 'Block attendee from future sessions'
+                        }
+                        aria-label={
+                          blockedEmails.has(rsvp.email.trim().toLowerCase())
+                            ? `Unblock ${rsvp.name}`
+                            : `Block ${rsvp.name}`
+                        }
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors disabled:opacity-40 ${
+                          blockedEmails.has(rsvp.email.trim().toLowerCase())
+                            ? 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                            : 'border-[#E2DFD9] bg-white text-[#78736A] hover:border-red-300 hover:text-red-700'
+                        }`}
+                      >
+                        <ShieldBan className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
                 )

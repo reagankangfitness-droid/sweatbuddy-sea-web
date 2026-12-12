@@ -26,6 +26,12 @@ import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { EventRsvpForm } from '@/components/events/EventRsvpForm'
+import {
+  HostSocialLinks,
+  HostTrustMetricsBar,
+  VerifiedHostBadge,
+} from '@/components/trust/VerifiedHostBadge'
+import { SafetyReportButton } from '@/components/trust/SafetyReportButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -202,41 +208,58 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
               )}
             </div>
 
-            {/* Hosted By */}
+            {/* Hosted By + Verified Host Trust Proof */}
             <div className="rounded-2xl border border-black/10 bg-white p-4">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-                Hosted by
-              </p>
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0A0A] text-xs font-bold text-white">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
+                  Hosted by
+                </p>
+                <VerifiedHostBadge trust={event.hostTrust} size="sm" />
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-xs font-bold text-[#F4EB7A]">
                     {event.hostName.charAt(0).toUpperCase()}
                   </span>
                   {event.hostHandle ? (
                     <Link
                       href={`/h/${event.hostHandle}`}
-                      className="text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
+                      className="truncate text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
                     >
                       {event.hostName}
                     </Link>
                   ) : event.communitySlug ? (
                     <Link
                       href={`/communities/${event.communitySlug}`}
-                      className="text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
+                      className="truncate text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
                     >
                       {event.hostName}
                     </Link>
                   ) : (
-                    <span className="text-sm font-semibold text-[#0A0A0A]">{event.hostName}</span>
+                    <span className="truncate text-sm font-semibold text-[#0A0A0A]">
+                      {event.hostName}
+                    </span>
                   )}
                 </div>
                 {event.soloFriendly && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F5] px-2.5 py-1 text-[10px] font-semibold text-[#404040]">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F6F6F5] px-2.5 py-1 text-[10px] font-semibold text-[#404040]">
                     <Sparkles className="h-3 w-3" />
                     Solo-friendly
                   </span>
                 )}
               </div>
+
+              {(event.hostTrust?.instagram || event.hostTrust?.stravaUrl) && (
+                <div className="mt-3">
+                  <HostSocialLinks
+                    instagram={event.hostTrust.instagram}
+                    stravaUrl={event.hostTrust.stravaUrl}
+                    compact
+                  />
+                </div>
+              )}
+
+              <HostTrustMetricsBar trust={event.hostTrust} />
             </div>
 
             {/* Live Attendee Social Proof (Luma Signature) */}
@@ -325,6 +348,15 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
                 <p className="mt-0.5 truncate text-xs text-[#525252]">{event.routeUrl}</p>
               </a>
             )}
+
+            <div className="flex items-center justify-between px-1 pt-1">
+              <SafetyReportButton
+                hostedEventId={event.id}
+                hostId={event.hostId}
+                targetLabel={event.title}
+                defaultEmail={currentAccount?.email ?? ''}
+              />
+            </div>
           </div>
 
           {/* RIGHT COLUMN: Title, Date/Time Capsule, Sweat Chips, RSVP Card, About */}

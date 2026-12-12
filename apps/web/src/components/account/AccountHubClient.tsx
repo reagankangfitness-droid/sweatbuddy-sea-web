@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
+  Activity,
   ArrowUpRight,
   AtSign,
   Check,
@@ -12,12 +13,16 @@ import {
   Pencil,
   Plus,
   QrCode,
+  ShieldBan,
+  ThumbsUp,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
+import type { HostTrustSummary } from '@/lib/host-trust-shared'
 import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { DuplicateEventButton } from '@/components/host/DuplicateEventButton'
 import { HostSignOutButton } from '@/components/host/HostSignOutButton'
+import { VerifiedHostBadge } from '@/components/trust/VerifiedHostBadge'
 
 export interface AccountProfileData {
   id: string
@@ -27,10 +32,20 @@ export interface AccountProfileData {
   handle: string | null
   bio: string | null
   instagram: string | null
+  stravaUrl?: string | null
   homeArea: string | null
   phone: string | null
+  isVerified?: boolean
   stripeAccountId?: string | null
   stripeChargesEnabled?: boolean
+}
+
+export interface BlockedAttendeeItem {
+  id: string
+  email: string
+  name: string | null
+  reason: string | null
+  createdAt: string
 }
 
 export interface MyTicketItem {
@@ -41,6 +56,7 @@ export interface MyTicketItem {
   goingSolo: boolean
   expiresAt: string | null
   checkedInAt: string | null
+  hasFeedback?: boolean
   event: {
     id: string
     slug: string
@@ -75,6 +91,8 @@ export interface MyHostedItem {
 
 interface AccountHubClientProps {
   initialProfile: AccountProfileData
+  hostTrust?: HostTrustSummary | null
+  initialBlockedAttendees?: BlockedAttendeeItem[]
   tickets: MyTicketItem[]
   hostedEvents: MyHostedItem[]
   initialTab: 'going' | 'hosting' | 'profile'
@@ -94,6 +112,8 @@ const SG_HOME_AREAS = [
 
 export function AccountHubClient({
   initialProfile,
+  hostTrust = null,
+  initialBlockedAttendees = [],
   tickets,
   hostedEvents,
   initialTab,
@@ -101,12 +121,15 @@ export function AccountHubClient({
   const router = useRouter()
   const [tab, setTab] = useState<'going' | 'hosting' | 'profile'>(initialTab)
   const [profile, setProfile] = useState<AccountProfileData>(initialProfile)
+  const [blockedList, setBlockedList] = useState<BlockedAttendeeItem[]>(initialBlockedAttendees)
+  const [unblockingEmail, setUnblockingEmail] = useState<string | null>(null)
 
   const [name, setName] = useState(initialProfile.name ?? '')
   const [clubName, setClubName] = useState(initialProfile.clubName ?? '')
   const [handle, setHandle] = useState(initialProfile.handle ?? '')
   const [bio, setBio] = useState(initialProfile.bio ?? '')
   const [instagram, setInstagram] = useState(initialProfile.instagram ?? '')
+  const [stravaUrl, setStravaUrl] = useState(initialProfile.stravaUrl ?? '')
   const [homeArea, setHomeArea] = useState(initialProfile.homeArea ?? '')
   const [phone, setPhone] = useState(initialProfile.phone ?? '')
   const [savingProfile, setSavingProfile] = useState(false)
@@ -150,6 +173,7 @@ export function AccountHubClient({
           handle,
           bio,
           instagram,
+          stravaUrl,
           homeArea,
           phone,
         }),
@@ -166,12 +190,34 @@ export function AccountHubClient({
       setProfile(data.account)
       setHandle(data.account.handle ?? '')
       setInstagram(data.account.instagram ?? '')
+      setStravaUrl(data.account.stravaUrl ?? '')
       toast.success('Profile updated')
       router.refresh()
     } catch {
       setProfileError('Network error while saving profile.')
     } finally {
       setSavingProfile(false)
+    }
+  }
+
+  async function handleUnblockAttendee(email: string) {
+    setUnblockingEmail(email)
+    try {
+      const response = await fetch('/api/host/blocks', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+      if (!response.ok) {
+        toast.error('Could not unblock attendee right now.')
+        return
+      }
+      setBlockedList((prev) => prev.filter((item) => item.email !== email))
+      toast.success('Attendee unblocked')
+    } catch {
+      toast.error('Network error while unblocking.')
+    } finally {
+      setUnblockingEmail(null)
     }
   }
 
@@ -484,12 +530,27 @@ export function AccountHubClient({
                           {dateLabel} · {item.event.locationName}
                         </p>
                       </div>
-                      <Link
-                        href={`/e/${item.event.slug}`}
-                        className="shrink-0 text-xs font-medium text-[#6B665E] hover:text-[#0A0A0A] hover:underline underline-offset-4"
-                      >
-                        View
-                      </Link>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {item.checkedInAt && (
+                          <Link
+                            href={`/e/${item.event.slug}/ticket/${item.ticketCode}#feedback`}
+                            className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
+                              item.hasFeedback
+                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                                : 'bg-[#F4EB7A] text-[#000000] hover:bg-[#EBE063]'
+                            }`}
+                          >
+                            <ThumbsUp className="h-3 w-3" />
+                            {item.hasFeedback ? 'Rated' : 'Vibe check'}
+                          </Link>
+                        )}
+                        <Link
+                          href={`/e/${item.event.slug}`}
+                          className="shrink-0 text-xs font-medium text-[#6B665E] hover:text-[#0A0A0A] hover:underline underline-offset-4"
+                        >
+                          View
+                        </Link>
+                      </div>
                     </div>
                   )
                 })}
@@ -745,10 +806,10 @@ export function AccountHubClient({
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="profile-ig" className="block text-xs font-medium text-[#292524]">
-                  Instagram
+                  Instagram handle <span className="text-[#78736A]">(public social proof)</span>
                 </label>
                 <div className="mt-1.5 flex items-center rounded-lg border border-[#E2DFD9] bg-white focus-within:border-[#0A0A0A]">
                   <span className="pl-3 text-xs text-[#78736A]">@</span>
@@ -763,6 +824,25 @@ export function AccountHubClient({
                 </div>
               </div>
 
+              <div>
+                <label htmlFor="profile-strava" className="block text-xs font-medium text-[#292524]">
+                  Strava club or profile <span className="text-[#78736A]">(optional)</span>
+                </label>
+                <div className="mt-1.5 flex items-center rounded-lg border border-[#E2DFD9] bg-white focus-within:border-[#0A0A0A]">
+                  <Activity className="ml-3 h-3.5 w-3.5 shrink-0 text-[#FC4C02]" />
+                  <input
+                    id="profile-strava"
+                    type="text"
+                    value={stravaUrl}
+                    onChange={(e) => setStravaUrl(e.target.value)}
+                    placeholder="strava.com/clubs/your-crew"
+                    className="h-10 min-w-0 flex-1 bg-transparent px-2 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="profile-area" className="block text-xs font-medium text-[#292524]">
                   Home neighbourhood
@@ -862,6 +942,74 @@ export function AccountHubClient({
                 </div>
               )}
             </div>
+
+            {/* Host Verification & Trust Status */}
+            <div className="rounded-xl border border-[#E8E5DF] bg-white p-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-[#0A0A0A]">Host trust &amp; verification</p>
+                <VerifiedHostBadge trust={hostTrust} size="sm" />
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#6B665E]">
+                {hostTrust?.isVerified
+                  ? `${hostTrust.verificationLabel}. Attendees see your Verified Host badge on event pages and your public calendar.`
+                  : 'Earn your Verified Host badge automatically by completing Stripe KYC, hosting 2+ checked-in sessions (5+ attendees), or getting verified by SweatBuddies.'}
+              </p>
+              {hostTrust && (
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-[#ECE9E2] pt-3 font-mono text-[11px] text-[#57534E]">
+                  <span>
+                    <strong className="text-[#0A0A0A]">{hostTrust.totalCheckedIn}</strong> checked in
+                  </span>
+                  {hostTrust.wouldJoinAgainPct !== null && (
+                    <span>
+                      <strong className="text-[#0A0A0A]">{hostTrust.wouldJoinAgainPct}%</strong>{' '}
+                      would join again ({hostTrust.feedbackCount})
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Host Blocklist Management */}
+            {blockedList.length > 0 && (
+              <div className="rounded-xl border border-[#E8E5DF] bg-white p-5">
+                <div className="flex items-center gap-2">
+                  <ShieldBan className="h-4 w-4 text-[#57534E]" />
+                  <p className="text-sm font-semibold text-[#0A0A0A]">
+                    Blocked from your sessions ({blockedList.length})
+                  </p>
+                </div>
+                <p className="mt-1 text-xs text-[#6B665E]">
+                  Blocked emails cannot RSVP to any of your future sessions.
+                </p>
+                <div className="mt-3 divide-y divide-[#ECE9E2]">
+                  {blockedList.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-[#0A0A0A]">
+                          {item.name || item.email}
+                        </p>
+                        {item.name && (
+                          <p className="truncate font-mono text-[10px] text-[#78736A]">
+                            {item.email}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={unblockingEmail === item.email}
+                        onClick={() => handleUnblockAttendee(item.email)}
+                        className="shrink-0 rounded-full border border-[#E2DFD9] px-2.5 py-1 text-[11px] font-medium text-[#57534E] hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-50"
+                      >
+                        Unblock
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Stripe Connect Direct Payouts */}
             <div className="rounded-xl border border-[#E8E5DF] bg-white p-5">

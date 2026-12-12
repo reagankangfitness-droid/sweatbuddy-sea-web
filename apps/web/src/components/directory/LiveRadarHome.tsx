@@ -56,6 +56,7 @@ import {
 import { HomeStorySections } from '@/components/directory/HomeStorySections'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
+import { HeaderAccountMenu } from '@/components/account/HeaderAccountMenu'
 
 export interface ScrubberDay {
   date: string
@@ -570,8 +571,26 @@ export function LiveRadarHome({
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#0A0A0A]">
-      {/* SECTION 1: Inverted Nomadtable-Style Typography Hero Banner (Pure Jet Black + Crisp Neutral Studio Gradient + Butter Yellow Type, No Caps) */}
-      <section className="relative overflow-hidden bg-[#000000] text-[#F4EB7A]">
+      {/* MOBILE APP HEADER (<768px): Pure Native App Bar — skips marketing hero straight to Live Map */}
+      {!fullScreenMap && (
+        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 bg-[#000000] px-4 text-white md:hidden">
+          <div className="flex items-center gap-2.5">
+            <Link href="/" className="flex flex-col text-[13px] font-semibold leading-[0.94] tracking-[-0.04em]">
+              <span className="text-white">sweat</span>
+              <span className="text-[#F4EB7A]">buddies</span>
+            </Link>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 text-[11px] font-medium lowercase text-[#F4EB7A]">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+              {eventsState.length} live
+              {timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
+            </span>
+          </div>
+          <HeaderAccountMenu variant="dark" />
+        </header>
+      )}
+
+      {/* SECTION 1 (Desktop & Tablet >=768px): Inverted Nomadtable-Style Typography Hero Banner */}
+      <section className="relative hidden overflow-hidden bg-[#000000] text-[#F4EB7A] md:block">
         {/* Pure Achromatic Studio Gradient (zero brown/olive tint) */}
         <div
           aria-hidden="true"
@@ -654,18 +673,19 @@ export function LiveRadarHome({
         </div>
       </section>
 
-      {/* SECTION 2: Interactive Live Map Stage on Warm Stone Canvas */}
+      {/* SECTION 2: Interactive Live Map Stage (Instant App View on Mobile, Framed Stage on Desktop) */}
       <section
         id="live-map"
         className={
           fullScreenMap
             ? 'fixed inset-0 z-50 flex flex-col bg-white'
-            : 'mx-auto w-full max-w-[1440px] scroll-mt-6 px-4 pb-12 pt-10 sm:px-6 sm:pt-14 lg:px-8'
+            : 'mx-auto w-full max-w-[1440px] scroll-mt-6 px-3 pb-24 pt-3 sm:px-4 md:px-6 md:pb-12 md:pt-14 lg:px-8'
         }
       >
         {!fullScreenMap && (
-          <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
+          <div className="mb-3 flex flex-col gap-2.5 md:mb-5 md:gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <h1 className="sr-only md:hidden">sweatbuddies live fitness sessions map</h1>
+            <div className="hidden md:block">
               <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#525252]">
                 [ Live map ]
               </p>
@@ -1775,21 +1795,22 @@ export function LiveRadarHome({
         </div>
       </section>
 
-      {/* SECTIONS 3, 4 & 5: Swipeable Upcoming Cards + Solo Morning Story + Host Banner */}
+      {/* SECTIONS 3, 4 & 5 + FOOTER: Editorial landing sections shown on desktop/tablet (>=768px); mobile stays pure app utility */}
       {!fullScreenMap && (
-        <HomeStorySections
-          featuredEvents={filteredEvents.length > 0 ? filteredEvents : eventsState}
-          totalEventsCount={eventsState.length}
-          totalClubsCount={communities.length}
-          nowMs={nowMs}
-          myPulses={myPulses}
-          pulseBusyId={pulseBusyId}
-          onTogglePulse={handlePulseButtonClick}
-          onFocusOnMap={handleFocusEventFromCards}
-        />
+        <div className="hidden md:block">
+          <HomeStorySections
+            featuredEvents={filteredEvents.length > 0 ? filteredEvents : eventsState}
+            totalEventsCount={eventsState.length}
+            totalClubsCount={communities.length}
+            nowMs={nowMs}
+            myPulses={myPulses}
+            pulseBusyId={pulseBusyId}
+            onTogglePulse={handlePulseButtonClick}
+            onFocusOnMap={handleFocusEventFromCards}
+          />
+          <SiteFooter />
+        </div>
       )}
-
-      {!fullScreenMap && <SiteFooter />}
     </div>
   )
 }

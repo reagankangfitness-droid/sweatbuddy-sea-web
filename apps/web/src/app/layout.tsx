@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import type { PropsWithChildren } from 'react'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Toaster } from 'sonner'
+import { MobileBottomNav } from '@/components/directory/MobileBottomNav'
 import './globals.css'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
@@ -104,8 +105,10 @@ export default function RootLayout({ children }: PropsWithChildren) {
         className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-white font-sans text-[#0A0A0A] antialiased`}
       >
         {children}
+        <MobileBottomNav />
         <Toaster
           position="bottom-center"
+          offset={76}
           toastOptions={{
             style: {
               background: '#0A0A0A',

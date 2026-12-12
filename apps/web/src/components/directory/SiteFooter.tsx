@@ -3,7 +3,7 @@ import Link from 'next/link'
 export function SiteFooter() {
   return (
     <footer className="border-t border-white/10 bg-[#000000] text-[#FAFAFA]">
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 py-12 text-sm sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 pb-24 pt-12 text-sm sm:flex-row sm:items-end sm:justify-between sm:px-6 md:pb-12 lg:px-8">
         <div>
           <p className="text-xl font-semibold tracking-[-0.04em] text-[#F4EB7A]">
             sweatbuddies<sup className="ml-0.5 text-[10px] font-medium text-[#F4EB7A]/80">TM</sup>

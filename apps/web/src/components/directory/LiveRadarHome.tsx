@@ -585,9 +585,9 @@ export function LiveRadarHome({
         {/* Floating Transparent Navigation */}
         <SiteHeader variant="overlay" />
 
-        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pb-12 pt-8 text-center sm:px-6 sm:pb-16 sm:pt-12 lg:px-8 lg:pb-20 lg:pt-14">
+        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pb-8 pt-4 text-center sm:px-6 sm:pb-16 sm:pt-12 lg:px-8 lg:pb-20 lg:pt-14">
           {/* Live Status Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/95 backdrop-blur-md">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] lowercase text-[#F4EB7A]/95 backdrop-blur-md sm:px-3.5 sm:py-1.5 sm:text-xs">
             <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -600,18 +600,25 @@ export function LiveRadarHome({
           </div>
 
           {/* Full-Width Lowercase Sweatbuddies Banner Wordmark in Butter Yellow */}
-          <h1 className="mt-6 w-full text-center text-[clamp(2.85rem,12vw,9.25rem)] font-semibold lowercase leading-[0.9] tracking-[-0.055em] text-[#F4EB7A]">
+          <h1 className="mt-4 w-full text-center text-[clamp(2.85rem,12vw,9.25rem)] font-semibold lowercase leading-[0.9] tracking-[-0.055em] text-[#F4EB7A] sm:mt-6">
             sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
           </h1>
 
           {/* Friendly Lowercase Subtitle */}
-          <p className="mt-5 max-w-[340px] text-balance text-sm lowercase leading-relaxed text-[#F4EB7A]/90 sm:mt-6 sm:max-w-lg sm:text-base">
+          <p className="mt-3.5 max-w-[330px] text-balance text-[13px] lowercase leading-relaxed text-[#F4EB7A]/90 sm:mt-6 sm:max-w-lg sm:text-base">
             the best connections happen in motion. go outside, join an activity, and find your
             people.
           </p>
 
-          {/* Compact Social-Proof Pills */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          {/* Compact single-line trust strip on mobile (saves vertical height so the map peeks above the fold) */}
+          <p className="mt-3.5 text-[11px] lowercase tracking-[0.01em] text-white/60 sm:hidden">
+            <strong className="font-semibold text-[#F4EB7A]">{communities.length}+</strong> local
+            crews · <strong className="font-semibold text-[#F4EB7A]">100%</strong> solo-friendly ·
+            zero app
+          </p>
+
+          {/* Desktop Social-Proof Pills */}
+          <div className="mt-6 hidden flex-wrap items-center justify-center gap-2 sm:flex">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
               <strong className="font-semibold text-[#F4EB7A]">{communities.length}+</strong>
               local crews
@@ -626,22 +633,22 @@ export function LiveRadarHome({
             </span>
           </div>
 
-          {/* Primary & Secondary Action Pills */}
-          <div className="mt-7 flex w-full max-w-sm flex-col items-center justify-center gap-2.5 sm:mt-8 sm:max-w-none sm:flex-row">
+          {/* Primary & Secondary Action Pills (side-by-side compact row on mobile, roomy pills on desktop) */}
+          <div className="mt-5 grid w-full max-w-sm grid-cols-2 gap-2 sm:mt-8 sm:flex sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-2.5">
             <button
               type="button"
               onClick={scrollToMapStage}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-7 text-sm font-semibold lowercase text-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-colors hover:bg-[#EBE063] sm:w-auto"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#F4EB7A] px-4 text-xs font-semibold lowercase text-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-colors hover:bg-[#EBE063] sm:h-12 sm:gap-2 sm:px-7 sm:text-sm"
             >
-              <span>explore live map</span>
-              <ArrowDown className="h-4 w-4" />
+              <span>explore map</span>
+              <ArrowDown className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
             <Link
               href="/host/new"
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-7 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-white/[0.12] sm:w-auto"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/[0.06] px-4 text-xs font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-white/[0.12] sm:h-12 sm:gap-2 sm:px-7 sm:text-sm"
             >
               <span>host a session</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </Link>
           </div>
         </div>

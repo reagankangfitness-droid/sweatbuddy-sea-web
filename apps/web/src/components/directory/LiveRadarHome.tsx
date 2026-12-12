@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowDown,
@@ -163,6 +163,37 @@ export function LiveRadarHome({
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false)
   const [fullScreenMap, setFullScreenMap] = useState(false)
   const [nowMs, setNowMs] = useState(serverNowMs)
+  const mobileSearchInputRef = useRef<HTMLInputElement | null>(null)
+  const sheetTouchStartYRef = useRef<number | null>(null)
+
+  function openMobileSearch() {
+    setMobileSheetExpanded(true)
+    window.setTimeout(() => {
+      mobileSearchInputRef.current?.focus()
+    }, 240)
+  }
+
+  function handleSheetTouchStart(event: React.TouchEvent) {
+    sheetTouchStartYRef.current = event.touches[0]?.clientY ?? null
+  }
+
+  function handleSheetTouchEnd(event: React.TouchEvent) {
+    const startY = sheetTouchStartYRef.current
+    sheetTouchStartYRef.current = null
+    if (startY === null) return
+    const endY = event.changedTouches[0]?.clientY ?? startY
+    const deltaY = endY - startY
+    if (deltaY < -36) setMobileSheetExpanded(true)
+    else if (deltaY > 36) setMobileSheetExpanded(false)
+  }
+
+  function cycleMobileTimeFilter() {
+    const order: LiveTimeFilter[] = ['all', 'today', 'tomorrow', 'weekend']
+    setIsPlayingScrubber(false)
+    setScrubberDate(null)
+    const idx = order.indexOf(timeFilter)
+    setTimeFilter(order[(idx + 1) % order.length])
+  }
 
   // Anonymous visitor identity & 1-tap "I'm going" + Live Beacon state
   const [visitorToken, setVisitorToken] = useState<string>('')
@@ -571,29 +602,6 @@ export function LiveRadarHome({
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#0A0A0A]">
-      {/* MOBILE APP HEADER (<768px): Pure Native App Bar — skips marketing hero straight to Live Map */}
-      {!fullScreenMap && (
-        <header
-          className="sticky top-0 z-40 bg-[#000000] text-white md:hidden"
-          style={{ paddingTop: 'env(safe-area-inset-top)' }}
-        >
-          <div className="flex h-14 items-center justify-between gap-2 px-4">
-            <div className="flex items-center gap-2.5">
-              <Link href="/" className="flex flex-col text-[13px] font-semibold leading-[0.94] tracking-[-0.04em]">
-                <span className="text-white">sweat</span>
-                <span className="text-[#F4EB7A]">buddies</span>
-              </Link>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 text-[11px] font-medium lowercase text-[#F4EB7A]">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                {eventsState.length} live
-                {timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
-              </span>
-            </div>
-            <HeaderAccountMenu variant="dark" />
-          </div>
-        </header>
-      )}
-
       {/* SECTION 1 (Desktop & Tablet >=768px): Inverted Nomadtable-Style Typography Hero Banner */}
       <section className="relative hidden overflow-hidden bg-[#000000] text-[#F4EB7A] md:block">
         {/* Pure Achromatic Studio Gradient (zero brown/olive tint) */}
@@ -678,19 +686,19 @@ export function LiveRadarHome({
         </div>
       </section>
 
-      {/* SECTION 2: Interactive Live Map Stage (Instant App View on Mobile, Framed Stage on Desktop) */}
+      {/* SECTION 2: Interactive Live Map Stage (Full-Bleed Nomadtable Map on Mobile, Framed Stage on Tablet/Desktop) */}
       <section
         id="live-map"
         className={
           fullScreenMap
             ? 'fixed inset-0 z-50 flex flex-col bg-white'
-            : 'mx-auto w-full max-w-[1440px] scroll-mt-6 px-3 pb-24 pt-3 sm:px-4 md:px-6 md:pb-12 md:pt-14 lg:px-8'
+            : 'fixed inset-0 z-10 flex flex-col overflow-hidden bg-[#0A0A0A] md:static md:z-auto md:mx-auto md:w-full md:max-w-[1440px] md:scroll-mt-6 md:overflow-visible md:bg-transparent md:px-6 md:pb-12 md:pt-14 lg:px-8'
         }
       >
+        <h1 className="sr-only md:hidden">sweatbuddies live fitness sessions map</h1>
         {!fullScreenMap && (
-          <div className="mb-3 flex flex-col gap-2.5 md:mb-5 md:gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <h1 className="sr-only md:hidden">sweatbuddies live fitness sessions map</h1>
-            <div className="hidden md:block">
+          <div className="mb-5 hidden flex-col gap-4 md:flex lg:flex-row lg:items-end lg:justify-between">
+            <div>
               <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#525252]">
                 [ Live map ]
               </p>
@@ -763,20 +771,18 @@ export function LiveRadarHome({
           </div>
         )}
         <div
-          className={`relative flex flex-1 flex-col overflow-hidden border-[#0A0A0A]/12 bg-white ${
+          className={`relative flex flex-1 flex-col overflow-hidden ${
             fullScreenMap
-              ? 'h-dvh w-full rounded-none border-0'
-              : 'rounded-2xl border shadow-[0_18px_50px_rgba(10,10,10,0.07)] lg:h-[660px] xl:h-[700px]'
+              ? 'h-dvh w-full rounded-none border-0 bg-white'
+              : 'h-dvh w-full bg-[#0A0A0A] md:h-auto md:rounded-2xl md:border md:border-[#0A0A0A]/12 md:bg-white md:shadow-[0_18px_50px_rgba(10,10,10,0.07)] lg:h-[660px] xl:h-[700px]'
           }`}
         >
-          {/* Map Stage */}
+          {/* Map Stage (Edge-to-Edge 100dvh on Mobile, Framed on Tablet/Desktop) */}
           <div
-            className={`relative w-full overflow-hidden transition-all duration-300 lg:absolute lg:inset-0 lg:h-full ${
+            className={`overflow-hidden transition-all duration-300 ${
               fullScreenMap
-                ? 'h-[56dvh] min-h-[300px]'
-                : mobileSheetExpanded
-                  ? 'h-[26dvh] min-h-[180px]'
-                  : 'h-[50dvh] min-h-[320px]'
+                ? 'relative h-[56dvh] min-h-[300px] w-full lg:absolute lg:inset-0 lg:h-full'
+                : 'absolute inset-0 h-full w-full md:relative md:h-[52dvh] md:min-h-[360px] lg:absolute lg:inset-0 lg:h-full'
             }`}
           >
             <LiveMapCanvas
@@ -799,8 +805,132 @@ export function LiveRadarHome({
               nowMs={nowMs}
             />
 
-            {/* Floating Top Controls: Time + Category + SG Corridor Quick-Jump + Expand Map */}
-            <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col gap-2 lg:left-[392px] lg:right-4 lg:top-4 xl:left-[428px]">
+            {/* MOBILE NOMADTABLE-STYLE FLOATING TOP OVERLAY (<768px) */}
+            <div
+              className="pointer-events-none absolute inset-x-3 top-0 z-20 flex flex-col gap-2.5 pt-3 md:hidden"
+              style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.65rem)' }}
+            >
+              {/* Floating Row 1: Search Circle · Centered Sweatbuddies Pill · Account */}
+              <div className="pointer-events-auto flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={openMobileSearch}
+                  aria-label="Search sessions and areas"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#0A0A0A]/90 text-[#F4EB7A] shadow-lg backdrop-blur-md transition-transform active:scale-95"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetExpanded(false)}
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-[#0A0A0A]/92 px-4 shadow-lg backdrop-blur-md"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                  <span className="text-sm font-semibold lowercase tracking-[-0.04em] text-white">
+                    sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
+                  </span>
+                </button>
+
+                <HeaderAccountMenu variant="dark" />
+              </div>
+
+              {/* Floating Row 2: Compact Horizontal Filter Pills (hidden while expanded sheet covers map) */}
+              {!mobileSheetExpanded && (
+                <div className="no-scrollbar pointer-events-auto flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategory(null)
+                      setScrubberDate(null)
+                      setTimeFilter('all')
+                    }}
+                    className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors ${
+                      category === null && scrubberDate === null && timeFilter === 'all'
+                        ? 'bg-[#F4EB7A] text-[#000000]'
+                        : 'border border-white/15 bg-[#0A0A0A]/88 text-white/90'
+                    }`}
+                  >
+                    All ({eventsState.length})
+                  </button>
+
+                  {mode === 'live' && (
+                    <button
+                      type="button"
+                      onClick={cycleMobileTimeFilter}
+                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors ${
+                        scrubberDate !== null || timeFilter !== 'all'
+                          ? 'bg-[#F4EB7A] text-[#000000]'
+                          : 'border border-white/15 bg-[#0A0A0A]/88 text-white/90'
+                      }`}
+                    >
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      {activeScrubberDay
+                        ? activeScrubberDay.label
+                        : timeFilter === 'today'
+                          ? `Today (${timeCounts.today})`
+                          : timeFilter === 'tomorrow'
+                            ? `Tmr (${timeCounts.tomorrow})`
+                            : timeFilter === 'weekend'
+                              ? `Weekend (${timeCounts.weekend})`
+                              : 'Any day'}
+                      <ChevronDown className="h-3 w-3 opacity-70" />
+                    </button>
+                  )}
+
+                  {DIRECTORY_CATEGORIES.map((cat) => {
+                    const active = category === cat.slug
+                    return (
+                      <button
+                        key={cat.slug}
+                        type="button"
+                        onClick={() => setCategory(active ? null : cat.slug)}
+                        className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors ${
+                          active
+                            ? 'bg-[#F4EB7A] text-[#000000]'
+                            : 'border border-white/15 bg-[#0A0A0A]/88 text-white/90'
+                        }`}
+                      >
+                        {cat.shortLabel}
+                      </button>
+                    )
+                  })}
+
+                  {pendingViewportBounds && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveBounds(pendingViewportBounds)
+                        setPendingViewportBounds(null)
+                        toast('Filtered to visible map area')
+                      }}
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#F4EB7A] px-3 text-xs font-semibold text-[#000000] shadow-md"
+                    >
+                      <Search className="h-3 w-3" />
+                      Search area
+                    </button>
+                  )}
+
+                  {activeBounds && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveBounds(null)
+                        setPendingViewportBounds(null)
+                        setActiveCorridor(null)
+                      }}
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-white/20 bg-[#0A0A0A]/90 px-2.5 text-xs font-semibold text-white shadow-md"
+                    >
+                      <X className="h-3 w-3" />
+                      Reset
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* DESKTOP & TABLET Floating Top Controls (>=768px) */}
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-20 hidden flex-col gap-2 md:flex lg:left-[392px] lg:right-4 lg:top-4 xl:left-[428px]">
             {/* Row 1: Mode (mobile) + Time + Category */}
             <div className="no-scrollbar pointer-events-auto flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {/* Mobile mode switch */}
@@ -1053,26 +1183,33 @@ export function LiveRadarHome({
             </div>
           )}
 
-          {/* Floating Near Me GPS Button */}
-          <div className="absolute bottom-7 right-14 z-20 lg:bottom-6 lg:right-14">
+          {/* Floating Near Me GPS Button (positioned above collapsed mobile sheet on <768px) */}
+          <div
+            className={`absolute z-20 transition-opacity ${
+              mobileSheetExpanded || selectedEvent || selectedClub
+                ? 'pointer-events-none opacity-0 md:pointer-events-auto md:opacity-100'
+                : 'opacity-100'
+            } bottom-[174px] right-3.5 md:bottom-7 md:right-14 lg:bottom-6 lg:right-14`}
+          >
             <button
               type="button"
               onClick={handleNearMe}
               disabled={locating}
-              className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-lg backdrop-blur-md transition-all sm:px-4 ${
+              aria-label="Center map near me"
+              className={`inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full border text-xs font-semibold shadow-xl backdrop-blur-md transition-all md:h-10 md:w-auto md:px-4 ${
                 userLocation
-                  ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
-                  : 'border-black/15 bg-white/95 text-[#0A0A0A] hover:border-[#0A0A0A]'
+                  ? 'border-[#F4EB7A] bg-[#F4EB7A] text-[#000000] md:border-[#0A0A0A] md:bg-[#0A0A0A] md:text-white'
+                  : 'border-white/15 bg-[#0A0A0A]/90 text-[#F4EB7A] md:border-black/15 md:bg-white/95 md:text-[#0A0A0A] md:hover:border-[#0A0A0A]'
               }`}
             >
-              <LocateFixed className={`h-3.5 w-3.5 ${locating ? 'animate-pulse' : ''}`} />
-              {locating ? 'Locating…' : 'Near me'}
+              <LocateFixed className={`h-4 w-4 md:h-3.5 md:w-3.5 ${locating ? 'animate-pulse' : ''}`} />
+              <span className="hidden md:inline">{locating ? 'Locating…' : 'Near me'}</span>
             </button>
           </div>
 
           {/* Floating Selected Event / Club Map Preview Card */}
           {selectedEvent && (
-            <div className="fixed inset-x-3 bottom-3 z-40 max-h-[72dvh] overflow-y-auto rounded-2xl lg:absolute lg:bottom-6 lg:left-[392px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[390px] lg:overflow-visible xl:left-[428px] xl:w-[400px]">
+            <div className="fixed inset-x-3 bottom-24 z-40 max-h-[68dvh] overflow-y-auto rounded-2xl md:bottom-3 lg:absolute lg:bottom-6 lg:left-[392px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[390px] lg:overflow-visible xl:left-[428px] xl:w-[400px]">
               <SelectedLiveEventCard
                 event={selectedEvent}
                 nowMs={nowMs}
@@ -1096,7 +1233,7 @@ export function LiveRadarHome({
           )}
 
           {selectedClub && (
-            <div className="fixed inset-x-3 bottom-3 z-40 max-h-[72dvh] overflow-y-auto rounded-2xl lg:absolute lg:bottom-6 lg:left-[392px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[370px] lg:overflow-visible xl:left-[428px] xl:w-[380px]">
+            <div className="fixed inset-x-3 bottom-24 z-40 max-h-[68dvh] overflow-y-auto rounded-2xl md:bottom-3 lg:absolute lg:bottom-6 lg:left-[392px] lg:right-auto lg:z-30 lg:max-h-none lg:w-[370px] lg:overflow-visible xl:left-[428px] xl:w-[380px]">
               <SelectedClubCard
                 club={selectedClub}
                 distanceLabel={distanceFor(selectedClub.latitude, selectedClub.longitude)}
@@ -1106,39 +1243,186 @@ export function LiveRadarHome({
           )}
         </div>
 
-        {/* DESKTOP FLOATING LEFT RAIL + MOBILE SCROLLABLE BOTTOM SHEET */}
+        {/* DESKTOP FLOATING LEFT RAIL + MOBILE NOMADTABLE 2-STATE SWIPE SHEET */}
         <aside
-          className="relative z-20 -mt-5 flex w-full min-w-0 max-w-full flex-1 flex-col rounded-t-3xl border-t border-black/10 bg-white shadow-[0_-10px_35px_rgba(10,10,10,0.1)] lg:pointer-events-auto lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:w-[360px] lg:rounded-3xl lg:border lg:bg-white/95 lg:shadow-[0_18px_50px_rgba(10,10,10,0.14)] lg:backdrop-blur-xl xl:w-[396px]"
+          className={`flex w-full min-w-0 max-w-full flex-col transition-all duration-300 md:relative md:inset-auto md:z-20 md:-mt-5 md:h-auto md:flex-1 md:rounded-t-3xl md:border-t md:border-black/10 md:bg-white md:text-[#0A0A0A] md:shadow-[0_-10px_35px_rgba(10,10,10,0.1)] lg:pointer-events-auto lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:w-[360px] lg:rounded-3xl lg:border lg:bg-white/95 lg:shadow-[0_18px_50px_rgba(10,10,10,0.14)] lg:backdrop-blur-xl xl:w-[396px] ${
+            mobileSheetExpanded
+              ? 'fixed inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+4.5rem)] z-30 overflow-hidden rounded-t-[28px] border-t border-white/12 bg-[#111113] shadow-[0_-16px_50px_rgba(0,0,0,0.5)]'
+              : 'fixed inset-x-0 bottom-0 z-30 h-[156px] overflow-hidden rounded-t-[28px] border-t border-white/12 bg-[#111113]/96 text-white shadow-[0_-12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl'
+          }`}
           aria-label="Live sessions feed"
         >
-          {/* Mobile sheet drag handle + expand toggle */}
-          <div className="flex items-center justify-between px-4 pb-1 pt-2.5 lg:hidden">
-            <div className="w-16" />
-            <button
-              type="button"
-              onClick={() => setMobileSheetExpanded((prev) => !prev)}
-              aria-label={mobileSheetExpanded ? 'Show more map' : 'Expand session list'}
-              className="h-1.5 w-10 rounded-full bg-black/15"
-            />
-            <button
-              type="button"
-              onClick={() => setMobileSheetExpanded((prev) => !prev)}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#525252]"
-            >
-              {mobileSheetExpanded ? (
-                <>
-                  Map <ChevronDown className="h-3.5 w-3.5" />
-                </>
-              ) : (
-                <>
-                  Expand <ChevronUp className="h-3.5 w-3.5" />
-                </>
-              )}
-            </button>
+          {/* MOBILE (<768px) NOMADTABLE COLLAPSED & EXPANDED SHEET HEADER */}
+          <div
+            onTouchStart={handleSheetTouchStart}
+            onTouchEnd={handleSheetTouchEnd}
+            className={`shrink-0 md:hidden ${
+              mobileSheetExpanded
+                ? 'border-b border-white/10 bg-[#111113] px-4 pb-3.5 pt-2.5 text-white'
+                : 'flex flex-col items-center px-4 pt-2.5 text-center text-white'
+            }`}
+          >
+            {!mobileSheetExpanded ? (
+              <button
+                type="button"
+                onClick={() => setMobileSheetExpanded(true)}
+                aria-label="Expand session list"
+                className="flex w-full flex-col items-center pb-2 focus-visible:outline-none"
+              >
+                <span className="h-1 w-10 rounded-full bg-white/30" aria-hidden="true" />
+                <p className="mt-3 text-base font-semibold tracking-[-0.02em] text-white">
+                  {mode === 'live'
+                    ? `${filteredEvents.length} ${filteredEvents.length === 1 ? 'session' : 'sessions'} in this area`
+                    : `${filteredClubs.length} ${filteredClubs.length === 1 ? 'club' : 'clubs'} in this area`}
+                </p>
+                <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#F4EB7A]">
+                  <ChevronUp className="h-3.5 w-3.5" />
+                  Swipe up or tap to browse &amp; filter
+                </span>
+              </button>
+            ) : (
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="w-16" />
+                  <button
+                    type="button"
+                    onClick={() => setMobileSheetExpanded(false)}
+                    aria-label="Collapse to map view"
+                    className="h-1 w-10 rounded-full bg-white/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMobileSheetExpanded(false)}
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/[0.08] px-2.5 text-[11px] font-semibold text-[#F4EB7A]"
+                  >
+                    Map
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <h2 className="mt-2.5 text-center text-lg font-semibold tracking-[-0.02em] text-white">
+                  {mode === 'live'
+                    ? `${filteredEvents.length} ${filteredEvents.length === 1 ? 'session' : 'sessions'} in this area`
+                    : `${filteredClubs.length} independent ${filteredClubs.length === 1 ? 'club' : 'clubs'}`}
+                </h2>
+
+                {/* Search inside expanded sheet */}
+                <div className="relative mt-3">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
+                  <input
+                    ref={mobileSearchInputRef}
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={
+                      mode === 'live'
+                        ? 'Search runs, padel, Pilates, areas…'
+                        : 'Search clubs, areas, pace…'
+                    }
+                    aria-label="Search live sessions and clubs"
+                    className="h-10 w-full rounded-full border border-white/12 bg-white/[0.09] pl-10 pr-9 text-xs text-white placeholder:text-white/45 focus:border-[#F4EB7A] focus:outline-none"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => setQuery('')}
+                      aria-label="Clear search"
+                      className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Nomadtable-style vertical date tiles */}
+                {mode === 'live' && scrubberDays.length > 0 && (
+                  <div className="no-scrollbar mt-3 flex items-center gap-2 overflow-x-auto pb-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsPlayingScrubber(false)
+                        setScrubberDate(null)
+                        setTimeFilter('all')
+                      }}
+                      className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border text-center transition-colors ${
+                        scrubberDate === null && timeFilter === 'all'
+                          ? 'border-[#F4EB7A] bg-[#F4EB7A] text-[#000000]'
+                          : 'border-white/12 bg-white/[0.07] text-white/80'
+                      }`}
+                    >
+                      <span className="text-[10px] font-medium opacity-75">All</span>
+                      <span className="text-sm font-bold leading-tight">7d</span>
+                    </button>
+                    {scrubberDays.map((day) => {
+                      const isActive = scrubberDate === day.date
+                      const dayNum = day.subLabel.split(' ')[0] || day.subLabel
+                      return (
+                        <button
+                          key={day.date}
+                          type="button"
+                          onClick={() => {
+                            setIsPlayingScrubber(false)
+                            setScrubberDate(isActive ? null : day.date)
+                          }}
+                          className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border text-center transition-colors ${
+                            isActive
+                              ? 'border-[#F4EB7A] bg-[#F4EB7A] text-[#000000]'
+                              : 'border-white/12 bg-white/[0.07] text-white/85'
+                          }`}
+                        >
+                          <span className="text-[10px] font-medium opacity-75">{day.label}</span>
+                          <span className="text-sm font-bold leading-tight">{dayNum}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Mode + Category strip inside expanded sheet */}
+                <div className="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => switchMode(mode === 'live' ? 'clubs' : 'live')}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-white"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    {mode === 'live' ? `Live (${eventsState.length})` : `Clubs (${communities.length})`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCategory(null)}
+                    className={`h-8 shrink-0 rounded-full px-3 text-xs font-semibold ${
+                      category === null
+                        ? 'bg-[#F4EB7A] text-[#000000]'
+                        : 'border border-white/12 bg-white/[0.07] text-white/85'
+                    }`}
+                  >
+                    All
+                  </button>
+                  {DIRECTORY_CATEGORIES.map((cat) => {
+                    const active = category === cat.slug
+                    return (
+                      <button
+                        key={cat.slug}
+                        type="button"
+                        onClick={() => setCategory(active ? null : cat.slug)}
+                        className={`h-8 shrink-0 rounded-full px-3 text-xs font-semibold ${
+                          active
+                            ? 'bg-[#F4EB7A] text-[#000000]'
+                            : 'border border-white/12 bg-white/[0.07] text-white/85'
+                        }`}
+                      >
+                        {cat.shortLabel}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Rail Header */}
-          <div className="border-b border-black/10 px-4 pb-3.5 pt-2 lg:px-5 lg:pt-4">
+          {/* TABLET & DESKTOP Rail Header (>=768px) */}
+          <div className="hidden border-b border-black/10 px-4 pb-3.5 pt-3 md:block lg:px-5 lg:pt-4">
             {/* Desktop Mode Switcher */}
             <div className="hidden items-center gap-1 rounded-full bg-[#F6F6F5] p-1 lg:grid lg:grid-cols-2">
               <button
@@ -1344,14 +1628,10 @@ export function LiveRadarHome({
             )}
           </div>
 
-          {/* Scrollable Feed Body */}
+          {/* Scrollable Feed Body (hidden on mobile when sheet is collapsed so ~80% of screen stays pure live map) */}
           <div
-            className={`flex-1 overflow-y-auto px-3 py-3 lg:max-h-none lg:px-4 ${
-              fullScreenMap
-                ? ''
-                : mobileSheetExpanded
-                  ? 'max-h-[60dvh]'
-                  : 'max-h-[340px]'
+            className={`flex-1 overflow-y-auto bg-[#FAF9F5] px-3 pb-28 pt-3 md:block md:max-h-[420px] md:bg-transparent md:pb-3 lg:max-h-none lg:px-4 ${
+              mobileSheetExpanded ? 'block' : 'hidden md:block'
             }`}
           >
             {mode === 'live' ? (
@@ -1779,8 +2059,8 @@ export function LiveRadarHome({
             )}
           </div>
 
-          {/* Rail Footer Utility Strip */}
-          <div className="flex items-center justify-between gap-2 border-t border-black/10 px-4 py-3 text-xs">
+          {/* Rail Footer Utility Strip (desktop & tablet rail) */}
+          <div className="hidden items-center justify-between gap-2 border-t border-black/10 px-4 py-3 text-xs md:flex">
             <Link
               href="/this-week"
               className="inline-flex items-center gap-1.5 font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"

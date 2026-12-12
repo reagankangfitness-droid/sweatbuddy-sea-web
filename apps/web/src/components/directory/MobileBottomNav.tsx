@@ -2,14 +2,17 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { CalendarDays, Compass, Plus, Ticket } from 'lucide-react'
+import { CalendarDays, Map, Plus, Ticket } from 'lucide-react'
 
 const HIDDEN_PREFIXES = ['/e/', '/door/', '/host/new', '/admin']
 
 export function MobileBottomNav() {
   const pathname = usePathname()
 
-  if (!pathname || HIDDEN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix))) {
+  if (
+    !pathname ||
+    HIDDEN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix))
+  ) {
     return null
   }
 
@@ -21,76 +24,52 @@ export function MobileBottomNav() {
     pathname.startsWith('/saved')
 
   return (
-    <nav
-      aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur-xl md:hidden"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+    <div
+      className="pointer-events-none fixed inset-x-4 z-40 flex justify-center md:hidden"
+      style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
     >
-      <div className="mx-auto grid h-16 max-w-md grid-cols-4 items-center px-2">
+      <nav
+        aria-label="Mobile navigation"
+        className="pointer-events-auto grid w-full max-w-[356px] grid-cols-4 items-center gap-1 rounded-full border border-white/15 bg-[#0A0A0A]/95 p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.48)] backdrop-blur-xl"
+      >
         <Link
           href="/"
-          className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium lowercase transition-colors ${
-            isExplore ? 'text-[#000000]' : 'text-[#737373] active:text-[#000000]'
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-medium lowercase transition-colors ${
+            isExplore ? 'bg-white/14 text-[#F4EB7A]' : 'text-white/65 active:text-white'
           }`}
         >
-          <span className="relative flex h-6 w-6 items-center justify-center">
-            <Compass className={`h-5 w-5 ${isExplore ? 'stroke-[2.3]' : 'stroke-[1.75]'}`} />
-            {isExplore && (
-              <span
-                aria-hidden="true"
-                className="absolute -top-1 right-0 h-1.5 w-1.5 rounded-full bg-[#000000]"
-              />
-            )}
-          </span>
-          <span className={isExplore ? 'font-semibold' : ''}>explore</span>
+          <Map className={`h-4 w-4 ${isExplore ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
+          <span className={isExplore ? 'font-semibold' : ''}>map</span>
         </Link>
 
         <Link
           href="/this-week"
-          className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium lowercase transition-colors ${
-            isThisWeek ? 'text-[#000000]' : 'text-[#737373] active:text-[#000000]'
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-medium lowercase transition-colors ${
+            isThisWeek ? 'bg-white/14 text-[#F4EB7A]' : 'text-white/65 active:text-white'
           }`}
         >
-          <span className="relative flex h-6 w-6 items-center justify-center">
-            <CalendarDays className={`h-5 w-5 ${isThisWeek ? 'stroke-[2.3]' : 'stroke-[1.75]'}`} />
-            {isThisWeek && (
-              <span
-                aria-hidden="true"
-                className="absolute -top-1 right-0 h-1.5 w-1.5 rounded-full bg-[#000000]"
-              />
-            )}
-          </span>
-          <span className={isThisWeek ? 'font-semibold' : ''}>this week</span>
+          <CalendarDays className={`h-4 w-4 ${isThisWeek ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
+          <span className={isThisWeek ? 'font-semibold' : ''}>week</span>
         </Link>
 
         <Link
           href="/host/new"
-          className="flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-semibold lowercase text-[#000000]"
+          className="flex flex-col items-center justify-center gap-0.5 rounded-full bg-[#F4EB7A] py-2 text-[10px] font-bold lowercase text-[#000000] shadow-[0_2px_12px_rgba(244,235,122,0.28)] transition-transform active:scale-95"
         >
-          <span className="flex h-8 w-12 items-center justify-center rounded-full bg-[#F4EB7A] text-[#000000] shadow-[0_2px_10px_rgba(0,0,0,0.12)] transition-transform active:scale-95">
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-          </span>
+          <Plus className="h-4 w-4 stroke-[2.6]" />
           <span>host</span>
         </Link>
 
         <Link
           href="/me"
-          className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-medium lowercase transition-colors ${
-            isPasses ? 'text-[#000000]' : 'text-[#737373] active:text-[#000000]'
+          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-medium lowercase transition-colors ${
+            isPasses ? 'bg-white/14 text-[#F4EB7A]' : 'text-white/65 active:text-white'
           }`}
         >
-          <span className="relative flex h-6 w-6 items-center justify-center">
-            <Ticket className={`h-5 w-5 ${isPasses ? 'stroke-[2.3]' : 'stroke-[1.75]'}`} />
-            {isPasses && (
-              <span
-                aria-hidden="true"
-                className="absolute -top-1 right-0 h-1.5 w-1.5 rounded-full bg-[#000000]"
-              />
-            )}
-          </span>
+          <Ticket className={`h-4 w-4 ${isPasses ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
           <span className={isPasses ? 'font-semibold' : ''}>passes</span>
         </Link>
-      </div>
-    </nav>
+      </nav>
+    </div>
   )
 }

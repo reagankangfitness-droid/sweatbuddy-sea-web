@@ -32,7 +32,43 @@ function getDefaultSgDate(): string {
 }
 
 interface PageProps {
-  searchParams: Promise<{ autopublish?: string }>
+  searchParams: Promise<{ autopublish?: string; vibe?: string; category?: string }>
+}
+
+const VIBE_PRESETS: Record<
+  string,
+  { category: string; paceOrLevel?: string; sweatTags: string[]; capacity: string }
+> = {
+  run: {
+    category: 'running',
+    paceOrLevel: 'All paces · No-drop',
+    sweatTags: ['Coffee after'],
+    capacity: '30',
+  },
+  racquet: {
+    category: 'racquet-sports',
+    paceOrLevel: 'Beginner – Intermediate',
+    sweatTags: ['Rackets provided'],
+    capacity: '12',
+  },
+  pilates: {
+    category: 'pilates',
+    paceOrLevel: 'All levels',
+    sweatTags: ['BYO mat'],
+    capacity: '20',
+  },
+  plunge: {
+    category: 'social-fitness',
+    paceOrLevel: 'All levels',
+    sweatTags: ['Cold plunge', 'Water refill'],
+    capacity: '16',
+  },
+  sweat: {
+    category: 'social-fitness',
+    paceOrLevel: 'All levels',
+    sweatTags: ['Coffee after'],
+    capacity: '25',
+  },
 }
 
 export default async function HostNewEventPage({ searchParams }: PageProps) {
@@ -48,6 +84,9 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
       })
       .catch(() => []),
   ])
+
+  const preset = query.vibe ? VIBE_PRESETS[query.vibe.toLowerCase()] : undefined
+  const initialCategory = preset?.category || query.category || 'running'
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
@@ -82,7 +121,7 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
           initialValues={{
             title: '',
             description: '',
-            category: 'running',
+            category: initialCategory,
             communitySlug: '',
             date: getDefaultSgDate(),
             startTime: '07:30',
@@ -91,13 +130,13 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
             locationUrl: '',
             latitude: null,
             longitude: null,
-            coverImage: getDefaultCoverForCategory('running'),
+            coverImage: getDefaultCoverForCategory(initialCategory),
             listedOnMap: true,
-            sweatTags: [],
-            paceOrLevel: '',
+            sweatTags: preset?.sweatTags ?? [],
+            paceOrLevel: preset?.paceOrLevel ?? '',
             wetWeatherPlan: '',
             soloFriendly: true,
-            capacity: '25',
+            capacity: preset?.capacity ?? '25',
             priceDollars: '0',
             waiverText: DEFAULT_WAIVER_TEXT,
           }}

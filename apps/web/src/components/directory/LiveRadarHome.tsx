@@ -648,60 +648,55 @@ export function LiveRadarHome({
               sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
             </h1>
 
-            {/* Host-First Headline & Subline */}
-            <p className="mt-4 max-w-xl text-balance text-base font-medium lowercase leading-snug text-white sm:mt-6 sm:text-xl">
-              one link for your run club, pop-up, or fitness crew.
+            {/* Luma-Style Minimal Fitness Prompt */}
+            <p className="mt-5 max-w-xl text-balance text-lg font-medium lowercase leading-snug tracking-[-0.015em] text-white sm:mt-7 sm:text-2xl">
+              what experience are you creating today?
             </p>
-            <p className="mt-2 max-w-[340px] text-balance text-xs lowercase leading-relaxed text-[#F4EB7A]/85 sm:max-w-lg sm:text-sm">
-              rsvps, inline waivers, pace groups, card &amp; paynow payouts, and qr door check-in —
-              zero app download for your guests.
-            </p>
-
-            {/* Compact single-line trust strip on mobile */}
-            <p className="mt-4 text-[11px] lowercase tracking-[0.01em] text-white/60 sm:hidden">
-              <strong className="font-semibold text-[#F4EB7A]">free</strong> to start ·{' '}
-              <strong className="font-semibold text-[#F4EB7A]">60s</strong> setup · auto-listed on
-              live map
+            <p className="mt-2 max-w-[330px] text-balance text-xs lowercase leading-relaxed text-[#F4EB7A]/80 sm:max-w-md sm:text-sm">
+              set up a session in seconds, share one link, and move together.
             </p>
 
-            {/* Desktop Trust Pills */}
-            <div className="mt-6 hidden flex-wrap items-center justify-center gap-2 sm:flex">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
-                <strong className="font-semibold text-[#F4EB7A]">free</strong>
-                to start
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
-                <strong className="font-semibold text-[#F4EB7A]">zero</strong>
-                app download
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
-                <strong className="font-semibold text-[#F4EB7A]">auto-listed</strong>
-                on live map
-              </span>
+            {/* 1-Tap Starter Chips (jump straight into /host/new pre-configured for that vibe) */}
+            <div className="mt-5 flex max-w-lg flex-wrap items-center justify-center gap-1.5 sm:mt-6 sm:gap-2">
+              {[
+                { label: 'run club', vibe: 'run' },
+                { label: 'padel / racquet', vibe: 'racquet' },
+                { label: 'mat pilates', vibe: 'pilates' },
+                { label: 'cold plunge', vibe: 'plunge' },
+                { label: 'social sweat', vibe: 'sweat' },
+              ].map((starter) => (
+                <Link
+                  key={starter.vibe}
+                  href={`/host/new?vibe=${starter.vibe}`}
+                  className="inline-flex h-8 items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-xs font-medium lowercase text-white/90 backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-[#F4EB7A]/15 hover:text-[#F4EB7A]"
+                >
+                  <span>+ {starter.label}</span>
+                </Link>
+              ))}
             </div>
 
-            {/* Host-First Primary CTA + Live Map Secondary CTA */}
+            {/* Clean Action Pair */}
             <div className="mt-6 flex w-full max-w-sm flex-col gap-2.5 sm:mt-8 sm:max-w-none sm:flex-row sm:items-center sm:justify-center">
               <Link
                 href="/host/new"
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-6 text-sm font-semibold lowercase text-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-colors hover:bg-[#EBE063] sm:px-7"
               >
-                <span>host a session</span>
+                <span>create a session</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/map"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-6 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-white/[0.12] md:hidden"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.05] px-6 text-sm font-medium lowercase text-white/90 backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:text-[#F4EB7A] md:hidden"
               >
-                <span>explore live map</span>
+                <span>explore map</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <button
                 type="button"
                 onClick={scrollToMapStage}
-                className="hidden h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-7 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-white/[0.12] md:inline-flex"
+                className="hidden h-12 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.05] px-7 text-sm font-medium lowercase text-white/90 backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:text-[#F4EB7A] md:inline-flex"
               >
-                <span>explore live map</span>
+                <span>explore map</span>
                 <ArrowDown className="h-4 w-4" />
               </button>
             </div>

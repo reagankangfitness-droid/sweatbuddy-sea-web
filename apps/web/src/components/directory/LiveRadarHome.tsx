@@ -605,9 +605,9 @@ export function LiveRadarHome({
           </h1>
 
           {/* Friendly Lowercase Subtitle */}
-          <p className="mt-5 max-w-lg text-sm lowercase leading-relaxed text-[#F4EB7A]/90 sm:mt-6 sm:text-base">
-            browse nearby runs, racquet mixers, and outdoor mat sessions. show up solo, leave with a
-            crew. today, not someday.
+          <p className="mt-5 max-w-[340px] text-balance text-sm lowercase leading-relaxed text-[#F4EB7A]/90 sm:mt-6 sm:max-w-lg sm:text-base">
+            the best connections happen in motion. go outside, join an activity, and find your
+            people.
           </p>
 
           {/* Compact Social-Proof Pills */}

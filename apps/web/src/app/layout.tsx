@@ -22,7 +22,7 @@ const geistMono = Geist_Mono({
 const BASE_URL = 'https://www.sweatbuddies.co'
 const SITE_TITLE = 'SweatBuddies — Independent & Outdoor Fitness Communities'
 const SITE_DESCRIPTION =
-  'Discover and host independent outdoor fitness sessions — run clubs, racquet socials, social fitness collectives, and outdoor mat Pilates.'
+  'The best connections happen in motion. Go outside, join an activity, and find your people.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
@@ -66,10 +66,10 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: '/images/og-image.jpg?v=3',
+        url: '/images/og-image.jpg?v=4',
         width: 1200,
         height: 630,
-        alt: 'sweatbuddies — outdoor runs, racquet mixers & mat sessions',
+        alt: 'sweatbuddies — the best connections happen in motion',
       },
     ],
   },
@@ -77,7 +77,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: ['/images/og-image.jpg?v=3'],
+    images: ['/images/og-image.jpg?v=4'],
   },
   robots: {
     index: true,

@@ -1,7 +1,7 @@
 {
   "name": "sweatbuddies",
   "short_name": "sweatbuddies",
-  "description": "Discover and host outdoor runs, racquet mixers, and mat sessions. Show up solo, leave with a crew.",
+  "description": "The best connections happen in motion. Go outside, join an activity, and find your people.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -4255,3 +4255,15 @@ model SafetyReport {
   @@index([hostedEventId])
   @@map("safety_reports")
 }
+
+model SitePresence {
+  id           String   @id @default(cuid())
+  visitorToken String   @unique @map("visitor_token") @db.VarChar(80)
+  area         String   @default("local") @db.VarChar(60)
+  isSignedUp   Boolean  @default(false) @map("is_signed_up")
+  firstSeenAt  DateTime @default(now()) @map("first_seen_at")
+  lastSeenAt   DateTime @default(now()) @map("last_seen_at")
+
+  @@index([lastSeenAt])
+  @@map("site_presences")
+}

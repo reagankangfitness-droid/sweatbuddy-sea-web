@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { getPublishedCommunities } from '@/lib/directory'
 import { getLiveScheduleRows } from '@/lib/session-store'
 import { getUpcomingSessions } from '@/lib/weekly-sessions'
+import { getAreaActivityPulse } from '@/lib/site-presence'
 import {
   buildLiveMapEvents,
   type LiveBeaconStatus,
@@ -161,11 +162,12 @@ export default async function HomePage({
   searchParams: Promise<HomeSearchParams>
 }) {
   const now = new Date()
-  const [communities, scheduleRows, hostedEvents, params] = await Promise.all([
+  const [communities, scheduleRows, hostedEvents, params, initialActivityPulse] = await Promise.all([
     getPublishedCommunities(),
     getLiveScheduleRows(),
     getUpcomingHostedEvents(now),
     searchParams,
+    getAreaActivityPulse(),
   ])
 
   const upcomingDays = getUpcomingSessions(scheduleRows, now, 7)
@@ -214,6 +216,7 @@ export default async function HomePage({
       scrubberDays={scrubberDays}
       communities={communities}
       serverNowMs={now.getTime()}
+      initialActivityPulse={initialActivityPulse}
       initialMode={wantsClubsMode ? 'clubs' : 'live'}
       initialQuery={params.q ?? ''}
       initialCategory={params.category ?? null}

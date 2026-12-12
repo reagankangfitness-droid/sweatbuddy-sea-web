@@ -57,6 +57,7 @@ import { HomeStorySections } from '@/components/directory/HomeStorySections'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { HeaderAccountMenu } from '@/components/account/HeaderAccountMenu'
+import type { AreaActivityPulse } from '@/lib/site-presence'
 
 export interface ScrubberDay {
   date: string
@@ -69,6 +70,7 @@ interface LiveRadarHomeProps {
   scrubberDays: ScrubberDay[]
   communities: DirectoryCommunity[]
   serverNowMs: number
+  initialActivityPulse?: AreaActivityPulse
   initialMode?: 'live' | 'clubs'
   initialQuery?: string
   initialCategory?: string | null
@@ -82,6 +84,8 @@ interface LiveRadarHomeProps {
 const VISITOR_TOKEN_KEY = 'sb_visitor_token'
 const VISITOR_NAME_KEY = 'sb_visitor_name'
 const MY_PULSES_KEY = 'sb_my_pulses'
+const PRESENCE_PING_KEY = 'sb_presence_ping_ms'
+const PRESENCE_COOLDOWN_MS = 10 * 60 * 1000
 
 function getOrCreateVisitorToken(): string {
   try {
@@ -126,6 +130,7 @@ export function LiveRadarHome({
   scrubberDays,
   communities,
   serverNowMs,
+  initialActivityPulse,
   initialMode = 'live',
   initialQuery = '',
   initialCategory = null,
@@ -163,6 +168,17 @@ export function LiveRadarHome({
   const [mobileSheetExpanded, setMobileSheetExpanded] = useState(false)
   const [fullScreenMap, setFullScreenMap] = useState(false)
   const [nowMs, setNowMs] = useState(serverNowMs)
+  const [activityPulse, setActivityPulse] = useState<AreaActivityPulse>(
+    initialActivityPulse ?? {
+      activeNearby: 0,
+      browsingToday: 0,
+      browsing7d: 0,
+      membersCount: 0,
+      goingThisWeek: 0,
+      soloThisWeek: 0,
+    },
+  )
+  const [pulseCardOpen, setPulseCardOpen] = useState(false)
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null)
   const sheetTouchStartYRef = useRef<number | null>(null)
 
@@ -224,6 +240,39 @@ export function LiveRadarHome({
       }
     } catch {
       // ignore storage errors
+    }
+
+    // Throttled anonymous presence heartbeat (at most once every 10 mins per browser)
+    let shouldPing = true
+    try {
+      const lastPing = Number(window.sessionStorage.getItem(PRESENCE_PING_KEY) || '0')
+      if (lastPing && Date.now() - lastPing < PRESENCE_COOLDOWN_MS) {
+        shouldPing = false
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    if (shouldPing) {
+      fetch('/api/live/presence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visitorToken: token }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { ok?: boolean; pulse?: AreaActivityPulse } | null) => {
+          if (data?.ok && data.pulse) {
+            setActivityPulse(data.pulse)
+            try {
+              window.sessionStorage.setItem(PRESENCE_PING_KEY, String(Date.now()))
+            } catch {
+              // ignore storage errors
+            }
+          }
+        })
+        .catch(() => {
+          // non-blocking heartbeat
+        })
     }
   }, [])
 
@@ -618,17 +667,70 @@ export function LiveRadarHome({
         <SiteHeader variant="overlay" />
 
         <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pb-8 pt-4 text-center sm:px-6 sm:pb-16 sm:pt-12 lg:px-8 lg:pb-20 lg:pt-14">
-          {/* Live Status Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] lowercase text-[#F4EB7A]/95 backdrop-blur-md sm:px-3.5 sm:py-1.5 sm:text-xs">
-            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-            </span>
-            <span>
-              <strong className="font-semibold text-[#F4EB7A]">{eventsState.length}</strong>{' '}
-              sessions live this week
-              {timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
-            </span>
+          {/* Live Status Pill (with real 7-day active SweatBuddies counter + tap-to-peek breakdown) */}
+          <div className="relative flex flex-col items-center">
+            <button
+              type="button"
+              onClick={() => setPulseCardOpen((prev) => !prev)}
+              aria-expanded={pulseCardOpen}
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] lowercase text-[#F4EB7A]/95 backdrop-blur-md transition-colors hover:border-[#F4EB7A]/50 sm:px-3.5 sm:py-1.5 sm:text-xs"
+            >
+              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+              </span>
+              <span>
+                <strong className="font-semibold text-[#F4EB7A]">{eventsState.length}</strong>{' '}
+                sessions this week
+                {activityPulse.activeNearby > 0 && (
+                  <>
+                    {' · '}
+                    <strong className="font-mono font-semibold text-[#F4EB7A]">
+                      {activityPulse.activeNearby}
+                    </strong>{' '}
+                    sweatbuddies active nearby
+                  </>
+                )}
+              </span>
+            </button>
+
+            {pulseCardOpen && (
+              <div className="mt-2.5 w-full max-w-md rounded-2xl border border-white/15 bg-[#0A0A0A]/95 p-4 text-left text-white shadow-2xl backdrop-blur-xl">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4EB7A]">
+                    [ Area pulse · last 7 days ]
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPulseCardOpen(false)}
+                    aria-label="Close area pulse"
+                    className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2.5">
+                  <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                    <p className="font-mono text-base font-bold text-[#F4EB7A]">
+                      {activityPulse.browsingToday}
+                    </p>
+                    <p className="text-[11px] lowercase text-white/70">browsing today</p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                    <p className="font-mono text-base font-bold text-white">
+                      {activityPulse.goingThisWeek}
+                    </p>
+                    <p className="text-[11px] lowercase text-white/70">going this week</p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                    <p className="font-mono text-base font-bold text-white">
+                      {communities.length}
+                    </p>
+                    <p className="text-[11px] lowercase text-white/70">local crews</p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Full-Width Lowercase Sweatbuddies Banner Wordmark in Butter Yellow */}
@@ -1205,7 +1307,8 @@ export function LiveRadarHome({
             timeFilter === 'today' &&
             !scrubberDate &&
             eventsState.length > 0 &&
-            !mobileSheetExpanded && (
+            !mobileSheetExpanded &&
+            !pulseCardOpen && (
               <div className="pointer-events-none absolute inset-x-4 bottom-[232px] z-20 flex justify-center md:bottom-auto md:top-1/2 md:-translate-y-1/2 lg:left-[392px] lg:right-4 xl:left-[428px]">
                 <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/15 bg-[#0A0A0A]/95 px-4 py-2.5 text-center shadow-[0_12px_36px_rgba(0,0,0,0.42)] backdrop-blur-xl">
                   <span className="text-xs font-medium text-white/90">
@@ -1239,6 +1342,90 @@ export function LiveRadarHome({
                 </div>
               </div>
             )}
+
+          {/* MOBILE SweatBuddies Editorial Area Pulse Ticker (bottom-left opposite Near me — non-intrusive, original SweatBuddies style) */}
+          {activityPulse.activeNearby > 0 && (
+            <div
+              className={`absolute bottom-[174px] left-3.5 z-20 transition-opacity md:hidden ${
+                mobileSheetExpanded || selectedEvent || selectedClub
+                  ? 'pointer-events-none opacity-0'
+                  : 'opacity-100'
+              }`}
+            >
+              {pulseCardOpen && (
+                <div className="mb-2.5 w-[272px] rounded-2xl border border-white/15 bg-[#0A0A0A]/95 p-3.5 text-white shadow-[0_14px_38px_rgba(0,0,0,0.48)] backdrop-blur-xl">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4EB7A]">
+                      [ Area pulse · 7d ]
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPulseCardOpen(false)}
+                      aria-label="Close area pulse"
+                      className="rounded-full p-0.5 text-white/60 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-2 gap-2">
+                    <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
+                      <p className="font-mono text-sm font-bold text-[#F4EB7A]">
+                        {activityPulse.browsingToday}
+                      </p>
+                      <p className="text-[10px] lowercase text-white/70">checked in today</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
+                      <p className="font-mono text-sm font-bold text-white">
+                        {activityPulse.activeNearby}
+                      </p>
+                      <p className="text-[10px] lowercase text-white/70">active this week</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
+                      <p className="font-mono text-sm font-bold text-white">
+                        {activityPulse.goingThisWeek}
+                      </p>
+                      <p className="text-[10px] lowercase text-white/70">going to sessions</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
+                      <p className="font-mono text-sm font-bold text-white">
+                        {communities.length}
+                      </p>
+                      <p className="text-[10px] lowercase text-white/70">local crews</p>
+                    </div>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
+                    <span className="lowercase text-white/60">real people, zero bots</span>
+                    <Link
+                      href="/me"
+                      className="inline-flex items-center gap-1 font-semibold lowercase text-[#F4EB7A]"
+                    >
+                      join free
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setPulseCardOpen((prev) => !prev)}
+                aria-expanded={pulseCardOpen}
+                aria-label="View area activity pulse"
+                className="inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-[#0A0A0A]/95 px-3.5 text-xs text-white shadow-xl backdrop-blur-md transition-transform active:scale-95"
+              >
+                <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                </span>
+                <span className="font-mono font-bold text-[#F4EB7A]">
+                  {activityPulse.activeNearby}
+                </span>
+                <span className="lowercase text-white/90">
+                  {activityPulse.activeNearby === 1 ? 'sweatbuddy nearby' : 'sweatbuddies nearby'}
+                </span>
+              </button>
+            </div>
+          )}
 
           {/* Floating Near Me GPS Button (positioned above collapsed mobile sheet on <768px) */}
           <div

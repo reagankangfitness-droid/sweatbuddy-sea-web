@@ -699,13 +699,13 @@ export function LiveRadarHome({
               </h2>
             </div>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
               {/* Clean editorial search bar */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
                 }}
-                className="flex w-full items-center gap-2 rounded-full border border-[#0A0A0A]/15 bg-white p-1 pl-3.5 transition-colors focus-within:border-[#0A0A0A] sm:w-[300px]"
+                className="flex w-full items-center gap-2 rounded-full border border-[#0A0A0A]/15 bg-white p-1 pl-3.5 transition-colors focus-within:border-[#0A0A0A] lg:w-[300px]"
               >
                 <Search className="h-3.5 w-3.5 shrink-0 text-[#6B684E]" aria-hidden="true" />
                 <input

@@ -1279,8 +1279,8 @@ export function LiveRadarHome({
               </div>
             )}
 
-            {/* Search input */}
-            <div className="relative mt-3">
+            {/* Search input (hidden on mobile normal view where top search bar is already shown) */}
+            <div className={fullScreenMap ? 'relative mt-3' : 'relative mt-3 hidden lg:block'}>
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737373]" />
               <input
                 type="search"

@@ -1,27 +1,27 @@
 {
-  "name": "SweatBuddies — Singapore Fitness Communities",
-  "short_name": "SweatBuddies",
-  "description": "Curated, verified directory of Singapore fitness communities you can actually join.",
+  "name": "sweatbuddies",
+  "short_name": "sweatbuddies",
+  "description": "Discover and host outdoor runs, racquet mixers, and mat sessions. Show up solo, leave with a crew.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#0A0A0A",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "/favicon.svg?v=3",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icon-192.png",
+      "src": "/icon-192.png?v=3",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-512.png?v=3",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

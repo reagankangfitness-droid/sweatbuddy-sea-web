@@ -44,24 +44,32 @@ export const metadata: Metadata = {
   authors: [{ name: 'SweatBuddies' }],
   creator: 'SweatBuddies',
   icons: {
-    icon: '/favicon.svg',
-    shortcut: '/favicon.svg',
-    apple: '/apple-touch-icon.png',
+    icon: [
+      { url: '/favicon.svg?v=3', type: 'image/svg+xml' },
+      { url: '/icon-192.png?v=3', sizes: '192x192', type: 'image/png' },
+    ],
+    shortcut: '/favicon.svg?v=3',
+    apple: [{ url: '/apple-touch-icon.png?v=3', sizes: '180x180', type: 'image/png' }],
   },
-  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    title: 'sweatbuddies',
+    statusBarStyle: 'black-translucent',
+  },
+  manifest: '/manifest.json?v=3',
   openGraph: {
     type: 'website',
     locale: 'en_US',
     url: BASE_URL,
-    siteName: 'SweatBuddies',
+    siteName: 'sweatbuddies',
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: '/images/og-image.jpg',
+        url: '/images/og-image.jpg?v=3',
         width: 1200,
         height: 630,
-        alt: 'SweatBuddies — Independent & Outdoor Fitness Communities',
+        alt: 'sweatbuddies — outdoor runs, racquet mixers & mat sessions',
       },
     ],
   },
@@ -69,7 +77,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: ['/images/og-image.jpg'],
+    images: ['/images/og-image.jpg?v=3'],
   },
   robots: {
     index: true,
@@ -78,7 +86,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#FFFFFF',
+  themeColor: '#000000',
   colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,

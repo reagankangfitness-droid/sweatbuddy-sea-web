@@ -66,19 +66,19 @@ export async function POST(request: NextRequest) {
   <body style="margin:0;padding:24px;background:#F6F6F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0A0A0A;">
     <table width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;margin:0 auto;background:#FFFFFF;border:1px solid rgba(10,10,10,0.1);border-radius:16px;overflow:hidden;">
       <tr>
-        <td style="padding:28px 28px 20px;border-bottom:1px solid rgba(10,10,10,0.08);">
-          <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#737373;font-family:monospace;">SWEATBUDDIES HOST</p>
-          <h1 style="margin:0;font-size:22px;line-height:1.25;letter-spacing:-0.02em;color:#0A0A0A;">Your host sign-in link</h1>
+        <td style="padding:28px 28px 20px;background:#000000;border-bottom:1px solid rgba(255,255,255,0.1);">
+          <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.12em;text-transform:lowercase;color:#F4EB7A;font-family:monospace;">sweatbuddies</p>
+          <h1 style="margin:0;font-size:22px;line-height:1.25;letter-spacing:-0.02em;color:#F4EB7A;">Your sign-in link</h1>
         </td>
       </tr>
       <tr>
         <td style="padding:24px 28px 28px;">
           <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#262626;">${greetingName}</p>
           <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#404040;">
-            Tap the button below to open your SweatBuddies host workspace, publish standalone RSVP links, and check guests in at the door. This link expires in 20 minutes.
+            Tap the button below to open your SweatBuddies passes, hosted events, and check-in roster. This link expires in 20 minutes.
           </p>
-          <a href="${escapeHtml(verifyUrl)}" style="display:inline-block;padding:12px 22px;background:#0A0A0A;color:#FFFFFF;text-decoration:none;border-radius:999px;font-size:14px;font-weight:600;">
-            Sign in to Host Workspace
+          <a href="${escapeHtml(verifyUrl)}" style="display:inline-block;padding:12px 24px;background:#F4EB7A;color:#000000;text-decoration:none;border-radius:999px;font-size:14px;font-weight:700;">
+            Sign in to sweatbuddies
           </a>
           <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#737373;">
             If you didn't request this link, you can safely ignore this email.

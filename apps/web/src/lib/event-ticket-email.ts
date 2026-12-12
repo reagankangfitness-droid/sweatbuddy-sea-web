@@ -54,7 +54,7 @@ export async function sendHostedEventTicketEmail(input: TicketEmailInput): Promi
       </div>
 
       <p style="margin:0 0 12px;">
-        <a href="${escapeHtml(input.ticketUrl)}" style="display:inline-block;background:#0A0A0A;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:12px 22px;border-radius:9999px;">
+        <a href="${escapeHtml(input.ticketUrl)}" style="display:inline-block;background:#F4EB7A;color:#000000;text-decoration:none;font-size:14px;font-weight:700;padding:12px 22px;border-radius:9999px;">
           Open QR ticket
         </a>
       </p>

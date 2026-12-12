@@ -573,19 +573,24 @@ export function LiveRadarHome({
     <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#0A0A0A]">
       {/* MOBILE APP HEADER (<768px): Pure Native App Bar — skips marketing hero straight to Live Map */}
       {!fullScreenMap && (
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-2 bg-[#000000] px-4 text-white md:hidden">
-          <div className="flex items-center gap-2.5">
-            <Link href="/" className="flex flex-col text-[13px] font-semibold leading-[0.94] tracking-[-0.04em]">
-              <span className="text-white">sweat</span>
-              <span className="text-[#F4EB7A]">buddies</span>
-            </Link>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 text-[11px] font-medium lowercase text-[#F4EB7A]">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-              {eventsState.length} live
-              {timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
-            </span>
+        <header
+          className="sticky top-0 z-40 bg-[#000000] text-white md:hidden"
+          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        >
+          <div className="flex h-14 items-center justify-between gap-2 px-4">
+            <div className="flex items-center gap-2.5">
+              <Link href="/" className="flex flex-col text-[13px] font-semibold leading-[0.94] tracking-[-0.04em]">
+                <span className="text-white">sweat</span>
+                <span className="text-[#F4EB7A]">buddies</span>
+              </Link>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 py-0.5 text-[11px] font-medium lowercase text-[#F4EB7A]">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                {eventsState.length} live
+                {timeCounts.today > 0 ? ` · ${timeCounts.today} today` : ''}
+              </span>
+            </div>
+            <HeaderAccountMenu variant="dark" />
           </div>
-          <HeaderAccountMenu variant="dark" />
         </header>
       )}
 

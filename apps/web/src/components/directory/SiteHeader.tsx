@@ -22,6 +22,7 @@ export function SiteHeader({ variant = 'default' }: SiteHeaderProps) {
           ? 'relative z-40 w-full bg-transparent'
           : 'sticky top-0 z-40 border-b border-[#0A0A0A]/10 bg-[#FAF9F5]/95 backdrop-blur-md'
       }
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
         {/* Stacked Editorial Clubhouse Wordmark */}

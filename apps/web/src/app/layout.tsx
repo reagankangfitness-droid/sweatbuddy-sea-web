@@ -55,7 +55,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: 'sweatbuddies',
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'black',
   },
   manifest: '/manifest.json?v=3',
   openGraph: {

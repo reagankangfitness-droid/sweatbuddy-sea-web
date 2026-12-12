@@ -137,7 +137,7 @@ export function LiveRadarHome({
 }: LiveRadarHomeProps) {
   const [eventsState, setEventsState] = useState<LiveMapEvent[]>(initialLiveEvents)
   const [mode, setMode] = useState<'live' | 'clubs'>(initialMode)
-  const [timeFilter, setTimeFilter] = useState<LiveTimeFilter>('all')
+  const [timeFilter, setTimeFilter] = useState<LiveTimeFilter>('today')
   const [scrubberDate, setScrubberDate] = useState<string | null>(null)
   const [isPlayingScrubber, setIsPlayingScrubber] = useState(false)
   const [category, setCategory] = useState<string | null>(initialCategory)
@@ -188,7 +188,7 @@ export function LiveRadarHome({
   }
 
   function cycleMobileTimeFilter() {
-    const order: LiveTimeFilter[] = ['all', 'today', 'tomorrow', 'weekend']
+    const order: LiveTimeFilter[] = ['today', 'tomorrow', 'weekend', 'all']
     setIsPlayingScrubber(false)
     setScrubberDate(null)
     const idx = order.indexOf(timeFilter)
@@ -838,22 +838,6 @@ export function LiveRadarHome({
               {/* Floating Row 2: Compact Horizontal Filter Pills (hidden while expanded sheet covers map) */}
               {!mobileSheetExpanded && (
                 <div className="no-scrollbar pointer-events-auto flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCategory(null)
-                      setScrubberDate(null)
-                      setTimeFilter('all')
-                    }}
-                    className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors ${
-                      category === null && scrubberDate === null && timeFilter === 'all'
-                        ? 'bg-[#F4EB7A] text-[#000000]'
-                        : 'border border-white/15 bg-[#0A0A0A]/90 text-white'
-                    }`}
-                  >
-                    All ({eventsState.length})
-                  </button>
-
                   {mode === 'live' && (
                     <button
                       type="button"
@@ -868,15 +852,29 @@ export function LiveRadarHome({
                       {activeScrubberDay
                         ? activeScrubberDay.label
                         : timeFilter === 'today'
-                          ? `Today (${timeCounts.today})`
+                          ? timeCounts.today > 0
+                            ? `Today (${timeCounts.today})`
+                            : 'Today'
                           : timeFilter === 'tomorrow'
                             ? `Tmr (${timeCounts.tomorrow})`
                             : timeFilter === 'weekend'
                               ? `Weekend (${timeCounts.weekend})`
-                              : 'Any day'}
+                              : `This week (${eventsState.length})`}
                       <ChevronDown className="h-3 w-3 opacity-70" />
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => setCategory(null)}
+                    className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors ${
+                      category === null
+                        ? 'border border-[#F4EB7A]/60 bg-[#0A0A0A]/95 text-[#F4EB7A]'
+                        : 'border border-white/15 bg-[#0A0A0A]/90 text-white'
+                    }`}
+                  >
+                    All sports
+                  </button>
 
                   {DIRECTORY_CATEGORIES.map((cat) => {
                     const active = category === cat.slug
@@ -961,11 +959,10 @@ export function LiveRadarHome({
                 <div className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/10 bg-white/95 p-1 shadow-md backdrop-blur-md">
                   {(
                     [
-                      { key: 'all', label: 'This week' },
                       {
                         key: 'today',
                         label: timeCounts.today > 0 ? `Today (${timeCounts.today})` : 'Today',
-                        dot: timeCounts.today > 0,
+                        dot: true,
                       },
                       {
                         key: 'tomorrow',
@@ -978,6 +975,13 @@ export function LiveRadarHome({
                         key: 'weekend',
                         label:
                           timeCounts.weekend > 0 ? `Weekend (${timeCounts.weekend})` : 'Weekend',
+                      },
+                      {
+                        key: 'all',
+                        label:
+                          eventsState.length > 0
+                            ? `This week (${eventsState.length})`
+                            : 'This week',
                       },
                     ] as Array<{ key: LiveTimeFilter; label: string; dot?: boolean }>
                   ).map((pill) => (
@@ -1139,7 +1143,7 @@ export function LiveRadarHome({
                     setTimeFilter('all')
                   }}
                   className={`h-8 shrink-0 rounded-full px-2.5 text-[11px] font-semibold transition-colors xl:px-3 ${
-                    scrubberDate === null
+                    scrubberDate === null && timeFilter === 'all'
                       ? 'bg-[#0A0A0A] text-white'
                       : 'text-[#525252] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
                   }`}
@@ -1147,10 +1151,14 @@ export function LiveRadarHome({
                   All 7d
                 </button>
 
-                {scrubberDays.map((day) => {
+                {scrubberDays.map((day, idx) => {
                   const count = dayCounts.map[day.date] ?? 0
                   const heightPct = Math.max(20, Math.round((count / dayCounts.max) * 100))
-                  const isActive = scrubberDate === day.date
+                  const isActive =
+                    scrubberDate === day.date ||
+                    (!scrubberDate &&
+                      ((idx === 0 && timeFilter === 'today') ||
+                        (idx === 1 && timeFilter === 'tomorrow')))
 
                   return (
                     <button
@@ -1158,7 +1166,15 @@ export function LiveRadarHome({
                       type="button"
                       onClick={() => {
                         setIsPlayingScrubber(false)
-                        setScrubberDate(isActive ? null : day.date)
+                        if (idx === 0) {
+                          setScrubberDate(null)
+                          setTimeFilter('today')
+                        } else if (idx === 1) {
+                          setScrubberDate(null)
+                          setTimeFilter('tomorrow')
+                        } else {
+                          setScrubberDate(scrubberDate === day.date ? null : day.date)
+                        }
                       }}
                       title={`${day.label} (${day.subLabel}): ${count} sessions`}
                       className={`group flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold transition-all xl:gap-1.5 xl:px-2.5 ${
@@ -1182,6 +1198,47 @@ export function LiveRadarHome({
               </div>
             </div>
           )}
+
+          {/* Floating 1-Tap Prompt when Today has no remaining sessions */}
+          {mode === 'live' &&
+            filteredEvents.length === 0 &&
+            timeFilter === 'today' &&
+            !scrubberDate &&
+            eventsState.length > 0 &&
+            !mobileSheetExpanded && (
+              <div className="pointer-events-none absolute inset-x-4 bottom-[232px] z-20 flex justify-center md:bottom-auto md:top-1/2 md:-translate-y-1/2 lg:left-[392px] lg:right-4 xl:left-[428px]">
+                <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/15 bg-[#0A0A0A]/95 px-4 py-2.5 text-center shadow-[0_12px_36px_rgba(0,0,0,0.42)] backdrop-blur-xl">
+                  <span className="text-xs font-medium text-white/90">
+                    No sessions left today
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {timeCounts.tomorrow > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScrubberDate(null)
+                          setTimeFilter('tomorrow')
+                        }}
+                        className="inline-flex h-7 items-center gap-1 rounded-full bg-[#F4EB7A] px-3 text-[11px] font-semibold text-[#000000] transition-transform active:scale-95"
+                      >
+                        Tomorrow ({timeCounts.tomorrow})
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScrubberDate(null)
+                        setTimeFilter('all')
+                      }}
+                      className="inline-flex h-7 items-center rounded-full border border-white/20 bg-white/10 px-3 text-[11px] font-semibold text-white hover:border-[#F4EB7A] hover:text-[#F4EB7A]"
+                    >
+                      This week ({eventsState.length})
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
 
           {/* Floating Near Me GPS Button (positioned above collapsed mobile sheet on <768px) */}
           <div
@@ -1272,12 +1329,29 @@ export function LiveRadarHome({
                 <span className="h-1 w-10 rounded-full bg-white/30" aria-hidden="true" />
                 <p className="mt-3 text-base font-semibold tracking-[-0.02em] text-white">
                   {mode === 'live'
-                    ? `${filteredEvents.length} ${filteredEvents.length === 1 ? 'session' : 'sessions'} in this area`
+                    ? filteredEvents.length === 0 && timeFilter === 'today' && !scrubberDate
+                      ? 'No more sessions today'
+                      : `${filteredEvents.length} ${filteredEvents.length === 1 ? 'session' : 'sessions'} ${
+                          activeScrubberDay
+                            ? `on ${activeScrubberDay.label}`
+                            : timeFilter === 'today'
+                              ? 'happening today'
+                              : timeFilter === 'tomorrow'
+                                ? 'tomorrow'
+                                : timeFilter === 'weekend'
+                                  ? 'this weekend'
+                                  : 'this week'
+                        }`
                     : `${filteredClubs.length} ${filteredClubs.length === 1 ? 'club' : 'clubs'} in this area`}
                 </p>
                 <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#F4EB7A]">
                   <ChevronUp className="h-3.5 w-3.5" />
-                  Swipe up or tap to browse &amp; filter
+                  {mode === 'live' &&
+                  filteredEvents.length === 0 &&
+                  timeFilter === 'today' &&
+                  !scrubberDate
+                    ? `Swipe up for ${eventsState.length} sessions this week`
+                    : 'Swipe up or tap to browse & filter'}
                 </span>
               </button>
             ) : (
@@ -1302,7 +1376,17 @@ export function LiveRadarHome({
 
                 <h2 className="mt-2.5 text-center text-lg font-semibold tracking-[-0.02em] text-white">
                   {mode === 'live'
-                    ? `${filteredEvents.length} ${filteredEvents.length === 1 ? 'session' : 'sessions'} in this area`
+                    ? `${filteredEvents.length} ${filteredEvents.length === 1 ? 'session' : 'sessions'} ${
+                        activeScrubberDay
+                          ? `on ${activeScrubberDay.label}`
+                          : timeFilter === 'today'
+                            ? 'happening today'
+                            : timeFilter === 'tomorrow'
+                              ? 'tomorrow'
+                              : timeFilter === 'weekend'
+                                ? 'this weekend'
+                                : 'this week'
+                      }`
                     : `${filteredClubs.length} independent ${filteredClubs.length === 1 ? 'club' : 'clubs'}`}
                 </h2>
 
@@ -1353,8 +1437,12 @@ export function LiveRadarHome({
                       <span className="text-[10px] font-medium opacity-75">All</span>
                       <span className="text-sm font-bold leading-tight">7d</span>
                     </button>
-                    {scrubberDays.map((day) => {
-                      const isActive = scrubberDate === day.date
+                    {scrubberDays.map((day, idx) => {
+                      const isActive =
+                        scrubberDate === day.date ||
+                        (!scrubberDate &&
+                          ((idx === 0 && timeFilter === 'today') ||
+                            (idx === 1 && timeFilter === 'tomorrow')))
                       const dayNum = day.subLabel.split(' ')[0] || day.subLabel
                       return (
                         <button
@@ -1362,7 +1450,15 @@ export function LiveRadarHome({
                           type="button"
                           onClick={() => {
                             setIsPlayingScrubber(false)
-                            setScrubberDate(isActive ? null : day.date)
+                            if (idx === 0) {
+                              setScrubberDate(null)
+                              setTimeFilter('today')
+                            } else if (idx === 1) {
+                              setScrubberDate(null)
+                              setTimeFilter('tomorrow')
+                            } else {
+                              setScrubberDate(scrubberDate === day.date ? null : day.date)
+                            }
                           }}
                           className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border text-center transition-colors ${
                             isActive
@@ -1534,23 +1630,35 @@ export function LiveRadarHome({
                     setTimeFilter('all')
                   }}
                   className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold ${
-                    scrubberDate === null
+                    scrubberDate === null && timeFilter === 'all'
                       ? 'border-[#0A0A0A] bg-[#0A0A0A] text-white'
                       : 'border-black/15 bg-white text-[#404040]'
                   }`}
                 >
                   All 7d
                 </button>
-                {scrubberDays.map((day) => {
+                {scrubberDays.map((day, idx) => {
                   const count = dayCounts.map[day.date] ?? 0
-                  const isActive = scrubberDate === day.date
+                  const isActive =
+                    scrubberDate === day.date ||
+                    (!scrubberDate &&
+                      ((idx === 0 && timeFilter === 'today') ||
+                        (idx === 1 && timeFilter === 'tomorrow')))
                   return (
                     <button
                       key={day.date}
                       type="button"
                       onClick={() => {
                         setIsPlayingScrubber(false)
-                        setScrubberDate(isActive ? null : day.date)
+                        if (idx === 0) {
+                          setScrubberDate(null)
+                          setTimeFilter('today')
+                        } else if (idx === 1) {
+                          setScrubberDate(null)
+                          setTimeFilter('tomorrow')
+                        } else {
+                          setScrubberDate(scrubberDate === day.date ? null : day.date)
+                        }
                       }}
                       className={`h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold ${
                         isActive
@@ -1942,12 +2050,29 @@ export function LiveRadarHome({
               ) : (
                 <div className="rounded-2xl border border-black/10 bg-[#F6F6F5] px-5 py-10 text-center">
                   <p className="text-sm font-semibold text-[#0A0A0A]">
-                    No sessions in this area or window
+                    {timeFilter === 'today' && !scrubberDate && !query && !activeBounds
+                      ? 'No sessions left today'
+                      : 'No sessions in this area or window'}
                   </p>
                   <p className="mt-1 text-xs text-[#525252]">
-                    Reset the map bounds or expand to the full 7-day schedule.
+                    {timeFilter === 'today' && !scrubberDate && !query && !activeBounds
+                      ? "Today's sessions have wrapped up — jump to tomorrow or browse the full week."
+                      : 'Reset the map bounds or expand to the full 7-day schedule.'}
                   </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    {timeFilter === 'today' && !scrubberDate && timeCounts.tomorrow > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPlayingScrubber(false)
+                          setScrubberDate(null)
+                          setTimeFilter('tomorrow')
+                        }}
+                        className="rounded-full bg-[#F4EB7A] px-4 py-2 text-xs font-semibold text-[#000000]"
+                      >
+                        See tomorrow ({timeCounts.tomorrow})
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1961,7 +2086,7 @@ export function LiveRadarHome({
                       }}
                       className="rounded-full bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-white"
                     >
-                      Show all sessions
+                      Show this week ({eventsState.length})
                     </button>
                     <button
                       type="button"

@@ -36,11 +36,12 @@ function getInitials(account: HeaderAccountSummary): string {
 }
 
 interface HeaderAccountMenuProps {
-  variant?: 'light' | 'dark'
+  variant?: 'light' | 'dark' | 'floating'
 }
 
 export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps) {
   const isDark = variant === 'dark'
+  const isFloating = variant === 'floating'
   const pathname = usePathname()
   const router = useRouter()
   const [account, setAccount] = useState<HeaderAccountSummary | null>(null)
@@ -148,10 +149,12 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
     return (
       <div
         aria-hidden="true"
-        className={`h-9 w-9 shrink-0 rounded-full border sm:w-16 ${
-          isDark
-            ? 'border-white/20 bg-white/10'
-            : 'border-[#0A0A0A]/10 bg-[#EFECE5]'
+        className={`shrink-0 rounded-full border ${
+          isFloating
+            ? 'h-10 w-10 border-white/15 bg-[#0A0A0A]/90 shadow-lg'
+            : isDark
+              ? 'h-9 w-9 border-white/20 bg-white/10 sm:w-16'
+              : 'h-9 w-9 border-[#0A0A0A]/10 bg-[#EFECE5] sm:w-16'
         }`}
       />
     )
@@ -167,14 +170,18 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
             setAuthModalOpen(true)
             setAuthError(null)
           }}
-          className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors sm:px-3.5 ${
-            isDark
-              ? 'border-white/25 bg-white/10 text-white backdrop-blur-xs hover:border-[#F4EB7A] hover:text-[#F4EB7A]'
-              : 'border-[#0A0A0A]/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+          className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border text-xs font-medium transition-colors ${
+            isFloating
+              ? 'h-10 w-10 border-white/15 bg-[#0A0A0A]/95 text-white shadow-lg backdrop-blur-md hover:border-[#F4EB7A] hover:text-[#F4EB7A]'
+              : isDark
+                ? 'h-9 border-white/25 bg-white/10 px-2.5 text-white backdrop-blur-xs hover:border-[#F4EB7A] hover:text-[#F4EB7A] sm:px-3.5'
+                : 'h-9 border-[#0A0A0A]/15 bg-white px-2.5 text-[#0A0A0A] hover:border-[#0A0A0A] sm:px-3.5'
           }`}
         >
-          <User className="h-3.5 w-3.5 sm:hidden" />
-          <span className="hidden whitespace-nowrap lowercase min-[400px]:inline">sign in</span>
+          <User className={isFloating ? 'h-4 w-4' : 'h-3.5 w-3.5 sm:hidden'} />
+          {!isFloating && (
+            <span className="hidden whitespace-nowrap lowercase min-[400px]:inline">sign in</span>
+          )}
         </button>
 
         {authModalOpen &&
@@ -312,22 +319,30 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
         onClick={() => setMenuOpen((prev) => !prev)}
         aria-expanded={menuOpen}
         aria-label="Open account menu"
-        className={`inline-flex h-9 items-center gap-2 rounded-full border p-1 text-xs font-semibold transition-colors sm:pl-1 sm:pr-3 ${
-          isDark
-            ? 'border-white/25 bg-[#0A0A0A]/60 text-white backdrop-blur-xs hover:border-[#F4EB7A]'
-            : pathname.startsWith('/me') || pathname === '/host'
-              ? 'border-[#0A0A0A] bg-[#EFECE5] text-[#0A0A0A]'
-              : 'border-[#0A0A0A]/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
+        className={`inline-flex items-center gap-2 rounded-full border p-1 text-xs font-semibold transition-colors ${
+          isFloating
+            ? 'h-10 border-white/15 bg-[#0A0A0A]/95 text-white shadow-lg backdrop-blur-md hover:border-[#F4EB7A]'
+            : isDark
+              ? 'h-9 border-white/25 bg-[#0A0A0A]/60 text-white backdrop-blur-xs hover:border-[#F4EB7A] sm:pl-1 sm:pr-3'
+              : pathname.startsWith('/me') || pathname === '/host'
+                ? 'h-9 border-[#0A0A0A] bg-[#EFECE5] text-[#0A0A0A] sm:pl-1 sm:pr-3'
+                : 'h-9 border-[#0A0A0A]/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A] sm:pl-1 sm:pr-3'
         }`}
       >
         <span
-          className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${
-            isDark ? 'bg-[#F4EB7A] text-[#0A0A0A]' : 'bg-[#0A0A0A] text-[#F4EB7A]'
+          className={`flex items-center justify-center rounded-full text-[11px] font-bold ${
+            isFloating
+              ? 'h-8 w-8 bg-[#F4EB7A] text-[#000000]'
+              : isDark
+                ? 'h-7 w-7 bg-[#F4EB7A] text-[#0A0A0A]'
+                : 'h-7 w-7 bg-[#0A0A0A] text-[#F4EB7A]'
           }`}
         >
           {getInitials(account)}
         </span>
-        <span className="hidden max-w-[96px] truncate sm:inline">{displayName}</span>
+        {!isFloating && (
+          <span className="hidden max-w-[96px] truncate sm:inline">{displayName}</span>
+        )}
       </button>
 
       {menuOpen && (

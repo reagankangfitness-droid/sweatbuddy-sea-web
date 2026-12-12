@@ -35,7 +35,7 @@ export function MobileBottomNav() {
         <Link
           href="/"
           className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-medium lowercase transition-colors ${
-            isExplore ? 'bg-white/14 text-[#F4EB7A]' : 'text-white/65 active:text-white'
+            isExplore ? 'bg-white/15 text-[#F4EB7A]' : 'text-white/70 active:text-white'
           }`}
         >
           <Map className={`h-4 w-4 ${isExplore ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
@@ -45,7 +45,7 @@ export function MobileBottomNav() {
         <Link
           href="/this-week"
           className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-medium lowercase transition-colors ${
-            isThisWeek ? 'bg-white/14 text-[#F4EB7A]' : 'text-white/65 active:text-white'
+            isThisWeek ? 'bg-white/15 text-[#F4EB7A]' : 'text-white/70 active:text-white'
           }`}
         >
           <CalendarDays className={`h-4 w-4 ${isThisWeek ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
@@ -63,7 +63,7 @@ export function MobileBottomNav() {
         <Link
           href="/me"
           className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-medium lowercase transition-colors ${
-            isPasses ? 'bg-white/14 text-[#F4EB7A]' : 'text-white/65 active:text-white'
+            isPasses ? 'bg-white/15 text-[#F4EB7A]' : 'text-white/70 active:text-white'
           }`}
         >
           <Ticket className={`h-4 w-4 ${isPasses ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />

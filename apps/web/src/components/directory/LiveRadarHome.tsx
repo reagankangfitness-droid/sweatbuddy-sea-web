@@ -771,10 +771,10 @@ export function LiveRadarHome({
           </div>
         )}
         <div
-          className={`relative flex flex-1 flex-col overflow-hidden ${
+          className={`relative flex flex-col overflow-hidden ${
             fullScreenMap
-              ? 'h-dvh w-full rounded-none border-0 bg-white'
-              : 'h-dvh w-full bg-[#0A0A0A] md:h-auto md:rounded-2xl md:border md:border-[#0A0A0A]/12 md:bg-white md:shadow-[0_18px_50px_rgba(10,10,10,0.07)] lg:h-[660px] xl:h-[700px]'
+              ? 'h-dvh w-full flex-1 rounded-none border-0 bg-white'
+              : 'h-dvh w-full flex-1 bg-[#0A0A0A] md:h-auto md:flex-none md:rounded-2xl md:border md:border-[#0A0A0A]/15 md:bg-white md:shadow-[0_18px_50px_rgba(10,10,10,0.07)] lg:h-[660px] xl:h-[700px]'
           }`}
         >
           {/* Map Stage (Edge-to-Edge 100dvh on Mobile, Framed on Tablet/Desktop) */}
@@ -824,7 +824,7 @@ export function LiveRadarHome({
                 <button
                   type="button"
                   onClick={() => setMobileSheetExpanded(false)}
-                  className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-[#0A0A0A]/92 px-4 shadow-lg backdrop-blur-md"
+                  className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-[#0A0A0A]/95 px-4 shadow-lg backdrop-blur-md"
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
                   <span className="text-sm font-semibold lowercase tracking-[-0.04em] text-white">
@@ -832,7 +832,7 @@ export function LiveRadarHome({
                   </span>
                 </button>
 
-                <HeaderAccountMenu variant="dark" />
+                <HeaderAccountMenu variant="floating" />
               </div>
 
               {/* Floating Row 2: Compact Horizontal Filter Pills (hidden while expanded sheet covers map) */}
@@ -848,7 +848,7 @@ export function LiveRadarHome({
                     className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors ${
                       category === null && scrubberDate === null && timeFilter === 'all'
                         ? 'bg-[#F4EB7A] text-[#000000]'
-                        : 'border border-white/15 bg-[#0A0A0A]/88 text-white/90'
+                        : 'border border-white/15 bg-[#0A0A0A]/90 text-white'
                     }`}
                   >
                     All ({eventsState.length})
@@ -861,7 +861,7 @@ export function LiveRadarHome({
                       className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors ${
                         scrubberDate !== null || timeFilter !== 'all'
                           ? 'bg-[#F4EB7A] text-[#000000]'
-                          : 'border border-white/15 bg-[#0A0A0A]/88 text-white/90'
+                          : 'border border-white/15 bg-[#0A0A0A]/90 text-white'
                       }`}
                     >
                       <CalendarDays className="h-3.5 w-3.5" />
@@ -888,7 +888,7 @@ export function LiveRadarHome({
                         className={`inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-semibold shadow-md backdrop-blur-md transition-colors ${
                           active
                             ? 'bg-[#F4EB7A] text-[#000000]'
-                            : 'border border-white/15 bg-[#0A0A0A]/88 text-white/90'
+                            : 'border border-white/15 bg-[#0A0A0A]/90 text-white'
                         }`}
                       >
                         {cat.shortLabel}
@@ -1247,8 +1247,8 @@ export function LiveRadarHome({
         <aside
           className={`flex w-full min-w-0 max-w-full flex-col transition-all duration-300 md:relative md:inset-auto md:z-20 md:-mt-5 md:h-auto md:flex-1 md:rounded-t-3xl md:border-t md:border-black/10 md:bg-white md:text-[#0A0A0A] md:shadow-[0_-10px_35px_rgba(10,10,10,0.1)] lg:pointer-events-auto lg:absolute lg:bottom-4 lg:left-4 lg:top-4 lg:mt-0 lg:w-[360px] lg:rounded-3xl lg:border lg:bg-white/95 lg:shadow-[0_18px_50px_rgba(10,10,10,0.14)] lg:backdrop-blur-xl xl:w-[396px] ${
             mobileSheetExpanded
-              ? 'fixed inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+4.5rem)] z-30 overflow-hidden rounded-t-[28px] border-t border-white/12 bg-[#111113] shadow-[0_-16px_50px_rgba(0,0,0,0.5)]'
-              : 'fixed inset-x-0 bottom-0 z-30 h-[156px] overflow-hidden rounded-t-[28px] border-t border-white/12 bg-[#111113]/96 text-white shadow-[0_-12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl'
+              ? 'fixed inset-x-0 bottom-0 top-[calc(env(safe-area-inset-top)+4.5rem)] z-30 overflow-hidden rounded-t-[28px] border-t border-white/15 bg-[#111113] shadow-[0_-16px_50px_rgba(0,0,0,0.5)]'
+              : 'fixed inset-x-0 bottom-0 z-30 h-[156px] overflow-hidden rounded-t-[28px] border-t border-white/15 bg-[#111113]/95 text-white shadow-[0_-12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl'
           }`}
           aria-label="Live sessions feed"
         >
@@ -1320,7 +1320,7 @@ export function LiveRadarHome({
                         : 'Search clubs, areas, pace…'
                     }
                     aria-label="Search live sessions and clubs"
-                    className="h-10 w-full rounded-full border border-white/12 bg-white/[0.09] pl-10 pr-9 text-xs text-white placeholder:text-white/45 focus:border-[#F4EB7A] focus:outline-none"
+                    className="h-10 w-full rounded-full border border-white/15 bg-white/10 pl-10 pr-9 text-xs text-white placeholder:text-white/50 focus:border-[#F4EB7A] focus:outline-none"
                   />
                   {query && (
                     <button
@@ -1347,7 +1347,7 @@ export function LiveRadarHome({
                       className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border text-center transition-colors ${
                         scrubberDate === null && timeFilter === 'all'
                           ? 'border-[#F4EB7A] bg-[#F4EB7A] text-[#000000]'
-                          : 'border-white/12 bg-white/[0.07] text-white/80'
+                          : 'border-white/15 bg-white/[0.07] text-white/80'
                       }`}
                     >
                       <span className="text-[10px] font-medium opacity-75">All</span>
@@ -1367,7 +1367,7 @@ export function LiveRadarHome({
                           className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl border text-center transition-colors ${
                             isActive
                               ? 'border-[#F4EB7A] bg-[#F4EB7A] text-[#000000]'
-                              : 'border-white/12 bg-white/[0.07] text-white/85'
+                              : 'border-white/15 bg-white/[0.07] text-white/85'
                           }`}
                         >
                           <span className="text-[10px] font-medium opacity-75">{day.label}</span>
@@ -1394,7 +1394,7 @@ export function LiveRadarHome({
                     className={`h-8 shrink-0 rounded-full px-3 text-xs font-semibold ${
                       category === null
                         ? 'bg-[#F4EB7A] text-[#000000]'
-                        : 'border border-white/12 bg-white/[0.07] text-white/85'
+                        : 'border border-white/15 bg-white/[0.07] text-white/85'
                     }`}
                   >
                     All
@@ -1409,7 +1409,7 @@ export function LiveRadarHome({
                         className={`h-8 shrink-0 rounded-full px-3 text-xs font-semibold ${
                           active
                             ? 'bg-[#F4EB7A] text-[#000000]'
-                            : 'border border-white/12 bg-white/[0.07] text-white/85'
+                            : 'border border-white/15 bg-white/[0.07] text-white/85'
                         }`}
                       >
                         {cat.shortLabel}

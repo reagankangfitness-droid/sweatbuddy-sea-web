@@ -21,9 +21,9 @@ const geistMono = Geist_Mono({
 })
 
 const BASE_URL = 'https://www.sweatbuddies.co'
-const SITE_TITLE = 'SweatBuddies — Independent & Outdoor Fitness Communities'
+const SITE_TITLE = 'SweatBuddies — One Link for Run Clubs, Pop-Ups & Fitness Crews'
 const SITE_DESCRIPTION =
-  'The best connections happen in motion. Go outside, join an activity, and find your people.'
+  'Host runs, Pilates pop-ups, and social workouts in 60 seconds — RSVPs, inline waivers, pace groups, payouts & QR door check-in with zero app download.'
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),

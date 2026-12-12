@@ -16,7 +16,7 @@ export function MobileBottomNav() {
     return null
   }
 
-  const isExplore = pathname === '/'
+  const isMap = pathname === '/map' || pathname.startsWith('/map/')
   const isPasses =
     pathname.startsWith('/me') ||
     pathname.startsWith('/host') ||
@@ -32,13 +32,13 @@ export function MobileBottomNav() {
         className="pointer-events-auto grid w-full max-w-[292px] grid-cols-3 items-center gap-1.5 rounded-full border border-white/15 bg-[#0A0A0A]/95 p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.48)] backdrop-blur-xl"
       >
         <Link
-          href="/"
+          href="/map"
           className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-medium lowercase transition-colors ${
-            isExplore ? 'bg-white/15 text-[#F4EB7A]' : 'text-white/70 active:text-white'
+            isMap ? 'bg-white/15 text-[#F4EB7A]' : 'text-white/70 active:text-white'
           }`}
         >
-          <Map className={`h-4 w-4 ${isExplore ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
-          <span className={isExplore ? 'font-semibold' : ''}>map</span>
+          <Map className={`h-4 w-4 ${isMap ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
+          <span className={isMap ? 'font-semibold' : ''}>map</span>
         </Link>
 
         <Link

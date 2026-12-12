@@ -86,7 +86,7 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-24 pt-7 sm:px-6 lg:px-8 lg:pt-12">
         <div className="mb-7 flex items-center justify-between gap-4">
           <Link
-            href="/"
+            href="/map"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
             <ArrowLeft className="h-4 w-4" />

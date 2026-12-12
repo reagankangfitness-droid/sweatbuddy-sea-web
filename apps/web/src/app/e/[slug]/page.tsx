@@ -152,7 +152,7 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-10">
         <div className="mb-6 flex items-center justify-between gap-4">
           <Link
-            href="/"
+            href="/map"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
             <ArrowLeft className="h-4 w-4" />

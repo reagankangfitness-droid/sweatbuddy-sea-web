@@ -52,6 +52,7 @@ import {
   type UserCoordinates,
 } from '@/components/directory/LiveMapCanvas'
 import { HomeStorySections } from '@/components/directory/HomeStorySections'
+import { HostStackSection } from '@/components/directory/HostStackSection'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { HeaderAccountMenu } from '@/components/account/HeaderAccountMenu'
@@ -64,6 +65,7 @@ export interface ScrubberDay {
 }
 
 interface LiveRadarHomeProps {
+  variant?: 'home' | 'map'
   liveEvents: LiveMapEvent[]
   scrubberDays: ScrubberDay[]
   communities: DirectoryCommunity[]
@@ -138,6 +140,7 @@ function formatBeaconMeta(beacon: LiveStatusBeacon, nowMs: number) {
 }
 
 export function LiveRadarHome({
+  variant = 'home',
   liveEvents: initialLiveEvents,
   scrubberDays,
   communities,
@@ -542,155 +545,191 @@ export function LiveRadarHome({
     scrollToMapStage()
   }
 
+  const isMapOnly = variant === 'map'
+  const sampleHostedSlug = useMemo(
+    () => eventsState.find((e) => e.hostedEventSlug)?.hostedEventSlug ?? null,
+    [eventsState],
+  )
+
   return (
     <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#0A0A0A]">
-      {/* SECTION 1 (Desktop & Tablet >=768px): Inverted Nomadtable-Style Typography Hero Banner */}
-      <section className="relative hidden overflow-hidden bg-[#000000] text-[#F4EB7A] md:block">
-        {/* Pure Achromatic Studio Gradient (zero brown/olive tint) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_85%_65%_at_50%_-15%,rgba(255,255,255,0.13)_0%,rgba(24,24,27,0.65)_42%,rgba(0,0,0,1)_80%)]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/[0.04] via-transparent to-black"
-        />
-
-        {/* Floating Transparent Navigation */}
-        <SiteHeader variant="overlay" />
-
-        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pb-8 pt-4 text-center sm:px-6 sm:pb-16 sm:pt-12 lg:px-8 lg:pb-20 lg:pt-14">
-          {/* Live Status Pill (with real 7-day active SweatBuddies counter + tap-to-peek breakdown) */}
-          <div className="relative flex flex-col items-center">
-            <button
-              type="button"
-              onClick={() => setPulseCardOpen((prev) => !prev)}
-              aria-expanded={pulseCardOpen}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] lowercase text-[#F4EB7A]/95 backdrop-blur-md transition-colors hover:border-[#F4EB7A]/50 sm:px-3.5 sm:py-1.5 sm:text-xs"
-            >
-              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-              </span>
-              <span>
-                <strong className="font-semibold text-[#F4EB7A]">{eventsState.length}</strong>{' '}
-                sessions this week
-                {activityPulse.activeNearby > 0 && (
-                  <>
-                    {' · '}
-                    <strong className="font-mono font-semibold text-[#F4EB7A]">
-                      {activityPulse.activeNearby}
-                    </strong>{' '}
-                    sweatbuddies active nearby
-                  </>
-                )}
-              </span>
-            </button>
-
-            {pulseCardOpen && (
-              <div className="mt-2.5 w-full max-w-md rounded-2xl border border-white/15 bg-[#0A0A0A]/95 p-4 text-left text-white shadow-2xl backdrop-blur-xl">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4EB7A]">
-                    [ Area pulse · last 7 days ]
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setPulseCardOpen(false)}
-                    aria-label="Close area pulse"
-                    className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                <div className="mt-3 grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-                    <p className="font-mono text-base font-bold text-[#F4EB7A]">
-                      {activityPulse.browsingToday}
-                    </p>
-                    <p className="text-[11px] lowercase text-white/70">browsing today</p>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-                    <p className="font-mono text-base font-bold text-white">
-                      {activityPulse.goingThisWeek}
-                    </p>
-                    <p className="text-[11px] lowercase text-white/70">going this week</p>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-                    <p className="font-mono text-base font-bold text-white">
-                      {communities.length}
-                    </p>
-                    <p className="text-[11px] lowercase text-white/70">local crews</p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Full-Width Lowercase Sweatbuddies Banner Wordmark in Butter Yellow */}
-          <h1 className="mt-4 w-full text-center text-[clamp(2.85rem,12vw,9.25rem)] font-semibold lowercase leading-[0.9] tracking-[-0.055em] text-[#F4EB7A] sm:mt-6">
-            sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
-          </h1>
-
-          {/* Friendly Lowercase Subtitle */}
-          <p className="mt-3.5 max-w-[330px] text-balance text-[13px] lowercase leading-relaxed text-[#F4EB7A]/90 sm:mt-6 sm:max-w-lg sm:text-base">
-            the best connections happen in motion. go outside, join an activity, and find your
-            people.
-          </p>
-
-          {/* Compact single-line trust strip on mobile (saves vertical height so the map peeks above the fold) */}
-          <p className="mt-3.5 text-[11px] lowercase tracking-[0.01em] text-white/60 sm:hidden">
-            <strong className="font-semibold text-[#F4EB7A]">{communities.length}+</strong> local
-            crews · <strong className="font-semibold text-[#F4EB7A]">100%</strong> solo-friendly ·
-            zero app
-          </p>
-
-          {/* Desktop Social-Proof Pills */}
-          <div className="mt-6 hidden flex-wrap items-center justify-center gap-2 sm:flex">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
-              <strong className="font-semibold text-[#F4EB7A]">{communities.length}+</strong>
-              local crews
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
-              <strong className="font-semibold text-[#F4EB7A]">100%</strong>
-              solo-friendly
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
-              <strong className="font-semibold text-[#F4EB7A]">zero</strong>
-              app download
-            </span>
-          </div>
-
-          {/* Primary & Secondary Action Pills (side-by-side compact row on mobile, roomy pills on desktop) */}
-          <div className="mt-5 grid w-full max-w-sm grid-cols-2 gap-2 sm:mt-8 sm:flex sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-2.5">
-            <button
-              type="button"
-              onClick={scrollToMapStage}
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#F4EB7A] px-4 text-xs font-semibold lowercase text-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-colors hover:bg-[#EBE063] sm:h-12 sm:gap-2 sm:px-7 sm:text-sm"
-            >
-              <span>explore map</span>
-              <ArrowDown className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </button>
-            <Link
-              href="/host/new"
-              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/[0.06] px-4 text-xs font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-white/[0.12] sm:h-12 sm:gap-2 sm:px-7 sm:text-sm"
-            >
-              <span>host a session</span>
-              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </Link>
-          </div>
+      {/* Desktop/Tablet Header for dedicated /map route */}
+      {isMapOnly && !fullScreenMap && (
+        <div className="hidden md:block">
+          <SiteHeader />
         </div>
-      </section>
+      )}
 
-      {/* SECTION 2: Interactive Live Map Stage (Full-Bleed Nomadtable Map on Mobile, Framed Stage on Tablet/Desktop) */}
+      {/* SECTION 1 (Host-First Home on BOTH Mobile & Desktop): Jet Black + Butter Yellow Hero Banner */}
+      {!isMapOnly && (
+        <section className="relative overflow-hidden bg-[#000000] text-[#F4EB7A]">
+          {/* Pure Achromatic Studio Gradient (zero brown/olive tint) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_85%_65%_at_50%_-15%,rgba(255,255,255,0.13)_0%,rgba(24,24,27,0.65)_42%,rgba(0,0,0,1)_80%)]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/[0.04] via-transparent to-black"
+          />
+
+          {/* Floating Transparent Navigation */}
+          <SiteHeader variant="overlay" />
+
+          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pb-12 pt-6 text-center sm:px-6 sm:pb-16 sm:pt-12 lg:px-8 lg:pb-20 lg:pt-14">
+            {/* Live Status Pill (with real 7-day active SweatBuddies counter + tap-to-peek breakdown) */}
+            <div className="relative flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => setPulseCardOpen((prev) => !prev)}
+                aria-expanded={pulseCardOpen}
+                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] lowercase text-[#F4EB7A]/95 backdrop-blur-md transition-colors hover:border-[#F4EB7A]/50 sm:px-3.5 sm:py-1.5 sm:text-xs"
+              >
+                <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                </span>
+                <span>
+                  <strong className="font-semibold text-[#F4EB7A]">{eventsState.length}</strong>{' '}
+                  sessions this week
+                  {activityPulse.activeNearby > 0 && (
+                    <>
+                      {' · '}
+                      <strong className="font-mono font-semibold text-[#F4EB7A]">
+                        {activityPulse.activeNearby}
+                      </strong>{' '}
+                      sweatbuddies active nearby
+                    </>
+                  )}
+                </span>
+              </button>
+
+              {pulseCardOpen && (
+                <div className="mt-2.5 w-full max-w-md rounded-2xl border border-white/15 bg-[#0A0A0A]/95 p-4 text-left text-white shadow-2xl backdrop-blur-xl">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4EB7A]">
+                      [ Area pulse · last 7 days ]
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setPulseCardOpen(false)}
+                      aria-label="Close area pulse"
+                      className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2.5">
+                    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                      <p className="font-mono text-base font-bold text-[#F4EB7A]">
+                        {activityPulse.browsingToday}
+                      </p>
+                      <p className="text-[11px] lowercase text-white/70">browsing today</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                      <p className="font-mono text-base font-bold text-white">
+                        {activityPulse.goingThisWeek}
+                      </p>
+                      <p className="text-[11px] lowercase text-white/70">going this week</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                      <p className="font-mono text-base font-bold text-white">
+                        {communities.length}
+                      </p>
+                      <p className="text-[11px] lowercase text-white/70">local crews</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Full-Width Lowercase Sweatbuddies Banner Wordmark in Butter Yellow */}
+            <h1 className="mt-4 w-full text-center text-[clamp(2.9rem,12vw,9.25rem)] font-semibold lowercase leading-[0.9] tracking-[-0.055em] text-[#F4EB7A] sm:mt-6">
+              sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
+            </h1>
+
+            {/* Host-First Headline & Subline */}
+            <p className="mt-4 max-w-xl text-balance text-base font-medium lowercase leading-snug text-white sm:mt-6 sm:text-xl">
+              one link for your run club, pop-up, or fitness crew.
+            </p>
+            <p className="mt-2 max-w-[340px] text-balance text-xs lowercase leading-relaxed text-[#F4EB7A]/85 sm:max-w-lg sm:text-sm">
+              rsvps, inline waivers, pace groups, card &amp; paynow payouts, and qr door check-in —
+              zero app download for your guests.
+            </p>
+
+            {/* Compact single-line trust strip on mobile */}
+            <p className="mt-4 text-[11px] lowercase tracking-[0.01em] text-white/60 sm:hidden">
+              <strong className="font-semibold text-[#F4EB7A]">free</strong> to start ·{' '}
+              <strong className="font-semibold text-[#F4EB7A]">60s</strong> setup · auto-listed on
+              live map
+            </p>
+
+            {/* Desktop Trust Pills */}
+            <div className="mt-6 hidden flex-wrap items-center justify-center gap-2 sm:flex">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
+                <strong className="font-semibold text-[#F4EB7A]">free</strong>
+                to start
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
+                <strong className="font-semibold text-[#F4EB7A]">zero</strong>
+                app download
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-3.5 py-1.5 text-xs lowercase text-[#F4EB7A]/90 backdrop-blur-xs">
+                <strong className="font-semibold text-[#F4EB7A]">auto-listed</strong>
+                on live map
+              </span>
+            </div>
+
+            {/* Host-First Primary CTA + Live Map Secondary CTA */}
+            <div className="mt-6 flex w-full max-w-sm flex-col gap-2.5 sm:mt-8 sm:max-w-none sm:flex-row sm:items-center sm:justify-center">
+              <Link
+                href="/host/new"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-6 text-sm font-semibold lowercase text-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-colors hover:bg-[#EBE063] sm:px-7"
+              >
+                <span>host a session</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/map"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-6 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-white/[0.12] md:hidden"
+              >
+                <span>explore live map</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={scrollToMapStage}
+                className="hidden h-12 items-center justify-center gap-2 rounded-full border border-white/25 bg-white/[0.06] px-7 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-white/[0.12] md:inline-flex"
+              >
+                <span>explore live map</span>
+                <ArrowDown className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* SECTION 2 (Home only): Host Stack Replacement & 6 Real Vertical Organizer Features */}
+      {!isMapOnly && !fullScreenMap && (
+        <HostStackSection
+          totalEventsCount={eventsState.length}
+          activeNearbyCount={activityPulse.activeNearby}
+          sampleHostedSlug={sampleHostedSlug}
+        />
+      )}
+
+      {/* SECTION 3: Interactive Live Map Stage (Always full-bleed on /map; Desktop/Tablet framed stage on /) */}
       <section
         id="live-map"
         className={
           fullScreenMap
             ? 'fixed inset-0 z-50 flex flex-col bg-white'
-            : 'fixed inset-0 z-10 flex flex-col overflow-hidden bg-[#0A0A0A] md:static md:z-auto md:mx-auto md:w-full md:max-w-[1440px] md:scroll-mt-6 md:overflow-visible md:bg-transparent md:px-6 md:pb-12 md:pt-14 lg:px-8'
+            : isMapOnly
+              ? 'fixed inset-0 z-10 flex flex-col overflow-hidden bg-[#0A0A0A] md:static md:z-auto md:mx-auto md:w-full md:max-w-[1440px] md:flex-1 md:overflow-visible md:bg-transparent md:px-6 md:pb-8 md:pt-6 lg:px-8'
+              : 'hidden md:mx-auto md:flex md:w-full md:max-w-[1440px] md:scroll-mt-6 md:flex-col md:overflow-visible md:bg-transparent md:px-6 md:pb-12 md:pt-14 lg:px-8'
         }
       >
-        <h1 className="sr-only md:hidden">sweatbuddies live fitness sessions map</h1>
+        {isMapOnly && <h1 className="sr-only md:hidden">sweatbuddies live fitness sessions map</h1>}
         {!fullScreenMap && (
           <div className="mb-5 hidden flex-col gap-4 md:flex xl:flex-row xl:items-end xl:justify-between">
             <div>
@@ -816,16 +855,28 @@ export function LiveRadarHome({
                   <Search className="h-4 w-4" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setMobileSheetExpanded(false)}
-                  className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-[#0A0A0A]/95 px-4 shadow-lg backdrop-blur-md"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                  <span className="text-sm font-semibold lowercase tracking-[-0.04em] text-white">
-                    sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
-                  </span>
-                </button>
+                {mobileSheetExpanded ? (
+                  <button
+                    type="button"
+                    onClick={() => setMobileSheetExpanded(false)}
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-[#0A0A0A]/95 px-4 shadow-lg backdrop-blur-md"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                    <span className="text-sm font-semibold lowercase tracking-[-0.04em] text-white">
+                      sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
+                    </span>
+                  </button>
+                ) : (
+                  <Link
+                    href="/"
+                    className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-[#0A0A0A]/95 px-4 shadow-lg backdrop-blur-md"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                    <span className="text-sm font-semibold lowercase tracking-[-0.04em] text-white">
+                      sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
+                    </span>
+                  </Link>
+                )}
 
                 <HeaderAccountMenu variant="floating" />
               </div>
@@ -2214,18 +2265,22 @@ export function LiveRadarHome({
         </div>
       </section>
 
-      {/* SECTIONS 3, 4 & 5 + FOOTER: Editorial landing sections shown on desktop/tablet (>=768px); mobile stays pure app utility */}
-      {!fullScreenMap && (
-        <div className="hidden md:block">
-          <HomeStorySections
-            featuredEvents={filteredEvents.length > 0 ? filteredEvents : eventsState}
-            totalEventsCount={eventsState.length}
-            totalClubsCount={communities.length}
-            nowMs={nowMs}
-            onFocusOnMap={handleFocusEventFromCards}
-          />
-          <SiteFooter />
-        </div>
+      {/* SECTIONS 4 & FOOTER (Home only; Footer shown on mobile & desktop with bottom dock clearance) */}
+      {!isMapOnly && !fullScreenMap && (
+        <>
+          <div className="hidden md:block">
+            <HomeStorySections
+              featuredEvents={filteredEvents.length > 0 ? filteredEvents : eventsState}
+              totalEventsCount={eventsState.length}
+              totalClubsCount={communities.length}
+              nowMs={nowMs}
+              onFocusOnMap={handleFocusEventFromCards}
+            />
+          </div>
+          <div className="pb-24 md:pb-0">
+            <SiteFooter />
+          </div>
+        </>
       )}
     </div>
   )

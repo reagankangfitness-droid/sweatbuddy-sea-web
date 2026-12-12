@@ -56,7 +56,7 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-7 sm:px-6 lg:px-8 lg:pt-10">
         <div className="mb-7 flex items-center justify-between gap-4">
           <Link
-            href={host ? '/host' : '/'}
+            href={host ? '/host' : '/map'}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
             <ArrowLeft className="h-4 w-4" />

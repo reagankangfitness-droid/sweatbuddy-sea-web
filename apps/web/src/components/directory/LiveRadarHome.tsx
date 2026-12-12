@@ -569,17 +569,17 @@ export function LiveRadarHome({
   }
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#171612]">
-      {/* SECTION 1: Inverted Nomadtable-Style Typography Hero Banner (Espresso/Olive Gradient + Butter Yellow Type, No Caps) */}
-      <section className="relative overflow-hidden bg-[#171612] text-[#F4EB7A]">
-        {/* Atmospheric Editorial Gradient Layer */}
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[#FAF9F5] text-[#0A0A0A]">
+      {/* SECTION 1: Inverted Nomadtable-Style Typography Hero Banner (Obsidian Black Gradient + Butter Yellow Type, No Caps) */}
+      <section className="relative overflow-hidden bg-[#0A0A0A] text-[#F4EB7A]">
+        {/* Atmospheric Black + Butter Yellow Halo Gradient */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_85%_75%_at_50%_-10%,rgba(107,104,78,0.62)_0%,rgba(45,43,32,0.42)_42%,rgba(23,22,18,1)_82%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_65%_at_50%_-15%,rgba(244,235,122,0.2)_0%,rgba(26,26,26,0.78)_44%,rgba(10,10,10,1)_82%)]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_22%,rgba(244,235,122,0.12)_0%,rgba(23,22,18,0)_58%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_22%,rgba(244,235,122,0.1)_0%,rgba(10,10,10,0)_56%)]"
         />
 
         {/* Floating Transparent Navigation */}
@@ -631,7 +631,7 @@ export function LiveRadarHome({
             <button
               type="button"
               onClick={scrollToMapStage}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-7 text-sm font-semibold lowercase text-[#171612] shadow-[0_6px_24px_rgba(0,0,0,0.28)] transition-colors hover:bg-[#EBE063] sm:w-auto"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-7 text-sm font-semibold lowercase text-[#0A0A0A] shadow-[0_6px_24px_rgba(0,0,0,0.28)] transition-colors hover:bg-[#EBE063] sm:w-auto"
             >
               <span>explore live map</span>
               <ArrowDown className="h-4 w-4" />
@@ -659,10 +659,10 @@ export function LiveRadarHome({
         {!fullScreenMap && (
           <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#6B684E]">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#525252]">
                 [ Live map ]
               </p>
-              <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-[#171612] sm:text-3xl">
+              <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
                 Find your crew to sweat with.
               </h2>
             </div>
@@ -673,7 +673,7 @@ export function LiveRadarHome({
                 onSubmit={(e) => {
                   e.preventDefault()
                 }}
-                className="flex w-full items-center gap-2 rounded-full border border-[#171612]/15 bg-white p-1 pl-3.5 transition-colors focus-within:border-[#171612] sm:w-[300px]"
+                className="flex w-full items-center gap-2 rounded-full border border-[#0A0A0A]/15 bg-white p-1 pl-3.5 transition-colors focus-within:border-[#0A0A0A] sm:w-[300px]"
               >
                 <Search className="h-3.5 w-3.5 shrink-0 text-[#6B684E]" aria-hidden="true" />
                 <input
@@ -682,14 +682,14 @@ export function LiveRadarHome({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search 5K run, padel, Pilates..."
                   aria-label="Search fitness sessions"
-                  className="h-8 min-w-0 flex-1 bg-transparent text-xs text-[#171612] placeholder:text-[#8A847A] focus:outline-none"
+                  className="h-8 min-w-0 flex-1 bg-transparent text-xs text-[#0A0A0A] placeholder:text-[#8A847A] focus:outline-none"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery('')}
                     aria-label="Clear search"
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#6B684E] hover:bg-[#EFECE5] hover:text-[#171612]"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#6B684E] hover:bg-[#EFECE5] hover:text-[#0A0A0A]"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -703,8 +703,8 @@ export function LiveRadarHome({
                   onClick={() => setCategory(null)}
                   className={`h-8 shrink-0 rounded-full px-3 text-xs font-medium transition-colors ${
                     category === null
-                      ? 'bg-[#171612] text-[#F4EB7A]'
-                      : 'border border-[#171612]/12 bg-white text-[#57534E] hover:border-[#171612] hover:text-[#171612]'
+                      ? 'bg-[#0A0A0A] text-[#F4EB7A]'
+                      : 'border border-[#0A0A0A]/12 bg-white text-[#57534E] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
                   }`}
                 >
                   All ({eventsState.length})
@@ -718,8 +718,8 @@ export function LiveRadarHome({
                       onClick={() => setCategory(active ? null : cat.slug)}
                       className={`h-8 shrink-0 rounded-full px-3 text-xs font-medium transition-colors ${
                         active
-                          ? 'bg-[#171612] text-[#F4EB7A]'
-                          : 'border border-[#171612]/12 bg-white text-[#57534E] hover:border-[#171612] hover:text-[#171612]'
+                          ? 'bg-[#0A0A0A] text-[#F4EB7A]'
+                          : 'border border-[#0A0A0A]/12 bg-white text-[#57534E] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
                       }`}
                     >
                       {cat.shortLabel}
@@ -731,10 +731,10 @@ export function LiveRadarHome({
           </div>
         )}
         <div
-          className={`relative flex flex-1 flex-col overflow-hidden border-[#171612]/12 bg-white ${
+          className={`relative flex flex-1 flex-col overflow-hidden border-[#0A0A0A]/12 bg-white ${
             fullScreenMap
               ? 'h-dvh w-full rounded-none border-0'
-              : 'rounded-2xl border shadow-[0_18px_50px_rgba(23,22,18,0.07)] lg:h-[660px] xl:h-[700px]'
+              : 'rounded-2xl border shadow-[0_18px_50px_rgba(10,10,10,0.07)] lg:h-[660px] xl:h-[700px]'
           }`}
         >
           {/* Map Stage */}
@@ -850,8 +850,8 @@ export function LiveRadarHome({
                     onClick={() => setCategory(null)}
                     className={`h-7 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors ${
                       category === null
-                        ? 'bg-[#171612] text-[#F4EB7A]'
-                        : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#171612]'
+                        ? 'bg-[#0A0A0A] text-[#F4EB7A]'
+                        : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
                     }`}
                   >
                     All
@@ -865,8 +865,8 @@ export function LiveRadarHome({
                         onClick={() => setCategory(active ? null : cat.slug)}
                         className={`h-7 shrink-0 rounded-full px-3 text-xs font-semibold transition-colors ${
                           active
-                            ? 'bg-[#171612] text-[#F4EB7A]'
-                            : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#171612]'
+                            ? 'bg-[#0A0A0A] text-[#F4EB7A]'
+                            : 'text-[#404040] hover:bg-[#F6F6F5] hover:text-[#0A0A0A]'
                         }`}
                       >
                         {cat.shortLabel}

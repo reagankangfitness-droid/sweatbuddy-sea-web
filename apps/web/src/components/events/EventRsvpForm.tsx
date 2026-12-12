@@ -418,7 +418,7 @@ export function EventRsvpForm({
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-5 text-sm font-semibold text-[#171612] shadow-[0_6px_20px_rgba(23,22,18,0.12)] transition-colors hover:bg-[#EBE063] disabled:opacity-50"
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-5 text-sm font-semibold text-[#0A0A0A] shadow-[0_6px_20px_rgba(10,10,10,0.12)] transition-colors hover:bg-[#EBE063] disabled:opacity-50"
         >
           {submitting ? (
             <span>

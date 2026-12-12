@@ -1822,7 +1822,7 @@ export function LumaEventComposer({
               <button
                 type="submit"
                 disabled={submitting || autoPublishing}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-6 text-sm font-semibold text-[#171612] shadow-[0_8px_24px_rgba(23,22,18,0.14)] transition-colors hover:bg-[#EBE063] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-6 text-sm font-semibold text-[#0A0A0A] shadow-[0_8px_24px_rgba(10,10,10,0.14)] transition-colors hover:bg-[#EBE063] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting
                   ? mode === 'edit'

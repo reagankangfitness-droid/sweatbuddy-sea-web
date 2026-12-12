@@ -659,7 +659,7 @@ export function EventRosterClient({
     return (
       <div className="space-y-4">
         {/* High-contrast Door Header */}
-        <div className="rounded-xl border border-[#171612] bg-[#171612] p-4 text-white">
+        <div className="rounded-xl border border-[#0A0A0A] bg-[#0A0A0A] p-4 text-white">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#F4EB7A]">
@@ -684,7 +684,7 @@ export function EventRosterClient({
               <button
                 type="button"
                 onClick={() => setScannerOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F4EB7A] px-3 text-xs font-semibold text-[#171612] transition-colors hover:bg-[#EBE063]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F4EB7A] px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:bg-[#EBE063]"
               >
                 <Camera className="h-3.5 w-3.5" />
                 Scan QR
@@ -1034,7 +1034,7 @@ export function EventRosterClient({
               setActiveTab('guests')
               setDoorMode(true)
             }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#F4EB7A] px-3 text-xs font-semibold text-[#171612] transition-colors hover:bg-[#EBE063]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#F4EB7A] px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:bg-[#EBE063]"
           >
             <ScanLine className="h-3.5 w-3.5" />
             Door mode

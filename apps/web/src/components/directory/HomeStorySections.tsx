@@ -50,8 +50,8 @@ export function HomeStorySections({
 
   return (
     <div>
-      {/* SECTION 3: Sage Olive Manifesto + Live Stats Band ("The social club" Signature Block) */}
-      <section className="w-full bg-[#6B684E] text-[#FAF9F5]">
+      {/* SECTION 3: Obsidian Black Manifesto + Live Stats Band */}
+      <section className="w-full bg-[#0A0A0A] text-[#FAFAFA]">
         <div className="mx-auto grid max-w-[1440px] gap-8 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-4">
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#F4EB7A]">
@@ -66,12 +66,12 @@ export function HomeStorySections({
               the rest.
             </p>
 
-            <div className="mt-10 grid grid-cols-3 gap-6 border-t border-[#F4EB7A]/25 pt-8 sm:gap-10">
+            <div className="mt-10 grid grid-cols-3 gap-6 border-t border-white/15 pt-8 sm:gap-10">
               <div>
                 <p className="text-2xl font-semibold tabular-nums tracking-[-0.03em] text-[#F4EB7A] sm:text-3xl">
                   +{Math.max(totalEventsCount, 25)}
                 </p>
-                <p className="mt-1.5 text-xs leading-snug text-[#FAF9F5]/80">
+                <p className="mt-1.5 text-xs leading-snug text-white/70">
                   Live sessions happening this week.
                 </p>
               </div>
@@ -79,7 +79,7 @@ export function HomeStorySections({
                 <p className="text-2xl font-semibold tabular-nums tracking-[-0.03em] text-[#F4EB7A] sm:text-3xl">
                   +{Math.max(totalClubsCount, 20)}
                 </p>
-                <p className="mt-1.5 text-xs leading-snug text-[#FAF9F5]/80">
+                <p className="mt-1.5 text-xs leading-snug text-white/70">
                   Independent local crews &amp; hosts.
                 </p>
               </div>
@@ -87,7 +87,7 @@ export function HomeStorySections({
                 <p className="text-2xl font-semibold tabular-nums tracking-[-0.03em] text-[#F4EB7A] sm:text-3xl">
                   100%
                 </p>
-                <p className="mt-1.5 text-xs leading-snug text-[#FAF9F5]/80">
+                <p className="mt-1.5 text-xs leading-snug text-white/70">
                   Solo-friendly &amp; zero app download.
                 </p>
               </div>
@@ -97,22 +97,22 @@ export function HomeStorySections({
       </section>
 
       {/* SECTION 4: Crisp Gallery White Editorial Canvas — Upcoming Cards + Asymmetric Bento Grid */}
-      <div className="bg-white text-[#171612]">
+      <div className="bg-white text-[#0A0A0A]">
         {/* Swipeable Upcoming Sessions */}
         {cards.length > 0 && (
-          <section className="mx-auto w-full max-w-[1440px] border-b border-[#171612]/10 px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+          <section className="mx-auto w-full max-w-[1440px] border-b border-[#0A0A0A]/10 px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#6B684E]">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#525252]">
                   [ Happening soon ]
                 </p>
-                <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-[#171612] sm:text-3xl">
+                <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
                   Join a session this week.
                 </h2>
               </div>
               <Link
                 href="/this-week"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B684E] underline underline-offset-4 transition-colors hover:text-[#171612]"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#525252] underline underline-offset-4 transition-colors hover:text-[#0A0A0A]"
               >
                 Full 7-day schedule
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -138,7 +138,7 @@ export function HomeStorySections({
                 return (
                   <article
                     key={ev.id}
-                    className="flex w-[274px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-[#171612]/12 bg-white transition-all duration-200 hover:border-[#171612]/35 sm:w-[296px]"
+                    className="flex w-[274px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-[#0A0A0A]/12 bg-white transition-all duration-200 hover:border-[#0A0A0A]/35 sm:w-[296px]"
                   >
                     <button
                       type="button"
@@ -156,13 +156,13 @@ export function HomeStorySections({
                       />
                       {!isPoster && (
                         <>
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#171612]/50 via-transparent to-transparent" />
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A]/50 via-transparent to-transparent" />
                           <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
                             <span
                               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold backdrop-blur ${
                                 info.isLivePulse
-                                  ? 'bg-[#171612]/90 text-[#F4EB7A]'
-                                  : 'bg-white/95 text-[#171612]'
+                                  ? 'bg-[#0A0A0A]/90 text-[#F4EB7A]'
+                                  : 'bg-white/95 text-[#0A0A0A]'
                               }`}
                             >
                               {info.isLivePulse && (
@@ -171,7 +171,7 @@ export function HomeStorySections({
                               {activityTag} · {info.compactPinLabel}
                             </span>
                             {ev.priceCents !== null && (
-                              <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#171612] backdrop-blur">
+                              <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#0A0A0A] backdrop-blur">
                                 {formatSgd(ev.priceCents)}
                               </span>
                             )}
@@ -181,10 +181,10 @@ export function HomeStorySections({
                     </button>
 
                     <div className="flex flex-1 flex-col p-4">
-                      <p className="truncate font-mono text-[10px] font-medium uppercase tracking-wider text-[#6B684E]">
+                      <p className="truncate font-mono text-[10px] font-medium uppercase tracking-wider text-[#525252]">
                         {ev.clubName}
                       </p>
-                      <h3 className="mt-1 line-clamp-1 text-[15px] font-semibold tracking-[-0.015em] text-[#171612]">
+                      <h3 className="mt-1 line-clamp-1 text-[15px] font-semibold tracking-[-0.015em] text-[#0A0A0A]">
                         {ev.title}
                       </h3>
                       <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-[#6B665E]">
@@ -197,7 +197,7 @@ export function HomeStorySections({
                           {avatarLetters.map((letter, idx) => (
                             <span
                               key={`${ev.id}-av-${idx}`}
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#171612] text-[10px] font-semibold text-[#F4EB7A]"
+                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#0A0A0A] text-[10px] font-semibold text-[#F4EB7A]"
                             >
                               {letter}
                             </span>
@@ -206,7 +206,7 @@ export function HomeStorySections({
                         <p className="truncate text-xs font-medium text-[#57534E]">
                           {totalGoing > 0 ? (
                             <>
-                              <strong className="text-[#171612]">{totalGoing} going</strong>
+                              <strong className="text-[#0A0A0A]">{totalGoing} going</strong>
                               {ev.soloCount > 0 ? ` · ${ev.soloCount} solo` : ''}
                             </>
                           ) : (
@@ -218,7 +218,7 @@ export function HomeStorySections({
                         </p>
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#171612]/10 pt-3">
+                      <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#0A0A0A]/10 pt-3">
                         <button
                           type="button"
                           disabled={pulseBusyId === ev.id}
@@ -226,7 +226,7 @@ export function HomeStorySections({
                           className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors disabled:opacity-50 ${
                             isMyPulse
                               ? 'border-emerald-600 bg-emerald-600 text-white'
-                              : 'border-[#171612]/15 bg-[#FAF9F5] text-[#171612] hover:border-[#171612]'
+                              : 'border-[#0A0A0A]/15 bg-[#FAF9F5] text-[#0A0A0A] hover:border-[#0A0A0A]'
                           }`}
                         >
                           {isMyPulse ? (
@@ -245,7 +245,7 @@ export function HomeStorySections({
                         {ev.hostedEventSlug ? (
                           <Link
                             href={`/e/${ev.hostedEventSlug}`}
-                            className="inline-flex h-8 items-center gap-1 rounded-full bg-[#F4EB7A] px-3 text-xs font-semibold text-[#171612] transition-colors hover:bg-[#EBE063]"
+                            className="inline-flex h-8 items-center gap-1 rounded-full bg-[#F4EB7A] px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:bg-[#EBE063]"
                           >
                             {ev.isFull ? 'Waitlist' : 'RSVP'}
                             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -254,7 +254,7 @@ export function HomeStorySections({
                           <button
                             type="button"
                             onClick={() => onFocusOnMap(ev.id)}
-                            className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[#171612] transition-colors hover:bg-[#FAF9F5]"
+                            className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[#0A0A0A] transition-colors hover:bg-[#FAF9F5]"
                           >
                             See on map
                             <ArrowRight className="h-3.5 w-3.5" />
@@ -272,10 +272,10 @@ export function HomeStorySections({
         {/* SECTION 5: Asymmetric Editorial Bento Grid ("[ 01 ] / [ 02 ] / [ 03 ] + Lifestyle Photo CTA") */}
         <section className="mx-auto w-full max-w-[1440px] px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <h2 className="max-w-xl text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-[#171612] sm:text-4xl">
+            <h2 className="max-w-xl text-2xl font-semibold leading-[1.12] tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
               Joining an outdoor crew and hosting your own has never been easier.
             </h2>
-            <p className="shrink-0 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#6B684E]">
+            <p className="shrink-0 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#525252]">
               [ How it works ]
             </p>
           </div>
@@ -283,10 +283,10 @@ export function HomeStorySections({
           {/* Asymmetric 3-column bento matching reference rhythm */}
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {/* Row 1: [01] and [02] */}
-            <div className="flex min-h-[220px] flex-col justify-between rounded-xl border border-[#171612]/12 bg-white p-6">
+            <div className="flex min-h-[220px] flex-col justify-between rounded-xl border border-[#0A0A0A]/12 bg-white p-6">
               <div>
-                <p className="font-mono text-xs text-[#6B684E]">{BENTO_STEPS[0].num}</p>
-                <h3 className="mt-1.5 text-xl font-medium tracking-[-0.02em] text-[#171612]">
+                <p className="font-mono text-xs text-[#525252]">{BENTO_STEPS[0].num}</p>
+                <h3 className="mt-1.5 text-xl font-medium tracking-[-0.02em] text-[#0A0A0A]">
                   {BENTO_STEPS[0].title}
                 </h3>
               </div>
@@ -295,10 +295,10 @@ export function HomeStorySections({
               </p>
             </div>
 
-            <div className="flex min-h-[220px] flex-col justify-between rounded-xl border border-[#171612]/12 bg-white p-6">
+            <div className="flex min-h-[220px] flex-col justify-between rounded-xl border border-[#0A0A0A]/12 bg-white p-6">
               <div>
-                <p className="font-mono text-xs text-[#6B684E]">{BENTO_STEPS[1].num}</p>
-                <h3 className="mt-1.5 text-xl font-medium tracking-[-0.02em] text-[#171612]">
+                <p className="font-mono text-xs text-[#525252]">{BENTO_STEPS[1].num}</p>
+                <h3 className="mt-1.5 text-xl font-medium tracking-[-0.02em] text-[#0A0A0A]">
                   {BENTO_STEPS[1].title}
                 </h3>
               </div>
@@ -312,10 +312,10 @@ export function HomeStorySections({
             <div className="hidden lg:block" aria-hidden="true" />
 
             {/* Row 2: [03] + Editorial Lifestyle Photo Card with Floating Butter Yellow Pill */}
-            <div className="flex min-h-[220px] flex-col justify-between rounded-xl border border-[#171612]/12 bg-white p-6">
+            <div className="flex min-h-[220px] flex-col justify-between rounded-xl border border-[#0A0A0A]/12 bg-white p-6">
               <div>
-                <p className="font-mono text-xs text-[#6B684E]">{BENTO_STEPS[2].num}</p>
-                <h3 className="mt-1.5 text-xl font-medium tracking-[-0.02em] text-[#171612]">
+                <p className="font-mono text-xs text-[#525252]">{BENTO_STEPS[2].num}</p>
+                <h3 className="mt-1.5 text-xl font-medium tracking-[-0.02em] text-[#0A0A0A]">
                   {BENTO_STEPS[2].title}
                 </h3>
               </div>
@@ -324,25 +324,25 @@ export function HomeStorySections({
               </p>
             </div>
 
-            <div className="group relative min-h-[250px] overflow-hidden rounded-xl bg-[#171612] sm:min-h-[220px]">
+            <div className="group relative min-h-[250px] overflow-hidden rounded-xl bg-[#0A0A0A] sm:min-h-[220px]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/brand/bento-sea-pilates.jpg"
                 alt="Outdoor beachfront mat Pilates and social fitness session in Bali"
                 className="absolute inset-0 h-full w-full object-cover object-[50%_58%] transition-transform duration-500 group-hover:scale-[1.03]"
               />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#171612]/65 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0A0A]/65 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2">
                 <Link
                   href="/host/new"
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#F4EB7A] px-4 text-xs font-semibold text-[#171612] shadow-md transition-colors hover:bg-[#EBE063]"
+                  className="inline-flex h-10 items-center gap-2 rounded-full bg-[#F4EB7A] px-4 text-xs font-semibold text-[#0A0A0A] shadow-md transition-colors hover:bg-[#EBE063]"
                 >
                   Host a session
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
                 <Link
                   href="/host"
-                  className="inline-flex h-9 items-center rounded-full border border-white/30 bg-[#171612]/55 px-3.5 text-xs font-medium text-white backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:text-[#F4EB7A]"
+                  className="inline-flex h-9 items-center rounded-full border border-white/30 bg-[#0A0A0A]/55 px-3.5 text-xs font-medium text-white backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:text-[#F4EB7A]"
                 >
                   Host workspace
                 </Link>

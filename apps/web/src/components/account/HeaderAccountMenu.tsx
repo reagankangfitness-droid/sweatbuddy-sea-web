@@ -151,7 +151,7 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
         className={`h-9 w-9 shrink-0 rounded-full border sm:w-16 ${
           isDark
             ? 'border-white/20 bg-white/10'
-            : 'border-[#171612]/10 bg-[#EFECE5]'
+            : 'border-[#0A0A0A]/10 bg-[#EFECE5]'
         }`}
       />
     )
@@ -170,7 +170,7 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
           className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors sm:px-3.5 ${
             isDark
               ? 'border-white/25 bg-white/10 text-white backdrop-blur-xs hover:border-[#F4EB7A] hover:text-[#F4EB7A]'
-              : 'border-[#171612]/15 bg-white text-[#171612] hover:border-[#171612]'
+              : 'border-[#0A0A0A]/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
           }`}
         >
           <User className="h-3.5 w-3.5 sm:hidden" />
@@ -314,15 +314,15 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
         aria-label="Open account menu"
         className={`inline-flex h-9 items-center gap-2 rounded-full border p-1 text-xs font-semibold transition-colors sm:pl-1 sm:pr-3 ${
           isDark
-            ? 'border-white/25 bg-[#171612]/60 text-white backdrop-blur-xs hover:border-[#F4EB7A]'
+            ? 'border-white/25 bg-[#0A0A0A]/60 text-white backdrop-blur-xs hover:border-[#F4EB7A]'
             : pathname.startsWith('/me') || pathname === '/host'
-              ? 'border-[#171612] bg-[#EFECE5] text-[#171612]'
-              : 'border-[#171612]/15 bg-white text-[#171612] hover:border-[#171612]'
+              ? 'border-[#0A0A0A] bg-[#EFECE5] text-[#0A0A0A]'
+              : 'border-[#0A0A0A]/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
         }`}
       >
         <span
           className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${
-            isDark ? 'bg-[#F4EB7A] text-[#171612]' : 'bg-[#171612] text-[#F4EB7A]'
+            isDark ? 'bg-[#F4EB7A] text-[#0A0A0A]' : 'bg-[#0A0A0A] text-[#F4EB7A]'
           }`}
         >
           {getInitials(account)}

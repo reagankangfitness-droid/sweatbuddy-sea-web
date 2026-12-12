@@ -5,29 +5,30 @@
 @layer base {
   :root {
     --background: 48 33% 97%;
-    --foreground: 48 12% 8%;
+    --foreground: 0 0% 4%;
     --card: 0 0% 100%;
-    --card-foreground: 48 12% 8%;
-    --muted: 44 18% 94%;
-    --muted-foreground: 40 7% 42%;
-    --border: 40 16% 89%;
-    --primary: 48 12% 8%;
+    --card-foreground: 0 0% 4%;
+    --muted: 0 0% 95%;
+    --muted-foreground: 0 0% 40%;
+    --border: 0 0% 90%;
+    --primary: 0 0% 4%;
     --primary-foreground: 0 0% 100%;
-    --brand-espresso: #171612;
+    --brand-black: #0a0a0a;
+    --brand-espresso: #0a0a0a;
     --brand-butter: #f4eb7a;
     --brand-butter-hover: #ebe063;
-    --brand-olive: #6b684e;
+    --brand-olive: #525252;
     --brand-stone: #faf9f5;
     --radius: 0.75rem;
   }
 
   * {
-    border-color: rgba(23, 22, 18, 0.1);
+    border-color: rgba(10, 10, 10, 0.1);
   }
 
   html {
     background-color: #faf9f5;
-    color: #171612;
+    color: #0A0A0A;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
@@ -35,7 +36,7 @@
 
   body {
     background-color: #faf9f5;
-    color: #171612;
+    color: #0A0A0A;
     overflow-x: clip;
   }
 }
@@ -246,9 +247,9 @@
   height: 32px;
   padding: 0 10px 0 3px;
   border-color: #ffffff;
-  background: #171612;
+  background: #0A0A0A;
   color: #ffffff;
-  box-shadow: 0 6px 22px rgba(23, 22, 18, 0.3);
+  box-shadow: 0 6px 22px rgba(10, 10, 10, 0.3);
 }
 
 .sb-live-pin__media {
@@ -259,7 +260,7 @@
   width: 22px;
   height: 22px;
   border-radius: 9999px;
-  background: #171612;
+  background: #0A0A0A;
   color: #ffffff;
   flex-shrink: 0;
   transition: background-color 150ms ease, color 150ms ease;
@@ -269,12 +270,12 @@
 .sb-live-pin:hover .sb-live-pin__media,
 .sb-live-pin--hovered .sb-live-pin__media {
   background: #ffffff;
-  color: #171612;
+  color: #0A0A0A;
 }
 
 .sb-live-pin--selected .sb-live-pin__media {
   background: #f4eb7a;
-  color: #171612;
+  color: #0A0A0A;
 }
 
 .sb-live-pin--today .sb-live-pin__media,
@@ -442,20 +443,20 @@
   height: 34px;
   padding: 0 11px 0 4px;
   border-color: #ffffff;
-  background: #171612;
+  background: #0A0A0A;
   color: #ffffff;
   transform: scale(1.06);
-  box-shadow: 0 12px 28px rgba(23, 22, 18, 0.34);
+  box-shadow: 0 12px 28px rgba(10, 10, 10, 0.34);
 }
 
 .sb-live-pin--selected {
   height: 34px;
   padding: 0 11px 0 4px;
   border-color: #f4eb7a;
-  background: #171612;
+  background: #0A0A0A;
   color: #f4eb7a;
   transform: scale(1.07);
-  box-shadow: 0 12px 28px rgba(23, 22, 18, 0.42);
+  box-shadow: 0 12px 28px rgba(10, 10, 10, 0.42);
 }
 
 .sb-live-pin:hover .sb-live-pin__full,

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -176,13 +177,18 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
           <span className="hidden whitespace-nowrap lowercase min-[400px]:inline">sign in</span>
         </button>
 
-        {authModalOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-            role="dialog"
-            aria-modal="true"
-          >
-            <div className="relative w-full max-w-md rounded-3xl border border-black/10 bg-white p-6 shadow-2xl sm:p-7">
+        {authModalOpen &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setAuthModalOpen(false)
+              }}
+            >
+              <div className="relative w-full max-w-md rounded-3xl border border-black/10 bg-white p-6 shadow-2xl sm:p-7">
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(false)}
@@ -289,9 +295,10 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
                   </div>
                 </form>
               )}
-            </div>
-          </div>
-        )}
+              </div>
+            </div>,
+            document.body,
+          )}
       </>
     )
   }

@@ -87,17 +87,23 @@ export function computeCapacityStats(
 }
 
 export function getAppBaseUrl(requestUrl?: string): string {
-  if (process.env.NEXT_PUBLIC_APP_URL?.trim()) {
-    return process.env.NEXT_PUBLIC_APP_URL.trim().replace(/\/+$/, '')
-  }
   if (requestUrl) {
     try {
-      return new URL(requestUrl).origin
+      const origin = new URL(requestUrl).origin
+      if (origin && origin !== 'null') {
+        return origin.replace(/\/+$/, '')
+      }
     } catch {
       // fall through
     }
   }
-  return 'https://sweatbuddy.vercel.app'
+  if (process.env.NEXT_PUBLIC_APP_URL?.trim()) {
+    return process.env.NEXT_PUBLIC_APP_URL.trim().replace(/\/+$/, '')
+  }
+  if (process.env.VERCEL_URL?.trim()) {
+    return `https://${process.env.VERCEL_URL.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '')}`
+  }
+  return 'https://web-kappa-two-24.vercel.app'
 }
 
 export function extractSgDateAndTimes(

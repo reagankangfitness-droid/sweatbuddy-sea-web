@@ -14,8 +14,9 @@ function getResendClient(): Resend {
   return resendClient
 }
 
-// Default sender
-const DEFAULT_FROM = 'SweatBuddies <noreply@sweatbuddies.co>'
+// Default sender (respects EMAIL_FROM env var; falls back to Resend sandbox if custom domain is paused/unverified)
+const DEFAULT_FROM = process.env.EMAIL_FROM?.trim() || 'SweatBuddies <noreply@sweatbuddies.co>'
+const RESEND_SANDBOX_FROM = 'SweatBuddies <onboarding@resend.dev>'
 
 export interface SendEmailOptions {
   to: string | string[]
@@ -39,17 +40,36 @@ export interface SendEmailResult {
 export async function sendEmail(options: SendEmailOptions): Promise<SendEmailResult> {
   try {
     const resend = getResendClient()
-    const { data, error } = await resend.emails.send({
-      from: options.from || DEFAULT_FROM,
+    const primaryFrom = options.from || DEFAULT_FROM
+    const payload = {
       to: Array.isArray(options.to) ? options.to : [options.to],
       subject: options.subject,
       html: options.html,
       text: options.text,
       replyTo: options.replyTo,
       tags: options.tags,
+    }
+
+    const { data, error } = await resend.emails.send({
+      ...payload,
+      from: primaryFrom,
     })
 
     if (error) {
+      const domainNotVerified =
+        /domain is not verified/i.test(error.message) && primaryFrom !== RESEND_SANDBOX_FROM
+
+      if (domainNotVerified) {
+        const fallback = await resend.emails.send({
+          ...payload,
+          from: RESEND_SANDBOX_FROM,
+        })
+        if (fallback.error) {
+          return { success: false, error: fallback.error.message }
+        }
+        return { success: true, messageId: fallback.data?.id }
+      }
+
       return { success: false, error: error.message }
     }
 

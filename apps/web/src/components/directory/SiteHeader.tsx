@@ -103,16 +103,18 @@ export function SiteHeader({ variant = 'default' }: SiteHeaderProps) {
             )}
           </Link>
 
-          {/* Signature Butter Yellow Pill CTA (hidden on mobile routes that already show bottom nav) */}
-          <Link
-            href="/host/new"
-            aria-label="Host a session"
-            className={`${hasMobileBottomNav ? 'hidden md:inline-flex' : 'inline-flex'} h-9 items-center gap-1 rounded-full bg-[#F4EB7A] px-3 text-xs font-semibold lowercase text-[#0A0A0A] shadow-[0_2px_10px_rgba(10,10,10,0.12)] transition-colors hover:bg-[#EBE063] sm:h-9 sm:gap-1.5 sm:px-4`}
-          >
-            <span className="whitespace-nowrap sm:hidden">host</span>
-            <span className="hidden whitespace-nowrap sm:inline">host</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          {/* Signature Butter Yellow Pill CTA (hidden when already on /host/new or on mobile routes with bottom nav) */}
+          {pathname !== '/host/new' && (
+            <Link
+              href="/host/new"
+              aria-label="Host a session"
+              className={`${hasMobileBottomNav ? 'hidden md:inline-flex' : 'inline-flex'} h-9 items-center gap-1 rounded-full bg-[#F4EB7A] px-3 text-xs font-semibold lowercase text-[#0A0A0A] shadow-[0_2px_10px_rgba(10,10,10,0.12)] transition-colors hover:bg-[#EBE063] sm:h-9 sm:gap-1.5 sm:px-4`}
+            >
+              <span className="whitespace-nowrap sm:hidden">host</span>
+              <span className="hidden whitespace-nowrap sm:inline">host</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
 
           <HeaderAccountMenu variant={isOverlay ? 'dark' : 'light'} />
         </nav>

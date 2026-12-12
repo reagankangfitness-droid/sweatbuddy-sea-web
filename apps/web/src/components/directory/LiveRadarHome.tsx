@@ -697,7 +697,7 @@ export function LiveRadarHome({
       >
         <h1 className="sr-only md:hidden">sweatbuddies live fitness sessions map</h1>
         {!fullScreenMap && (
-          <div className="mb-5 hidden flex-col gap-4 md:flex lg:flex-row lg:items-end lg:justify-between">
+          <div className="mb-5 hidden flex-col gap-4 md:flex xl:flex-row xl:items-end xl:justify-between">
             <div>
               <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#525252]">
                 [ Live map ]
@@ -744,7 +744,7 @@ export function LiveRadarHome({
                   className={`h-8 shrink-0 rounded-full px-3 text-xs font-medium transition-colors ${
                     category === null
                       ? 'bg-[#0A0A0A] text-[#F4EB7A]'
-                      : 'border border-[#0A0A0A]/12 bg-white text-[#57534E] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
+                      : 'border border-[#0A0A0A]/15 bg-white text-[#57534E] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
                   }`}
                 >
                   All ({eventsState.length})
@@ -759,7 +759,7 @@ export function LiveRadarHome({
                       className={`h-8 shrink-0 rounded-full px-3 text-xs font-medium transition-colors ${
                         active
                           ? 'bg-[#0A0A0A] text-[#F4EB7A]'
-                          : 'border border-[#0A0A0A]/12 bg-white text-[#57534E] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
+                          : 'border border-[#0A0A0A]/15 bg-white text-[#57534E] hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
                       }`}
                     >
                       {cat.shortLabel}

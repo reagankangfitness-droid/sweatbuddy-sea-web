@@ -7,12 +7,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronUp,
   Clock,
   CloudRain,
-  Hand,
   LocateFixed,
   MapPin,
   Maximize2,
@@ -83,9 +81,23 @@ interface LiveRadarHomeProps {
 
 const VISITOR_TOKEN_KEY = 'sb_visitor_token'
 const VISITOR_NAME_KEY = 'sb_visitor_name'
-const MY_PULSES_KEY = 'sb_my_pulses'
 const PRESENCE_PING_KEY = 'sb_presence_ping_ms'
 const PRESENCE_COOLDOWN_MS = 10 * 60 * 1000
+
+function appendSweatbuddiesUtm(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    if (!parsed.searchParams.has('utm_source')) {
+      parsed.searchParams.set('utm_source', 'sweatbuddies')
+    }
+    if (!parsed.searchParams.has('utm_medium')) {
+      parsed.searchParams.set('utm_medium', 'live_map')
+    }
+    return parsed.toString()
+  } catch {
+    return rawUrl
+  }
+}
 
 function getOrCreateVisitorToken(): string {
   try {
@@ -211,14 +223,9 @@ export function LiveRadarHome({
     setTimeFilter(order[(idx + 1) % order.length])
   }
 
-  // Anonymous visitor identity & 1-tap "I'm going" + Live Beacon state
+  // Anonymous visitor identity & Live Weather/Location Beacon state
   const [visitorToken, setVisitorToken] = useState<string>('')
   const [visitorName, setVisitorName] = useState<string>('')
-  const [myPulses, setMyPulses] = useState<Record<string, { goingSolo: boolean }>>({})
-  const [pulsePromptEventId, setPulsePromptEventId] = useState<string | null>(null)
-  const [draftName, setDraftName] = useState('')
-  const [draftSolo, setDraftSolo] = useState(false)
-  const [pulseBusyId, setPulseBusyId] = useState<string | null>(null)
 
   const [beaconOpenEventId, setBeaconOpenEventId] = useState<string | null>(null)
   const [beaconNote, setBeaconNote] = useState('')
@@ -232,11 +239,6 @@ export function LiveRadarHome({
       const savedName = window.localStorage.getItem(VISITOR_NAME_KEY) || ''
       if (savedName) {
         setVisitorName(savedName)
-        setDraftName(savedName)
-      }
-      const savedPulses = window.localStorage.getItem(MY_PULSES_KEY)
-      if (savedPulses) {
-        setMyPulses(JSON.parse(savedPulses) as Record<string, { goingSolo: boolean }>)
       }
     } catch {
       // ignore storage errors
@@ -410,15 +412,6 @@ export function LiveRadarHome({
     }
   }, [mode, filteredEvents, filteredClubs, selectedId])
 
-  function persistMyPulses(next: Record<string, { goingSolo: boolean }>) {
-    setMyPulses(next)
-    try {
-      window.localStorage.setItem(MY_PULSES_KEY, JSON.stringify(next))
-    } catch {
-      // ignore
-    }
-  }
-
   function triggerRipple(eventId: string) {
     setRippledId(eventId)
     window.setTimeout(() => {
@@ -426,110 +419,10 @@ export function LiveRadarHome({
     }, 900)
   }
 
-  async function submitPulse(
-    eventId: string,
-    opts: { action: 'join' | 'leave'; firstName?: string; goingSolo?: boolean },
-  ) {
-    const token = visitorToken || getOrCreateVisitorToken()
-    if (!visitorToken) setVisitorToken(token)
-
-    const cleanName = (opts.firstName ?? visitorName).trim()
-    if (opts.action === 'join' && !cleanName) {
-      setPulsePromptEventId(eventId)
-      return
-    }
-
-    if (opts.action === 'join' && cleanName !== visitorName) {
-      setVisitorName(cleanName)
-      setDraftName(cleanName)
-      try {
-        window.localStorage.setItem(VISITOR_NAME_KEY, cleanName)
-      } catch {
-        // ignore
-      }
-    }
-
-    setPulseBusyId(eventId)
-    try {
-      const response = await fetch('/api/live/pulse', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          occurrenceKey: eventId,
-          visitorToken: token,
-          firstName: cleanName || undefined,
-          goingSolo: Boolean(opts.goingSolo),
-          action: opts.action,
-        }),
-      })
-      const data = (await response.json()) as {
-        ok?: boolean
-        error?: string
-        pulseCount?: number
-        soloCount?: number
-        recentNames?: string[]
-        isGoing?: boolean
-        goingSolo?: boolean
-      }
-
-      if (!response.ok || !data.ok) {
-        toast.error(data.error || 'Could not update your status right now.')
-        return
-      }
-
-      setEventsState((prev) =>
-        prev.map((ev) =>
-          ev.id === eventId
-            ? {
-                ...ev,
-                pulseCount: data.pulseCount ?? ev.pulseCount,
-                soloCount: data.soloCount ?? ev.soloCount,
-                recentNames: data.recentNames ?? ev.recentNames,
-              }
-            : ev,
-        ),
-      )
-
-      const nextPulses = { ...myPulses }
-      if (data.isGoing) {
-        nextPulses[eventId] = { goingSolo: Boolean(data.goingSolo) }
-        triggerRipple(eventId)
-        toast.success(
-          data.goingSolo
-            ? "You're on the map (going solo — others can spot you!)"
-            : "You're on the live map!",
-        )
-      } else {
-        delete nextPulses[eventId]
-        toast('Removed from live headcount')
-      }
-      persistMyPulses(nextPulses)
-      setPulsePromptEventId(null)
-    } catch {
-      toast.error('Network error while updating status.')
-    } finally {
-      setPulseBusyId(null)
-    }
-  }
-
-  function handlePulseButtonClick(eventId: string) {
-    if (myPulses[eventId]) {
-      void submitPulse(eventId, { action: 'leave' })
-      return
-    }
-    // If first-time visitor, prompt cleanly for First Name + Going Solo toggle
-    if (!visitorName) {
-      setPulsePromptEventId(eventId)
-      return
-    }
-    // Returning visitor: show quick inline solo toggle OR instant 1-tap join
-    void submitPulse(eventId, { action: 'join', firstName: visitorName, goingSolo: draftSolo })
-  }
-
   async function submitBeacon(eventId: string, status: LiveBeaconStatus) {
     const token = visitorToken || getOrCreateVisitorToken()
     if (!visitorToken) setVisitorToken(token)
-    const reporter = (visitorName || draftName || 'Regular').trim()
+    const reporter = (visitorName || 'Regular').trim()
 
     setBeaconBusyId(eventId)
     try {
@@ -1458,9 +1351,6 @@ export function LiveRadarHome({
                 event={selectedEvent}
                 nowMs={nowMs}
                 distanceLabel={distanceFor(selectedEvent.latitude, selectedEvent.longitude)}
-                isGoing={Boolean(myPulses[selectedEvent.id])}
-                pulseBusy={pulseBusyId === selectedEvent.id}
-                onTogglePulse={() => handlePulseButtonClick(selectedEvent.id)}
                 beaconOpen={beaconOpenEventId === selectedEvent.id}
                 beaconBusy={beaconBusyId === selectedEvent.id}
                 beaconNote={beaconNote}
@@ -1771,8 +1661,8 @@ export function LiveRadarHome({
                       ? 'Sorted nearest to you'
                       : mode === 'live'
                         ? timeCounts.today > 0
-                          ? `${timeCounts.today} happening today · Tap "I'm going" to pulse live`
-                          : 'Tap "I\'m going" on any session to join the live map'
+                          ? `${timeCounts.today} happening today · Tap any session to RSVP`
+                          : 'Tap any session for details, route & instant RSVP'
                         : 'Verified schedules & direct official join links'}
                 </p>
               </div>
@@ -1937,8 +1827,6 @@ export function LiveRadarHome({
                     const active = selectedId === ev.id
                     const dist = distanceFor(ev.latitude, ev.longitude)
                     const totalGoing = ev.confirmedRsvpCount + ev.pulseCount
-                    const isMyPulse = Boolean(myPulses[ev.id])
-                    const showNamePrompt = pulsePromptEventId === ev.id
                     const showBeaconPicker = beaconOpenEventId === ev.id
                     const beaconMeta = ev.latestBeacon
                       ? formatBeaconMeta(ev.latestBeacon, nowMs)
@@ -2049,58 +1937,6 @@ export function LiveRadarHome({
                           </div>
                         )}
 
-                        {/* Inline 1-Line First-Name + Going Solo Prompt */}
-                        {showNamePrompt && (
-                          <form
-                            onClick={(e) => e.stopPropagation()}
-                            onSubmit={(e) => {
-                              e.preventDefault()
-                              void submitPulse(ev.id, {
-                                action: 'join',
-                                firstName: draftName,
-                                goingSolo: draftSolo,
-                              })
-                            }}
-                            className="mt-2.5 rounded-xl border border-black/15 bg-[#F6F6F5] p-2.5"
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="text"
-                                required
-                                autoFocus
-                                value={draftName}
-                                onChange={(e) => setDraftName(e.target.value)}
-                                placeholder="Your first name"
-                                className="h-8 min-w-0 flex-1 rounded-full border border-black/15 bg-white px-3 text-xs text-[#0A0A0A] focus:border-[#0A0A0A] focus:outline-none"
-                              />
-                              <button
-                                type="submit"
-                                disabled={pulseBusyId === ev.id}
-                                className="h-8 shrink-0 rounded-full bg-[#0A0A0A] px-3 text-xs font-semibold text-white disabled:opacity-50"
-                              >
-                                {pulseBusyId === ev.id ? '…' : 'Count me in'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPulsePromptEventId(null)}
-                                aria-label="Cancel"
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#737373] hover:text-[#0A0A0A]"
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                            <label className="mt-2 flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[#404040]">
-                              <input
-                                type="checkbox"
-                                checked={draftSolo}
-                                onChange={(e) => setDraftSolo(e.target.checked)}
-                                className="h-3.5 w-3.5 accent-[#0A0A0A]"
-                              />
-                              Going solo (lets other solo folks know they won&apos;t be alone)
-                            </label>
-                          </form>
-                        )}
-
                         {/* Inline Live Weather / Status Beacon Picker */}
                         {showBeaconPicker && (
                           <div
@@ -2158,36 +1994,13 @@ export function LiveRadarHome({
                           </div>
                         )}
 
-                        {/* Card Footer Action Row */}
+                        {/* Card Footer Action Row — Single Unambiguous Primary CTA */}
                         <div
                           className="mt-3 flex items-center justify-between gap-2 border-t border-black/5 pt-2.5"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={pulseBusyId === ev.id}
-                              onClick={() => handlePulseButtonClick(ev.id)}
-                              className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-all disabled:opacity-50 ${
-                                isMyPulse
-                                  ? 'border-emerald-600 bg-emerald-600 text-white'
-                                  : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#F6F6F5]'
-                              }`}
-                            >
-                              {isMyPulse ? (
-                                <>
-                                  <Check className="h-3 w-3 stroke-[2.5]" />
-                                  Going
-                                </>
-                              ) : (
-                                <>
-                                  <Hand className="h-3 w-3" />
-                                  I&apos;m going
-                                </>
-                              )}
-                            </button>
-
-                            {info.isToday && (
+                          <div className="flex min-w-0 items-center gap-2">
+                            {info.isToday ? (
                               <button
                                 type="button"
                                 onClick={() =>
@@ -2199,17 +2012,26 @@ export function LiveRadarHome({
                                 <Radio className="h-3 w-3" />
                                 Status
                               </button>
+                            ) : ev.hostedEventSlug ? (
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#525252]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                Instant QR pass
+                              </span>
+                            ) : (
+                              <span className="truncate text-[11px] text-[#737373]">
+                                Official club link
+                              </span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex shrink-0 items-center gap-1.5">
                             {ev.hostedEventSlug ? (
                               <Link
                                 href={`/e/${ev.hostedEventSlug}`}
-                                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A0A0A] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-85"
+                                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A0A0A] px-3.5 text-xs font-semibold text-[#F4EB7A] transition-colors hover:bg-[#262626]"
                               >
                                 {ev.isFull
-                                  ? 'Waitlist'
+                                  ? 'Join waitlist'
                                   : ev.spotsLeft !== null && ev.spotsLeft <= 5
                                     ? `RSVP · ${ev.spotsLeft} left`
                                     : ev.priceCents && ev.priceCents > 0
@@ -2219,10 +2041,10 @@ export function LiveRadarHome({
                               </Link>
                             ) : ev.externalUrl ? (
                               <a
-                                href={ev.externalUrl}
+                                href={appendSweatbuddiesUtm(ev.externalUrl)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A0A0A] px-3 text-xs font-semibold text-white transition-opacity hover:opacity-85"
+                                className="inline-flex h-8 items-center gap-1 rounded-full border border-black/15 bg-white px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] hover:bg-[#FAF9F5]"
                               >
                                 {formatJoinPlatform(ev.joinPlatform)}
                                 <ArrowUpRight className="h-3 w-3" />
@@ -2400,9 +2222,6 @@ export function LiveRadarHome({
             totalEventsCount={eventsState.length}
             totalClubsCount={communities.length}
             nowMs={nowMs}
-            myPulses={myPulses}
-            pulseBusyId={pulseBusyId}
-            onTogglePulse={handlePulseButtonClick}
             onFocusOnMap={handleFocusEventFromCards}
           />
           <SiteFooter />
@@ -2441,9 +2260,6 @@ function SelectedLiveEventCard({
   event,
   nowMs,
   distanceLabel,
-  isGoing,
-  pulseBusy,
-  onTogglePulse,
   beaconOpen,
   beaconBusy,
   beaconNote,
@@ -2455,9 +2271,6 @@ function SelectedLiveEventCard({
   event: LiveMapEvent
   nowMs: number
   distanceLabel: string | null
-  isGoing: boolean
-  pulseBusy: boolean
-  onTogglePulse: () => void
   beaconOpen: boolean
   beaconBusy: boolean
   beaconNote: string
@@ -2533,24 +2346,10 @@ function SelectedLiveEventCard({
           )}
 
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={pulseBusy}
-              onClick={onTogglePulse}
-              className={`inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors ${
-                isGoing
-                  ? 'border-emerald-600 bg-emerald-600 text-white'
-                  : 'border-black/15 bg-white text-[#0A0A0A] hover:border-[#0A0A0A]'
-              }`}
-            >
-              {isGoing ? <Check className="h-3 w-3" /> : <Hand className="h-3 w-3" />}
-              {isGoing ? 'Going' : "I'm going"}
-            </button>
-
             {event.hostedEventSlug ? (
               <Link
                 href={`/e/${event.hostedEventSlug}`}
-                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A0A0A] px-3.5 text-xs font-semibold text-white hover:opacity-85"
+                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A0A0A] px-3.5 text-xs font-semibold text-[#F4EB7A] hover:bg-[#262626]"
               >
                 {event.isFull
                   ? 'Join waitlist'
@@ -2561,24 +2360,26 @@ function SelectedLiveEventCard({
               </Link>
             ) : event.externalUrl ? (
               <a
-                href={event.externalUrl}
+                href={appendSweatbuddiesUtm(event.externalUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A0A0A] px-3.5 text-xs font-semibold text-white hover:opacity-85"
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-black/15 bg-white px-3.5 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A] hover:bg-[#FAF9F5]"
               >
                 {formatJoinPlatform(event.joinPlatform)}
                 <ArrowUpRight className="h-3 w-3" />
               </a>
             ) : null}
 
-            <button
-              type="button"
-              onClick={onToggleBeaconForm}
-              className="inline-flex h-8 items-center gap-1 rounded-full border border-black/10 px-2.5 text-[11px] font-medium text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
-            >
-              <Radio className="h-3 w-3" />
-              Update
-            </button>
+            {info.isToday && (
+              <button
+                type="button"
+                onClick={onToggleBeaconForm}
+                className="inline-flex h-8 items-center gap-1 rounded-full border border-black/10 px-2.5 text-[11px] font-medium text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+              >
+                <Radio className="h-3 w-3" />
+                Update
+              </button>
+            )}
           </div>
         </div>
       </div>

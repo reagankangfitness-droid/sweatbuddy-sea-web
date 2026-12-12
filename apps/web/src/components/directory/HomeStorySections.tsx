@@ -1,20 +1,33 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, Check, Hand, MapPin, Sparkles } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, MapPin, Sparkles } from 'lucide-react'
+import { formatJoinPlatform } from '@/lib/directory-constants'
 import { formatSgd } from '@/lib/hosted-events'
 import { getActivityShortLabel, getEventTimeInfo, type LiveMapEvent } from '@/lib/live-map'
 import { isPosterCover } from '@/lib/poster-studio'
 import { EventCoverVisual } from '@/components/events/EventCoverVisual'
+
+function appendSweatbuddiesUtm(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    if (!parsed.searchParams.has('utm_source')) {
+      parsed.searchParams.set('utm_source', 'sweatbuddies')
+    }
+    if (!parsed.searchParams.has('utm_medium')) {
+      parsed.searchParams.set('utm_medium', 'home_featured')
+    }
+    return parsed.toString()
+  } catch {
+    return rawUrl
+  }
+}
 
 interface HomeStorySectionsProps {
   featuredEvents: LiveMapEvent[]
   totalEventsCount: number
   totalClubsCount: number
   nowMs: number
-  myPulses: Record<string, { goingSolo: boolean } | boolean>
-  pulseBusyId: string | null
-  onTogglePulse: (eventId: string) => void
   onFocusOnMap: (eventId: string) => void
 }
 
@@ -41,9 +54,6 @@ export function HomeStorySections({
   totalEventsCount,
   totalClubsCount,
   nowMs,
-  myPulses,
-  pulseBusyId,
-  onTogglePulse,
   onFocusOnMap,
 }: HomeStorySectionsProps) {
   const cards = featuredEvents.slice(0, 10)
@@ -129,7 +139,6 @@ export function HomeStorySections({
                 })
                 const isPoster = isPosterCover(ev.coverImage)
                 const totalGoing = ev.confirmedRsvpCount + ev.pulseCount
-                const isMyPulse = Boolean(myPulses[ev.id])
                 const avatarLetters =
                   ev.recentNames.length > 0
                     ? ev.recentNames.slice(0, 4).map((n) => n.trim().charAt(0).toUpperCase() || 'S')
@@ -221,45 +230,35 @@ export function HomeStorySections({
                       <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#0A0A0A]/10 pt-3">
                         <button
                           type="button"
-                          disabled={pulseBusyId === ev.id}
-                          onClick={() => onTogglePulse(ev.id)}
-                          className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors disabled:opacity-50 ${
-                            isMyPulse
-                              ? 'border-emerald-600 bg-emerald-600 text-white'
-                              : 'border-[#0A0A0A]/15 bg-[#FAF9F5] text-[#0A0A0A] hover:border-[#0A0A0A]'
-                          }`}
+                          onClick={() => onFocusOnMap(ev.id)}
+                          className="inline-flex h-8 items-center gap-1 rounded-full px-2 text-xs font-medium text-[#525252] transition-colors hover:bg-[#FAF9F5] hover:text-[#0A0A0A]"
                         >
-                          {isMyPulse ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-                              Going
-                            </>
-                          ) : (
-                            <>
-                              <Hand className="h-3.5 w-3.5" />
-                              I&apos;m going
-                            </>
-                          )}
+                          See on map
                         </button>
 
                         {ev.hostedEventSlug ? (
                           <Link
                             href={`/e/${ev.hostedEventSlug}`}
-                            className="inline-flex h-8 items-center gap-1 rounded-full bg-[#F4EB7A] px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:bg-[#EBE063]"
+                            className="inline-flex h-8 items-center gap-1 rounded-full bg-[#0A0A0A] px-3.5 text-xs font-semibold text-[#F4EB7A] transition-colors hover:bg-[#262626]"
                           >
-                            {ev.isFull ? 'Waitlist' : 'RSVP'}
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          </Link>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onFocusOnMap(ev.id)}
-                            className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[#0A0A0A] transition-colors hover:bg-[#FAF9F5]"
-                          >
-                            See on map
+                            {ev.isFull
+                              ? 'Waitlist'
+                              : ev.priceCents && ev.priceCents > 0
+                                ? `Ticket · ${formatSgd(ev.priceCents)}`
+                                : 'RSVP'}
                             <ArrowRight className="h-3.5 w-3.5" />
-                          </button>
-                        )}
+                          </Link>
+                        ) : ev.externalUrl ? (
+                          <a
+                            href={appendSweatbuddiesUtm(ev.externalUrl)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-8 items-center gap-1 rounded-full border border-[#0A0A0A]/15 bg-white px-3 text-xs font-semibold text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] hover:bg-[#FAF9F5]"
+                          >
+                            {formatJoinPlatform(ev.joinPlatform)}
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                        ) : null}
                       </div>
                     </div>
                   </article>

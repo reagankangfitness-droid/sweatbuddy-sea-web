@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { CalendarDays, Map, Plus, Ticket } from 'lucide-react'
+import { Map, Plus, Ticket } from 'lucide-react'
 
 const HIDDEN_PREFIXES = ['/e/', '/door/', '/host/new', '/admin']
 
@@ -17,7 +17,6 @@ export function MobileBottomNav() {
   }
 
   const isExplore = pathname === '/'
-  const isThisWeek = pathname.startsWith('/this-week')
   const isPasses =
     pathname.startsWith('/me') ||
     pathname.startsWith('/host') ||
@@ -30,7 +29,7 @@ export function MobileBottomNav() {
     >
       <nav
         aria-label="Mobile navigation"
-        className="pointer-events-auto grid w-full max-w-[356px] grid-cols-4 items-center gap-1 rounded-full border border-white/15 bg-[#0A0A0A]/95 p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.48)] backdrop-blur-xl"
+        className="pointer-events-auto grid w-full max-w-[292px] grid-cols-3 items-center gap-1.5 rounded-full border border-white/15 bg-[#0A0A0A]/95 p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.48)] backdrop-blur-xl"
       >
         <Link
           href="/"
@@ -40,16 +39,6 @@ export function MobileBottomNav() {
         >
           <Map className={`h-4 w-4 ${isExplore ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
           <span className={isExplore ? 'font-semibold' : ''}>map</span>
-        </Link>
-
-        <Link
-          href="/this-week"
-          className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-medium lowercase transition-colors ${
-            isThisWeek ? 'bg-white/15 text-[#F4EB7A]' : 'text-white/70 active:text-white'
-          }`}
-        >
-          <CalendarDays className={`h-4 w-4 ${isThisWeek ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
-          <span className={isThisWeek ? 'font-semibold' : ''}>week</span>
         </Link>
 
         <Link

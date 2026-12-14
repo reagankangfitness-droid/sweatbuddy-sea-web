@@ -4,7 +4,11 @@ import { ArrowLeft } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCommunityBySlug } from '@/lib/directory'
 import { getCurrentHost } from '@/lib/host-auth'
-import { DEFAULT_WAIVER_TEXT } from '@/lib/hosted-events'
+import {
+  DEFAULT_WAIVER_TEXT,
+  extractSgDateAndTimes,
+  parseEventGroupBuckets,
+} from '@/lib/hosted-events'
 import { getDefaultCoverForCategory } from '@/lib/sg-spots'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
@@ -21,54 +25,87 @@ export const metadata: Metadata = {
   },
 }
 
+function sgDateString(date: Date): string {
+  return extractSgDateAndTimes(date).date
+}
+
 function getDefaultSgDate(): string {
-  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Singapore',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(tomorrow)
-  const year = parts.find((p) => p.type === 'year')?.value ?? '2026'
-  const month = parts.find((p) => p.type === 'month')?.value ?? '01'
-  const day = parts.find((p) => p.type === 'day')?.value ?? '01'
-  return `${year}-${month}-${day}`
+  return sgDateString(new Date(Date.now() + 24 * 60 * 60 * 1000))
+}
+
+// Same weekday as the previous session, always at least a week later and never in the past.
+function nextSameWeekdayDate(lastStartsAt: Date): string {
+  const earliest = getDefaultSgDate()
+  let cursor = lastStartsAt.getTime() + 7 * 24 * 60 * 60 * 1000
+  for (let i = 0; i < 260 && sgDateString(new Date(cursor)) < earliest; i += 1) {
+    cursor += 7 * 24 * 60 * 60 * 1000
+  }
+  return sgDateString(new Date(cursor))
 }
 
 interface PageProps {
-  searchParams: Promise<{ autopublish?: string; vibe?: string; category?: string; club?: string }>
+  searchParams: Promise<{
+    autopublish?: string
+    vibe?: string
+    category?: string
+    club?: string
+    fresh?: string
+  }>
 }
 
 const VIBE_PRESETS: Record<
   string,
-  { category: string; paceOrLevel?: string; sweatTags: string[]; capacity: string }
+  {
+    category: string
+    title: string
+    startTime: string
+    endTime: string
+    paceOrLevel?: string
+    sweatTags: string[]
+    capacity: string
+  }
 > = {
   run: {
     category: 'running',
+    title: 'Easy social run + coffee',
+    startTime: '07:30',
+    endTime: '09:00',
     paceOrLevel: 'All paces · No-drop',
     sweatTags: ['Coffee after'],
     capacity: '30',
   },
   racquet: {
     category: 'racquet-sports',
+    title: 'Social racquet mixer',
+    startTime: '19:00',
+    endTime: '21:00',
     paceOrLevel: 'Beginner – Intermediate',
     sweatTags: ['Rackets provided'],
     capacity: '12',
   },
   pilates: {
     category: 'pilates',
+    title: 'Sunrise mat Pilates',
+    startTime: '08:00',
+    endTime: '09:00',
     paceOrLevel: 'All levels',
     sweatTags: ['BYO mat'],
     capacity: '20',
   },
   plunge: {
     category: 'social-fitness',
+    title: 'Cold plunge & sauna social',
+    startTime: '07:00',
+    endTime: '08:30',
     paceOrLevel: 'All levels',
     sweatTags: ['Cold plunge', 'Water refill'],
     capacity: '16',
   },
   sweat: {
     category: 'social-fitness',
+    title: 'Saturday social sweat',
+    startTime: '08:00',
+    endTime: '09:30',
     paceOrLevel: 'All levels',
     sweatTags: ['Coffee after'],
     capacity: '25',
@@ -91,9 +128,22 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
 
   const linkedClub = query.club ? await getCommunityBySlug(query.club).catch(() => null) : null
   const preset = query.vibe ? VIBE_PRESETS[query.vibe.toLowerCase()] : undefined
-  const initialCategory = linkedClub?.category || preset?.category || query.category || 'running'
+
+  // Returning hosts start from their most recent session unless they chose a template or club.
+  const lastEvent =
+    host && !preset && !linkedClub && query.fresh !== '1'
+      ? await prisma.hostedEvent
+          .findFirst({ where: { hostId: host.id }, orderBy: { startsAt: 'desc' } })
+          .catch(() => null)
+      : null
+
+  const initialCategory =
+    lastEvent?.category || linkedClub?.category || preset?.category || query.category || 'running'
   const initialCover =
-    linkedClub?.coverImage || getDefaultCoverForCategory(initialCategory)
+    lastEvent?.coverImage ||
+    linkedClub?.coverImage ||
+    getDefaultCoverForCategory(initialCategory)
+  const lastTimes = lastEvent ? extractSgDateAndTimes(lastEvent.startsAt, lastEvent.endsAt) : null
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
@@ -143,27 +193,40 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
           host={host}
           communities={communities}
           autoPublish={query.autopublish === '1'}
+          freshStart={query.fresh === '1'}
+          prefillFrom={lastEvent ? { title: lastEvent.title } : undefined}
           initialValues={{
-            title: '',
-            description: '',
+            title: lastEvent?.title ?? preset?.title ?? '',
+            description: lastEvent?.description ?? '',
             category: initialCategory,
-            communitySlug: linkedClub?.slug ?? '',
-            date: getDefaultSgDate(),
-            startTime: '07:30',
-            endTime: '09:00',
-            locationName: linkedClub ? linkedClub.meetingPoint || linkedClub.usualArea : '',
-            locationUrl: '',
-            latitude: linkedClub ? linkedClub.latitude : null,
-            longitude: linkedClub ? linkedClub.longitude : null,
+            communitySlug: lastEvent?.communitySlug ?? linkedClub?.slug ?? '',
+            date: lastEvent ? nextSameWeekdayDate(lastEvent.startsAt) : getDefaultSgDate(),
+            startTime: lastTimes?.startTime ?? preset?.startTime ?? '07:30',
+            endTime: lastTimes?.endTime ?? preset?.endTime ?? '09:00',
+            locationName:
+              lastEvent?.locationName ??
+              (linkedClub ? linkedClub.meetingPoint || linkedClub.usualArea : ''),
+            locationUrl: lastEvent?.locationUrl ?? '',
+            routeUrl: lastEvent?.routeUrl ?? '',
+            latitude: lastEvent ? lastEvent.latitude : linkedClub ? linkedClub.latitude : null,
+            longitude: lastEvent ? lastEvent.longitude : linkedClub ? linkedClub.longitude : null,
             coverImage: initialCover,
-            listedOnMap: true,
-            sweatTags: preset?.sweatTags ?? [],
-            paceOrLevel: linkedClub?.paceOrLevel || preset?.paceOrLevel || '',
-            wetWeatherPlan: '',
-            soloFriendly: linkedClub ? linkedClub.soloFriendly : true,
-            capacity: preset?.capacity ?? '25',
-            priceDollars: '0',
-            waiverText: DEFAULT_WAIVER_TEXT,
+            listedOnMap: lastEvent?.listedOnMap ?? true,
+            sweatTags: lastEvent?.sweatTags ?? preset?.sweatTags ?? [],
+            paceOrLevel: lastEvent?.paceOrLevel ?? linkedClub?.paceOrLevel ?? preset?.paceOrLevel ?? '',
+            wetWeatherPlan: lastEvent?.wetWeatherPlan ?? '',
+            soloFriendly: lastEvent?.soloFriendly ?? linkedClub?.soloFriendly ?? true,
+            requireEmergencyContact: lastEvent?.requireEmergencyContact ?? false,
+            cancelCutoffHours: lastEvent?.cancelCutoffHours ?? null,
+            groupBuckets: lastEvent ? parseEventGroupBuckets(lastEvent.groupBuckets) : [],
+            capacity: lastEvent
+              ? lastEvent.capacity === null
+                ? ''
+                : String(lastEvent.capacity)
+              : (preset?.capacity ?? '25'),
+            priceDollars:
+              lastEvent && lastEvent.priceCents > 0 ? String(lastEvent.priceCents / 100) : '0',
+            waiverText: lastEvent?.waiverText ?? DEFAULT_WAIVER_TEXT,
           }}
         />
       </main>

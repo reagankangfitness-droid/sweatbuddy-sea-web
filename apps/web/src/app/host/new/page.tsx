@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
+import { getCommunityBySlug } from '@/lib/directory'
 import { getCurrentHost } from '@/lib/host-auth'
 import { DEFAULT_WAIVER_TEXT } from '@/lib/hosted-events'
 import { getDefaultCoverForCategory } from '@/lib/sg-spots'
@@ -12,9 +13,12 @@ import { LumaEventComposer } from '@/components/host/LumaEventComposer'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Create Session — SweatBuddies Host',
+  title: 'Create Session',
   description:
     'Design and publish a fitness session with 1-tap waivers, instant checkout, and automatic Live Map listing.',
+  alternates: {
+    canonical: '/host/new',
+  },
 }
 
 function getDefaultSgDate(): string {
@@ -32,7 +36,7 @@ function getDefaultSgDate(): string {
 }
 
 interface PageProps {
-  searchParams: Promise<{ autopublish?: string; vibe?: string; category?: string }>
+  searchParams: Promise<{ autopublish?: string; vibe?: string; category?: string; club?: string }>
 }
 
 const VIBE_PRESETS: Record<
@@ -85,8 +89,11 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
       .catch(() => []),
   ])
 
+  const linkedClub = query.club ? await getCommunityBySlug(query.club).catch(() => null) : null
   const preset = query.vibe ? VIBE_PRESETS[query.vibe.toLowerCase()] : undefined
-  const initialCategory = preset?.category || query.category || 'running'
+  const initialCategory = linkedClub?.category || preset?.category || query.category || 'running'
+  const initialCover =
+    linkedClub?.coverImage || getDefaultCoverForCategory(initialCategory)
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
@@ -113,6 +120,24 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
           )}
         </div>
 
+        {linkedClub && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-black/10 bg-[#0A0A0A] px-4 py-3 text-xs text-white">
+            <p>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#F4EB7A]">
+                Club pre-fill ·{' '}
+              </span>
+              Hosting for <span className="font-semibold">{linkedClub.name}</span> — your area,
+              category &amp; live map pin are ready.
+            </p>
+            <Link
+              href={`/communities/${linkedClub.slug}`}
+              className="text-[11px] font-semibold text-[#F4EB7A] underline underline-offset-4 hover:opacity-80"
+            >
+              View club page
+            </Link>
+          </div>
+        )}
+
         <LumaEventComposer
           mode="create"
           host={host}
@@ -122,20 +147,20 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
             title: '',
             description: '',
             category: initialCategory,
-            communitySlug: '',
+            communitySlug: linkedClub?.slug ?? '',
             date: getDefaultSgDate(),
             startTime: '07:30',
             endTime: '09:00',
-            locationName: '',
+            locationName: linkedClub ? linkedClub.meetingPoint || linkedClub.usualArea : '',
             locationUrl: '',
-            latitude: null,
-            longitude: null,
-            coverImage: getDefaultCoverForCategory(initialCategory),
+            latitude: linkedClub ? linkedClub.latitude : null,
+            longitude: linkedClub ? linkedClub.longitude : null,
+            coverImage: initialCover,
             listedOnMap: true,
             sweatTags: preset?.sweatTags ?? [],
-            paceOrLevel: preset?.paceOrLevel ?? '',
+            paceOrLevel: linkedClub?.paceOrLevel || preset?.paceOrLevel || '',
             wetWeatherPlan: '',
-            soloFriendly: true,
+            soloFriendly: linkedClub ? linkedClub.soloFriendly : true,
             capacity: preset?.capacity ?? '25',
             priceDollars: '0',
             waiverText: DEFAULT_WAIVER_TEXT,

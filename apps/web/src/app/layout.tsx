@@ -27,10 +27,14 @@ const SITE_DESCRIPTION =
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
+  alternates: {
+    canonical: '/',
+  },
   title: {
     default: SITE_TITLE,
     template: '%s — SweatBuddies',
   },
+  applicationName: 'SweatBuddies',
   description: SITE_DESCRIPTION,
   keywords: [
     'fitness communities',

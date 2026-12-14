@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { revalidatePath } from 'next/cache'
+import { prisma } from '@/lib/prisma'
+import { getCommunityBySlug } from '@/lib/directory'
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid request payload.' }, { status: 400 })
+    }
+
+    const communitySlug =
+      typeof body.communitySlug === 'string' ? body.communitySlug.trim().slice(0, 160) : ''
+    const organizerContact =
+      typeof body.organizerContact === 'string' ? body.organizerContact.trim().slice(0, 200) : ''
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : ''
+
+    if (!communitySlug) {
+      return NextResponse.json({ error: 'Community slug is required.' }, { status: 400 })
+    }
+    if (organizerContact.length < 3) {
+      return NextResponse.json(
+        { error: 'Enter your email or @handle to confirm this schedule.' },
+        { status: 400 },
+      )
+    }
+
+    const community = await getCommunityBySlug(communitySlug)
+    if (!community) {
+      return NextResponse.json({ error: 'Community not found.' }, { status: 404 })
+    }
+
+    const now = new Date()
+
+    await Promise.all([
+      prisma.directorySession.updateMany({
+        where: {
+          communitySlug: community.slug,
+          status: 'LIVE',
+        },
+        data: { confirmedAt: now },
+      }),
+      prisma.community.updateMany({
+        where: { slug: community.slug },
+        data: { lastVerifiedAt: now },
+      }),
+      prisma.directoryReport.create({
+        data: {
+          communitySlug: community.slug,
+          communityName: community.name,
+          issueType: 'schedule_confirmed',
+          details: [
+            `Confirmed by: ${organizerContact}`,
+            note ? `Update note: ${note}` : 'Organizer confirmed weekly schedule is current.',
+          ].join('\n'),
+          reporterEmail: organizerContact.includes('@') && organizerContact.includes('.')
+            ? organizerContact
+            : null,
+          status: note ? 'OPEN' : 'RESOLVED',
+        },
+      }),
+    ])
+
+    revalidatePath('/this-week')
+    revalidatePath('/map')
+    revalidatePath(`/communities/${community.slug}`)
+
+    return NextResponse.json({
+      ok: true,
+      confirmedAt: now.toISOString(),
+    })
+  } catch (error) {
+    console.error('[api/directory/confirm-schedule] error:', error)
+    return NextResponse.json({ error: 'Unable to confirm schedule right now.' }, { status: 500 })
+  }
+}

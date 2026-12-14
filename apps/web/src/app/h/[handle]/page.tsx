@@ -22,6 +22,7 @@ import {
   VerifiedHostBadge,
 } from '@/components/trust/VerifiedHostBadge'
 import { SafetyReportButton } from '@/components/trust/SafetyReportButton'
+import { JsonLd } from '@/components/seo/JsonLd'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,10 +56,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!host) return { title: 'Host not found' }
   const displayName = host.clubName || host.name || `@${host.handle}`
   return {
-    title: `${displayName} — SweatBuddies`,
+    title: displayName,
     description:
       host.bio ||
       `Upcoming fitness sessions hosted by ${displayName}. 1-tap RSVP, liability waivers, and QR passes on SweatBuddies.`,
+    alternates: {
+      canonical: `/h/${host.handle}`,
+    },
   }
 }
 
@@ -79,8 +83,27 @@ export default async function PublicHostCalendarPage({ params }: PageProps) {
   const initials = displayName.trim().slice(0, 2).toUpperCase() || 'SB'
   const hostTrust = await getHostTrustSummary(host.id).catch(() => null)
 
+  const hostJsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: displayName,
+    url: `https://www.sweatbuddies.co/h/${host.handle}`,
+    ...(host.bio ? { description: host.bio } : {}),
+    ...(host.instagram || host.stravaUrl
+      ? {
+          sameAs: [
+            ...(host.instagram
+              ? [`https://www.instagram.com/${host.instagram.replace(/^@/, '')}/`]
+              : []),
+            ...(host.stravaUrl ? [host.stravaUrl] : []),
+          ],
+        }
+      : {}),
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
+      <JsonLd data={hostJsonLd} />
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-24 pt-7 sm:px-6 lg:px-8 lg:pt-12">

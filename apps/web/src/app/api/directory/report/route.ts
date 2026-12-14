@@ -7,6 +7,8 @@ const ALLOWED_ISSUES = new Set([
   'inactive_club',
   'pricing_changed',
   'organizer_update',
+  'claim_club',
+  'schedule_confirmed',
   'other',
   'outdated',
 ])

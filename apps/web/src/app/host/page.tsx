@@ -14,9 +14,12 @@ import { DuplicateEventButton } from '@/components/host/DuplicateEventButton'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Host Workspace — SweatBuddies',
+  title: 'Host Workspace',
   description:
     'Create standalone RSVP & ticketing links for independent fitness communities with 1-tap liability waivers, instant checkout, and door check-in rosters.',
+  alternates: {
+    canonical: '/host',
+  },
 }
 
 interface PageProps {

@@ -5,9 +5,12 @@ import { LiveRadarHome } from '@/components/directory/LiveRadarHome'
 export const revalidate = 30
 
 export const metadata: Metadata = {
-  title: 'Live Map — SweatBuddies',
+  title: 'Live Map',
   description:
     'Explore today’s live runs, padel mixers, outdoor Pilates, and social fitness sessions on the interactive SweatBuddies map.',
+  alternates: {
+    canonical: '/map',
+  },
 }
 
 interface MapSearchParams {

@@ -32,6 +32,7 @@ import {
   VerifiedHostBadge,
 } from '@/components/trust/VerifiedHostBadge'
 import { SafetyReportButton } from '@/components/trust/SafetyReportButton'
+import { JsonLd } from '@/components/seo/JsonLd'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,6 +53,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
+    alternates: {
+      canonical: `/e/${event.slug}`,
+    },
     openGraph: {
       title,
       description,
@@ -145,8 +149,55 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
         })()
       : null
 
+  const eventUrl = `${getAppBaseUrl()}/e/${event.slug}`
+  const eventJsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'SportsEvent',
+    name: event.title,
+    description:
+      event.description ||
+      `${dateLabel}, ${timeLabel} at ${event.locationName}. RSVP on SweatBuddies.`,
+    startDate: event.startsAt,
+    ...(event.endsAt ? { endDate: event.endsAt } : {}),
+    eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    eventStatus:
+      event.status === 'CANCELLED'
+        ? 'https://schema.org/EventCancelled'
+        : 'https://schema.org/EventScheduled',
+    url: eventUrl,
+    image: [`${getAppBaseUrl()}/api/events/${event.slug}/og`],
+    location: {
+      '@type': 'Place',
+      name: event.locationName,
+      ...(event.latitude !== null && event.longitude !== null
+        ? {
+            geo: {
+              '@type': 'GeoCoordinates',
+              latitude: event.latitude,
+              longitude: event.longitude,
+            },
+          }
+        : {}),
+    },
+    organizer: {
+      '@type': 'Organization',
+      name: event.hostName || 'SweatBuddies Host',
+      ...(event.hostHandle ? { url: `${getAppBaseUrl()}/h/${event.hostHandle}` } : {}),
+    },
+    offers: {
+      '@type': 'Offer',
+      url: eventUrl,
+      price: (event.priceCents / 100).toFixed(2),
+      priceCurrency: (event.currency || 'SGD').toUpperCase(),
+      availability: event.isFull
+        ? 'https://schema.org/SoldOut'
+        : 'https://schema.org/InStock',
+    },
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
+      <JsonLd data={eventJsonLd} />
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-10">

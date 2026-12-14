@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   title: 'This Week',
   description:
     'Free and social run clubs, racquet socials, and outdoor workouts happening over the next 7 days.',
+  alternates: {
+    canonical: '/this-week',
+  },
 }
 
 const DAY_LABELS: Record<string, string> = {
@@ -64,11 +67,19 @@ export default async function ThisWeekPage({
     }),
   }))
   const total = days.reduce((n, d) => n + d.sessions.length, 0)
+  const nativeHostCount = days.reduce(
+    (n, d) => n + d.sessions.filter((s) => Boolean(s.hostedEventSlug)).length,
+    0,
+  )
   const rotating = ROTATING_CLUBS.filter((r) => {
     const club = bySlug.get(r.slug)
     return club && (!activeCategory || club.category === activeCategory)
   })
-  const confirmedOn = oldestConfirmation(scheduleRows) ?? SEED_CONFIRMED_ON
+  const latestConfirmedOn = scheduleRows
+    .map((r) => r.confirmedAt)
+    .filter((value): value is string | Date => Boolean(value))
+    .map((value) => new Date(value).getTime())
+    .reduce((max, ts) => (ts > max ? ts : max), new Date(oldestConfirmation(scheduleRows) ?? SEED_CONFIRMED_ON).getTime())
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
@@ -109,12 +120,26 @@ export default async function ThisWeekPage({
           ))}
         </div>
 
-        <div className="mt-5 flex gap-2.5 rounded-2xl border border-black/10 bg-[#F6F6F5] p-4 text-sm leading-6 text-[#404040]">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0A0A0A]" />
-          <p>
-            Schedules last confirmed {new Date(confirmedOn).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}. Clubs
-            sometimes cancel for races, rain or holidays, so check the club&apos;s channel before heading out.
-          </p>
+        <div className="mt-5 flex flex-col gap-2.5 rounded-2xl border border-black/10 bg-[#F6F6F5] p-4 text-sm leading-6 text-[#404040] sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-2.5">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0A0A0A]" />
+            <p>
+              <span className="font-semibold text-[#0A0A0A]">Live schedule</span>
+              {nativeHostCount > 0 ? ` · ${nativeHostCount} host-verified` : ''} · updated{' '}
+              {new Date(latestConfirmedOn).toLocaleDateString('en-SG', {
+                day: 'numeric',
+                month: 'short',
+              })}
+              . Community-listed times can shift for weather or holidays.
+            </p>
+          </div>
+          <Link
+            href="/host/new"
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#0A0A0A] underline underline-offset-4 hover:opacity-75"
+          >
+            Organize a club? Publish live
+            <ArrowRight className="h-3 w-3" />
+          </Link>
         </div>
 
         <div className="mt-8 space-y-10">

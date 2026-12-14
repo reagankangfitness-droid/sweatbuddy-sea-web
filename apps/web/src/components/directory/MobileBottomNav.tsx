@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Map, Plus, Ticket } from 'lucide-react'
 
-const HIDDEN_PREFIXES = ['/e/', '/door/', '/host/new', '/admin']
+const HIDDEN_PREFIXES = ['/e/', '/door/', '/host/new', '/admin', '/communities/']
 
 export function MobileBottomNav() {
   const pathname = usePathname()

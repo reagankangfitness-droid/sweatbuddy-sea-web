@@ -5,7 +5,9 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
+  Calendar,
   CheckCircle2,
   Clock,
   DollarSign,
@@ -13,6 +15,8 @@ import {
   MapPin,
   Users,
 } from 'lucide-react'
+import { prisma } from '@/lib/prisma'
+import { formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
 import {
   formatVerifiedFullDate,
   getCommunityBySlug,
@@ -27,6 +31,8 @@ import {
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { CommunityCard } from '@/components/directory/CommunityCard'
+import { ClubOrganizerPanel } from '@/components/directory/ClubOrganizerPanel'
+import { JsonLd } from '@/components/seo/JsonLd'
 import {
   DetailSaveButton,
   MobileDetailStickyBar,
@@ -48,6 +54,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: `${community.name} — ${getCategoryLabel(community.category)}`,
     description: `${community.usualSchedule} · ${community.meetingPoint || community.usualArea}. ${community.description}`,
+    alternates: {
+      canonical: `/communities/${community.slug}`,
+    },
   }
 }
 
@@ -60,7 +69,52 @@ export default async function CommunityDetailPage({ params }: PageProps) {
   }
   const imageCredit = getImageCredit(community.slug)
 
-  const similar = await getSimilarCommunities(community, 3)
+  const now = new Date()
+  const upcomingCutoff = new Date(now.getTime() - 2 * 60 * 60 * 1000)
+  const [similar, upcomingNativeEvents, latestConfirmedSession] = await Promise.all([
+    getSimilarCommunities(community, 3),
+    prisma.hostedEvent
+      .findMany({
+        where: {
+          communitySlug: community.slug,
+          status: 'PUBLISHED',
+          startsAt: { gte: upcomingCutoff },
+        },
+        orderBy: { startsAt: 'asc' },
+        take: 6,
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          startsAt: true,
+          endsAt: true,
+          locationName: true,
+          priceCents: true,
+          capacity: true,
+        },
+      })
+      .catch(() => []),
+    prisma.directorySession
+      .findFirst({
+        where: {
+          communitySlug: community.slug,
+          status: 'LIVE',
+          confirmedAt: { not: null },
+        },
+        orderBy: { confirmedAt: 'desc' },
+        select: { confirmedAt: true },
+      })
+      .catch(() => null),
+  ])
+
+  const freshestConfirmedIso = (() => {
+    const candidates = [
+      community.lastVerifiedAt,
+      latestConfirmedSession?.confirmedAt?.toISOString() ?? null,
+    ].filter((value): value is string => Boolean(value))
+    if (candidates.length === 0) return null
+    return candidates.sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0]
+  })()
 
   const secondaryLinks = [
     community.websiteUrl
@@ -86,19 +140,40 @@ export default async function CommunityDetailPage({ params }: PageProps) {
       Boolean(item) && item!.href !== community.primaryJoinUrl,
   )
 
+  const sameAsLinks = [
+    community.websiteUrl,
+    community.instagramHandle
+      ? `https://www.instagram.com/${community.instagramHandle.replace(/^@/, '')}/`
+      : null,
+    community.stravaUrl,
+    community.telegramUrl,
+  ].filter((value): value is string => Boolean(value))
+
+  const clubJsonLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': 'SportsOrganization',
+    name: community.name,
+    description: community.description,
+    url: `https://www.sweatbuddies.co/communities/${community.slug}`,
+    sport: getCategoryLabel(community.category),
+    areaServed: community.usualArea,
+    ...(sameAsLinks.length > 0 ? { sameAs: sameAsLinks } : {}),
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-white pb-24 text-[#0A0A0A] lg:pb-0">
+      <JsonLd data={clubJsonLd} />
       <SiteHeader />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
         {/* Breadcrumb / Back */}
         <div className="mb-5 flex items-center justify-between gap-4">
           <Link
-            href="/"
+            href="/map?view=clubs"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
           >
             <ArrowLeft className="h-4 w-4" />
-            All communities
+            All clubs
           </Link>
 
           <span className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">
@@ -156,6 +231,53 @@ export default async function CommunityDetailPage({ params }: PageProps) {
             </h1>
 
             <p className="mt-4 text-base leading-7 text-[#404040]">{community.description}</p>
+
+            {/* Native Upcoming RSVP / Ticket Sessions (when host publishes on SweatBuddies) */}
+            {upcomingNativeEvents.length > 0 && (
+              <section className="mt-8 rounded-2xl border border-black/10 bg-[#FAF9F6] p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0A0A0A]">
+                    <Calendar className="h-3.5 w-3.5" />
+                    Upcoming RSVP sessions on SweatBuddies
+                  </h2>
+                  <span className="rounded-full bg-[#F4EB7A] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0A0A0A]">
+                    Instant pass
+                  </span>
+                </div>
+                <ul className="mt-3.5 divide-y divide-black/10">
+                  {upcomingNativeEvents.map((ev) => {
+                    const { dateLabel, timeLabel } = formatSgEventDateTime(ev.startsAt, ev.endsAt)
+                    return (
+                      <li
+                        key={ev.id}
+                        className="flex flex-col gap-3 py-3.5 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <Link
+                            href={`/e/${ev.slug}`}
+                            className="text-sm font-semibold text-[#0A0A0A] hover:underline"
+                          >
+                            {ev.title}
+                          </Link>
+                          <p className="mt-0.5 text-xs text-[#525252]">
+                            {dateLabel} · {timeLabel} · {ev.locationName}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/e/${ev.slug}`}
+                          className="inline-flex h-9 w-fit shrink-0 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-[#F4EB7A] transition-opacity hover:opacity-85"
+                        >
+                          <span>
+                            {ev.priceCents > 0 ? `Ticket · ${formatSgd(ev.priceCents)}` : 'RSVP'}
+                          </span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )}
 
             {/* Structured Decision-Ready Facts */}
             <section className="mt-8">
@@ -226,12 +348,12 @@ export default async function CommunityDetailPage({ params }: PageProps) {
               <div className="flex items-start gap-2 text-xs text-[#525252]">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0A0A0A]" />
                 <p>
-                  Verified from{' '}
+                  {upcomingNativeEvents.length > 0 ? 'Host-active' : 'Last confirmed'} on{' '}
                   <span className="font-medium text-[#0A0A0A]">
-                    {community.sourceLabel.toLowerCase()}
+                    {formatVerifiedFullDate(freshestConfirmedIso)}
                   </span>{' '}
-                  on {formatVerifiedFullDate(community.lastVerifiedAt)}. Schedules can shift—check
-                  the official link before heading down.
+                  ({community.sourceLabel.toLowerCase()}). Schedules can shift—check before heading
+                  down.
                 </p>
               </div>
               <div className="shrink-0">
@@ -289,23 +411,15 @@ export default async function CommunityDetailPage({ params }: PageProps) {
                 </div>
               )}
 
-              <div className="mt-6 border-t border-black/10 pt-4 text-xs text-[#737373]">
-                Run this community?{' '}
-                <Link
-                  href="/host"
-                  className="font-semibold text-[#0A0A0A] underline underline-offset-4"
-                >
-                  Host an RSVP session
-                </Link>
-              </div>
+              <ClubOrganizerPanel slug={community.slug} name={community.name} variant="sidebar" />
             </div>
           </aside>
         </div>
 
-        {/* Mobile Secondary Links + Organizer Update */}
-        <div className="mt-8 rounded-2xl border border-black/10 bg-[#F6F6F5] p-5 lg:hidden">
+        {/* Mobile Secondary Links + Organizer Claim & Freshness */}
+        <div className="mt-8 space-y-4 lg:hidden">
           {secondaryLinks.length > 0 && (
-            <div className="mb-4">
+            <div className="rounded-2xl border border-black/10 bg-[#F6F6F5] p-5">
               <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
                 Official links
               </p>
@@ -325,15 +439,7 @@ export default async function CommunityDetailPage({ params }: PageProps) {
               </div>
             </div>
           )}
-          <p className="text-xs text-[#525252]">
-            Run this community?{' '}
-            <Link
-              href="/host"
-              className="font-semibold text-[#0A0A0A] underline underline-offset-4"
-            >
-              Host an RSVP session
-            </Link>
-          </p>
+          <ClubOrganizerPanel slug={community.slug} name={community.name} variant="inline" />
         </div>
 
         {/* Similar communities */}
@@ -349,7 +455,7 @@ export default async function CommunityDetailPage({ params }: PageProps) {
                 </p>
               </div>
               <Link
-                href={`/?category=${community.category}`}
+                href={`/map?view=clubs&category=${community.category}`}
                 className="text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
               >
                 View all

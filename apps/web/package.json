@@ -31,8 +31,8 @@
     "clean": "rm -rf .next .turbo node_modules",
     "db:migrate:deploy": "prisma migrate deploy",
     "ensure:clean": "node -e \"const cp=require('node:child_process'); const status=cp.execSync('git status --porcelain',{encoding:'utf8'}); if (status.trim()) { console.error('Refusing to deploy: git working tree has uncommitted changes. Commit or stash first.'); process.exit(1); }\"",
-    "deploy": "npm run ensure:clean && vercel link --yes --scope reagankangfitness-droids-projects --project web && git push && npm run db:migrate:deploy && vercel --prod",
-    "deploy:prod": "npm run ensure:clean && vercel link --yes --scope reagankangfitness-droids-projects --project web && npm run db:migrate:deploy && vercel --prod",
+    "deploy": "npm run ensure:clean && vercel link --yes --scope reagankangfitness-droids-projects --project sweatbuddy && git push && npm run db:migrate:deploy && vercel --prod",
+    "deploy:prod": "npm run ensure:clean && vercel link --yes --scope reagankangfitness-droids-projects --project sweatbuddy && npm run db:migrate:deploy && vercel --prod",
     "deploy:alias:prod": "vercel alias set \"$VERCEL_DEPLOYMENT_URL\" www.sweatbuddies.co && vercel alias set \"$VERCEL_DEPLOYMENT_URL\" sweatbuddies.co && vercel alias set \"$VERCEL_DEPLOYMENT_URL\" sweatbuddy.vercel.app"
   },
   "dependencies": {
@@ -100,7 +100,7 @@
     "vitest": "^4.0.9"
   },
   "engines": {
-    "node": "^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0"
+    "node": "24.x"
   },
   "overrides": {
     "@effect/platform": "0.97.2",

@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
+  BadgeCheck,
   CalendarDays,
   ChevronDown,
   ChevronUp,
@@ -361,6 +362,16 @@ export function LiveRadarHome({
 
     return list
   }, [eventsState, category, scrubberDate, timeFilter, activeBounds, query, nowMs, userLocation])
+
+  // Feed order: sessions bookable on SweatBuddies first, external listings after, each group
+  // keeping the order above. The map itself still shows every pin.
+  const feedEvents = useMemo(
+    () => [
+      ...filteredEvents.filter((ev) => ev.hostedEventSlug),
+      ...filteredEvents.filter((ev) => !ev.hostedEventSlug),
+    ],
+    [filteredEvents],
+  )
 
   // Filtered clubs (for 'All clubs' mode)
   const filteredClubs = useMemo(() => {
@@ -1868,8 +1879,12 @@ export function LiveRadarHome({
             {mode === 'live' ? (
               filteredEvents.length > 0 ? (
                 <div className="space-y-2.5">
-                  {filteredEvents.map((ev) => {
+                  {feedEvents.map((ev, feedIndex) => {
                     const info = getEventTimeInfo(ev.startsAtIso, nowMs)
+                    const isNative = Boolean(ev.hostedEventSlug)
+                    const startsGroup =
+                      feedIndex === 0 ||
+                      isNative !== Boolean(feedEvents[feedIndex - 1].hostedEventSlug)
                     const active = selectedId === ev.id
                     const dist = distanceFor(ev.latitude, ev.longitude)
                     const totalGoing = ev.confirmedRsvpCount + ev.pulseCount
@@ -1879,15 +1894,18 @@ export function LiveRadarHome({
                       : null
 
                     return (
+                      <Fragment key={ev.id}>
+                      {startsGroup && <FeedGroupHeading native={isNative} first={feedIndex === 0} />}
                       <div
-                        key={ev.id}
                         onMouseEnter={() => setHoveredId(ev.id)}
                         onMouseLeave={() => setHoveredId(null)}
                         onClick={() => setSelectedId(ev.id)}
                         className={`group cursor-pointer rounded-2xl border p-3.5 transition-all ${
                           active
                             ? 'border-[#0A0A0A] bg-[#F6F6F5] shadow-sm'
-                            : 'border-black/10 bg-white hover:border-black/30 hover:bg-[#FAF9F7]'
+                            : isNative
+                              ? 'border-[#0A0A0A]/40 bg-white shadow-sm hover:border-[#0A0A0A]'
+                              : 'border-dashed border-black/15 bg-transparent hover:border-black/30 hover:bg-white'
                         }`}
                       >
                         <div className="flex gap-3">
@@ -1923,6 +1941,7 @@ export function LiveRadarHome({
                               <span className="font-mono text-[10px] uppercase text-[#737373]">
                                 · {getCategoryLabel(ev.category)}
                               </span>
+                              <SourceBadge native={isNative} />
                             </div>
 
                             <h2 className="mt-1 truncate text-sm font-semibold text-[#0A0A0A]">
@@ -2065,7 +2084,7 @@ export function LiveRadarHome({
                               </span>
                             ) : (
                               <span className="truncate text-[11px] text-[#737373]">
-                                Official club link
+                                Books on the club&rsquo;s own page
                               </span>
                             )}
                           </div>
@@ -2099,6 +2118,7 @@ export function LiveRadarHome({
                           </div>
                         </div>
                       </div>
+                      </Fragment>
                     )
                   })}
                 </div>
@@ -2306,6 +2326,35 @@ function QuickChip({
   )
 }
 
+/** Marks a session as bookable on SweatBuddies, or as a listing that books elsewhere. */
+function SourceBadge({ native }: { native: boolean }) {
+  return native ? (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F4EB7A] px-2 py-0.5 text-[10px] font-semibold text-[#0A0A0A]">
+      <BadgeCheck className="h-3 w-3" />
+      Verified
+    </span>
+  ) : (
+    <span className="inline-flex shrink-0 items-center rounded-full border border-black/15 px-2 py-0.5 text-[10px] font-medium text-[#737373]">
+      External listing
+    </span>
+  )
+}
+
+function FeedGroupHeading({ native, first }: { native: boolean; first: boolean }) {
+  return (
+    <div className={`px-1 ${first ? '' : 'pt-3'}`}>
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0A0A0A]">
+        {native ? 'Book on SweatBuddies' : 'Also on · discovery only'}
+      </p>
+      <p className="mt-0.5 text-[11px] text-[#737373]">
+        {native
+          ? 'Verified hosts. 1-tap QR pass and a live count of who is going.'
+          : 'Found on clubs’ own pages. Booking happens there, not here.'}
+      </p>
+    </div>
+  )
+}
+
 function SelectedLiveEventCard({
   event,
   nowMs,
@@ -2368,7 +2417,10 @@ function SelectedLiveEventCard({
           </div>
 
           <p className="mt-1 truncate text-sm font-semibold text-[#0A0A0A]">{event.title}</p>
-          <p className="truncate text-xs text-[#525252]">{event.clubName}</p>
+          <p className="flex items-center gap-1.5 text-xs text-[#525252]">
+            <span className="truncate">{event.clubName}</span>
+            <SourceBadge native={Boolean(event.hostedEventSlug)} />
+          </p>
           <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-[#737373]">
             <MapPin className="h-3 w-3 shrink-0" />
             <span className="truncate">{event.place}</span>

@@ -8,6 +8,7 @@ import { lumaCalendarFromUrl, parseLuma } from '../ingest/sources/luma'
 import { meetupGroupFromUrl, parseMeetup } from '../ingest/sources/meetup'
 import { sgDateTime } from '../ingest/sources/shared'
 import { parseTesseraEvent, tesseraEventUrls } from '../ingest/sources/tessera'
+import { topicVerdict } from '../ingest/topic-filter'
 
 // Fixtures are trimmed copies of real public pages, saved Dec 2026.
 const fixture = (name: string) => fs.readFileSync(path.resolve(__dirname, 'fixtures', name), 'utf8')
@@ -95,6 +96,16 @@ describe('platform readers', () => {
     expect(lumaCalendarFromUrl('https://luma.com/user/thesocialbellas')).toBeNull()
     expect(lumaCalendarFromUrl('https://www.instagram.com/x/')).toBeNull()
   })
+
+  it('never treats a Luma city page as one community\'s calendar', () => {
+    expect(lumaCalendarFromUrl('https://lu.ma/singapore')).toBeNull()
+    expect(lumaCalendarFromUrl('https://luma.com/singapore')).toBeNull()
+    expect(lumaCalendarFromUrl('https://luma.com/discover')).toBeNull()
+    const index = indexCommunities([
+      { slug: 'reset-pilates-community', name: 'Reset Pilates Community', category: 'pilates', links: ['https://lu.ma/singapore'] },
+    ])
+    expect(index.byHostKey.size).toBe(0)
+  })
 })
 
 describe('category and community matching', () => {
@@ -127,6 +138,54 @@ describe('category and community matching', () => {
     expect(matchCommunity(index, { hostKey: null, hostName: null, title: 'Founders Running Club :: Singapore' })?.slug).toBe('founders-running-club-singapore')
     expect(matchCommunity(index, { hostKey: null, hostName: 'Run, mingle, drinks!', title: 'Social Run' })).toBeNull()
     expect(matchCommunity(index, { hostKey: null, hostName: 'Chill Vibes Collective', title: 'Chill run' })).toBeNull()
+  })
+})
+
+describe('topic filter', () => {
+  it('passes titles that plainly name a fitness session', () => {
+    for (const title of [
+      'hot girl jog @ marina bay',
+      'Pilates in the Park',
+      'Tue 7pm FitFam bootcamp @ SportsHub',
+      'Founders Running Club :: Singapore',
+      'Sunday Late Afternoon Pickleball Class near Lavender',
+      'The Good Mile by RDFD - A bakery run for good',
+      'Santa Smash Padel Tournament',
+    ]) {
+      expect(topicVerdict(title), title).toBe('fitness')
+    }
+  })
+
+  it('rejects tech talks, hackathons, book events and workshops', () => {
+    for (const title of [
+      "Don't Drown! Working at the Speed of Agents",
+      'Hermes AI Agent Night - OpenBuilder & Amazon Web Services',
+      'Vibe Coders Christmas Jam: feat. Base44',
+      'Daytona HackSprint Singapore - End of Year Hack',
+      'Physical AI Hackathon by Hebbian Robotics & OpenAI',
+      'Codex Community Hackathon - Singapore',
+      "{div0-AISQ} Workshop — the builders' Christmas special",
+      'Furoshiki Bag Workshop',
+      'The Saturday Book Club’s 2026 Year End Party 💌',
+      'Dear 2026: A Female Friendship Audit & Journalling Workshop',
+      'BYOC: Bring Your Own Chair | A Year-End Gathering for Artists & Creatives',
+      'No Decks, No Pitches - FRIENDMAS Boxing Day BBQ at East Coast',
+      'Meet Your Alter Ego Dance Social: Bollywood Fusion',
+      "Mama's Match: A Mummy Mixer",
+      'Tokenomics for Founders',
+    ]) {
+      expect(topicVerdict(title), title).toBe('off-topic')
+    }
+  })
+
+  it('holds anything it cannot place for a person to review', () => {
+    // No fitness word at all: never published live on the strength of the organiser alone.
+    expect(topicVerdict('Be Curious Presents Haemin Sunim')).toBe('unclear')
+    expect(topicVerdict('social recharge night for all✨')).toBe('unclear')
+    expect(topicVerdict('eh, wait ah')).toBe('unclear')
+    // A fitness word next to an off-topic one.
+    expect(topicVerdict('Pickleball for Pickleball, Business and Investment Enthusiasts')).toBe('unclear')
+    expect(topicVerdict('Running form workshop')).toBe('unclear')
   })
 })
 

@@ -243,6 +243,19 @@
   border-radius: 9999px;
 }
 
+/* Sessions bookable on SweatBuddies carry a yellow ring; external listings sit quieter. */
+.sb-live-pin--native {
+  outline: 2px solid #f4eb7a;
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.sb-live-pin--external:not(.sb-live-pin--today):not(.sb-live-pin--selected):not(.sb-live-pin--hovered):not(:hover) {
+  border-style: dashed;
+  border-color: rgba(10, 10, 10, 0.28);
+  box-shadow: 0 2px 8px rgba(10, 10, 10, 0.08);
+}
+
 .sb-live-pin--today {
   height: 32px;
   padding: 0 10px 0 3px;

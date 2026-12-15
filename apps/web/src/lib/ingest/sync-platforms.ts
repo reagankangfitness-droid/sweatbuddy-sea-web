@@ -1,6 +1,7 @@
 // Reads Meetup, Eventbrite, Luma and Tessera and keeps /this-week in step with them.
-//   - Events from listed communities go live.
-//   - Events from organisers we do not list yet go to the admin queue as drafts.
+//   - Events from listed communities go live, if the title itself names a fitness activity.
+//   - Events from organisers we do not list yet, and unclear ones, go to the admin queue as drafts.
+//   - Off-topic events (talks, hackathons, workshops) are never listed, whoever posted them.
 //   - An event whose time changes is updated; one that is cancelled or withdrawn is retired.
 // Everything here is plain page reading: no AI calls, so a run costs nothing.
 
@@ -13,6 +14,7 @@ import { readLumaCalendar, readLumaSingapore } from './sources/luma'
 import { readMeetupGroup, searchMeetup } from './sources/meetup'
 import type { SourceEvent, SourceListing } from './sources/shared'
 import { readTessera } from './sources/tessera'
+import { topicVerdict } from './topic-filter'
 
 const MEETUP_SEARCHES = ['running', 'pickleball', 'padel', 'pilates', 'bootcamp']
 const EVENTBRITE_SEARCHES = ['run club', 'pickleball', 'padel', 'pilates', 'outdoor fitness']
@@ -123,6 +125,13 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
     const who = community?.name ?? event.hostName ?? event.source
     const line = `${event.eventDate} ${event.startTime ?? '--:--'} ${event.title} · ${who} (${event.url})`
 
+    // A listed community's page is not proof the event is a session: the title has to say so.
+    const topic = topicVerdict(event.title)
+    if (topic === 'off-topic') {
+      report.skipped.push(`${line}: off-topic, not a fitness session`)
+      continue
+    }
+
     if (event.multiDate) {
       report.skipped.push(`${line}: runs over several dates and the page does not list them`)
       continue
@@ -155,8 +164,9 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
               place: event.place,
               note: event.priceText,
               signupUrl: null,
-              // Listed communities publish straight away; everything else waits for approval.
-              confidence: community ? 'high' : 'low',
+              // Listed communities publish straight away when the title is plainly a session;
+              // everything else waits for approval.
+              confidence: community && topic === 'fitness' ? 'high' : 'low',
             },
           ],
       cancellations: [],
@@ -164,7 +174,9 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
       today,
       extra: community ? {} : { hostName: event.hostName, category },
       reason: community
-        ? `Listed on ${event.source}: ${event.url}`
+        ? topic === 'fitness'
+          ? `Listed on ${event.source}: ${event.url}`
+          : `Listed on ${event.source} by ${community.name}, but the title does not clearly name a fitness session. Check before approving: ${event.url}`
         : `Found on ${event.source} from "${event.hostName}", which is not a listed community. Check it is independent or outdoors before approving.`,
     })
 
@@ -218,6 +230,23 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
     for (const row of gone) report.retired.push(`${row.eventDate} ${row.title} · ${community.name} (${row.sourceUrl}): no longer on ${listing.source}`)
     if (dryRun || gone.length === 0) continue
     await prisma.directorySession.updateMany({ where: { id: { in: gone.map((row) => row.id) } }, data: { status: 'ARCHIVED' } })
+    report.changed = true
+  }
+
+  // 5. Off-topic rows published before the topic filter existed, or by an older rule. Retire them.
+  const agentRows = await prisma.directorySession.findMany({
+    where: { createdBy: 'agent', kind: 'ONE_OFF', status: { in: ['LIVE', 'DRAFT'] }, eventDate: { gte: today } },
+    select: { id: true, sourceUrl: true, title: true, eventDate: true },
+  })
+  const offTopic = agentRows.filter(
+    (row) =>
+      row.sourceUrl &&
+      Object.values(SOURCE_DOMAINS).some((domain) => row.sourceUrl!.includes(domain)) &&
+      topicVerdict(row.title) === 'off-topic',
+  )
+  for (const row of offTopic) report.retired.push(`${row.eventDate} ${row.title} (${row.sourceUrl}): off-topic, not a fitness session`)
+  if (!dryRun && offTopic.length > 0) {
+    await prisma.directorySession.updateMany({ where: { id: { in: offTopic.map((row) => row.id) } }, data: { status: 'ARCHIVED' } })
     report.changed = true
   }
 

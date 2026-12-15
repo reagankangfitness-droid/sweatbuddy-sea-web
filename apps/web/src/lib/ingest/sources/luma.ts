@@ -10,8 +10,15 @@ export function lumaCalendarFromUrl(url: string | null | undefined): string | nu
   const match = (url ?? '').match(/(?:lu\.ma|luma\.com)\/([A-Za-z0-9_.-]+)\/?(?:[?#].*)?$/)
   if (!match) return null
   const slug = match[1]
-  return ['user', 'discover', 'home', 'signin', 'create', 'explore', 'pricing'].includes(slug.toLowerCase()) ? null : slug
+  return NOT_A_CALENDAR.has(slug.toLowerCase()) ? null : slug
 }
+
+// Luma's own pages, and its city pages, which list every organiser's events in that city.
+// A community whose link is "lu.ma/singapore" must never be credited with all of them.
+const NOT_A_CALENDAR = new Set([
+  'user', 'discover', 'home', 'signin', 'create', 'explore', 'pricing', 'calendar', 'event', 'events',
+  'singapore', 'sg', 'kuala-lumpur', 'bangkok', 'jakarta', 'hong-kong', 'tokyo', 'sydney', 'london', 'nyc', 'sf',
+])
 
 /** Events embedded in a Luma calendar page or city page. Null if the layout changed. */
 export function parseLuma(html: string): SourceEvent[] | null {
@@ -75,7 +82,12 @@ export function readLumaCalendar(calendarSlug: string): Promise<SourceListing> {
   return readListing(
     { source: 'luma', label: `luma.com/${calendarSlug}`, complete: true, hostKey },
     `https://luma.com/${calendarSlug}`,
-    (html) => parseLuma(html)?.map((event) => ({ ...event, hostKey })) ?? null,
+    // The page can also carry other organisers' events (a city page, "similar events"); keep only
+    // this calendar's. Events with no calendar of their own are the page owner's.
+    (html) =>
+      parseLuma(html)
+        ?.filter((event) => event.hostKey === null || event.hostKey === hostKey)
+        .map((event) => ({ ...event, hostKey })) ?? null,
   )
 }
 

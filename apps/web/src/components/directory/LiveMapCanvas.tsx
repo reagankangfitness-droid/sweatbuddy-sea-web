@@ -433,12 +433,16 @@ export function LiveMapCanvas({
           'sb-live-pin',
           info.isLivePulse ? 'sb-live-pin--today' : '',
           isZoomed ? 'sb-live-pin--zoomed' : '',
+          // Listings that book elsewhere get a quieter, outlined pin than native sessions.
+          item.hostedEventSlug ? 'sb-live-pin--native' : 'sb-live-pin--external',
         ]
           .filter(Boolean)
           .join(' ')
         button.setAttribute(
           'aria-label',
-          `${activityTag} — ${item.clubName}: ${item.title} (${info.relativeLabel})`,
+          `${activityTag} — ${item.clubName}: ${item.title} (${info.relativeLabel}${
+            item.hostedEventSlug ? ', book on SweatBuddies' : ', external listing'
+          })`,
         )
 
         // Left circular media badge: Sport SVG glyph (or circular Cover Photo for Today/Live & Selected pins)

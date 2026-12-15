@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, CalendarDays, Info, MapPin } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, Info, MapPin } from 'lucide-react'
 import { getPublishedCommunities, type DirectoryCommunity } from '@/lib/directory'
 import { DIRECTORY_CATEGORIES, getCategoryLabel, formatJoinPlatform } from '@/lib/directory-constants'
 import { formatSgd } from '@/lib/hosted-events'
@@ -190,6 +190,12 @@ export default async function ThisWeekPage({
                                 </span>
                               )}
                               {s.title}
+                              {s.hostedEventSlug && (
+                                <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-[#F4EB7A] px-2 py-0.5 align-middle text-[10px] font-semibold text-[#0A0A0A]">
+                                  <BadgeCheck className="h-3 w-3" />
+                                  Verified · QR pass
+                                </span>
+                              )}
                             </p>
                             <p className="mt-1 flex items-start gap-1 text-sm text-[#525252]">
                               <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />

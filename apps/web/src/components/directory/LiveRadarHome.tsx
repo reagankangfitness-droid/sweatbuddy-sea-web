@@ -6,7 +6,6 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
-  BadgeCheck,
   CalendarDays,
   ChevronDown,
   ChevronUp,
@@ -53,6 +52,7 @@ import {
   type UserCoordinates,
 } from '@/components/directory/LiveMapCanvas'
 import { HomeStorySections } from '@/components/directory/HomeStorySections'
+import { ExternalTag, NativePassBadge } from '@/components/directory/BookingBadge'
 import { HostStackSection } from '@/components/directory/HostStackSection'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
@@ -2327,16 +2327,7 @@ function QuickChip({
 
 /** Marks a session as bookable on SweatBuddies, or as a listing that books elsewhere. */
 function SourceBadge({ native }: { native: boolean }) {
-  return native ? (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F4EB7A] px-2 py-0.5 text-[10px] font-semibold text-[#0A0A0A]">
-      <BadgeCheck className="h-3 w-3" />
-      Verified
-    </span>
-  ) : (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-black/15 px-2 py-0.5 text-[10px] font-medium text-[#737373]">
-      External listing
-    </span>
-  )
+  return native ? <NativePassBadge compact /> : <ExternalTag />
 }
 
 function FeedGroupHeading({ native, first }: { native: boolean; first: boolean }) {
@@ -2347,7 +2338,7 @@ function FeedGroupHeading({ native, first }: { native: boolean; first: boolean }
       </p>
       <p className="mt-0.5 text-[11px] text-[#737373]">
         {native
-          ? 'Verified hosts. 1-tap QR pass and a live count of who is going.'
+          ? '1-tap RSVP, waiver signed inline, instant QR pass and a live count of who is going.'
           : 'Found on clubs’ own pages. Booking happens there, not here.'}
       </p>
     </div>

@@ -7,6 +7,7 @@ import { formatSgd } from '@/lib/hosted-events'
 import { getActivityShortLabel, getEventTimeInfo, type LiveMapEvent } from '@/lib/live-map'
 import { isPosterCover } from '@/lib/poster-studio'
 import { EventCoverVisual } from '@/components/events/EventCoverVisual'
+import { BookingLegend, ExternalTag, NativePassBadge } from '@/components/directory/BookingBadge'
 
 function appendSweatbuddiesUtm(rawUrl: string): string {
   try {
@@ -56,7 +57,12 @@ export function HomeStorySections({
   nowMs,
   onFocusOnMap,
 }: HomeStorySectionsProps) {
-  const cards = featuredEvents.slice(0, 10)
+  // Sessions bookable on SweatBuddies lead the row; external listings follow in time order.
+  const cards = [
+    ...featuredEvents.filter((ev) => ev.hostedEventSlug),
+    ...featuredEvents.filter((ev) => !ev.hostedEventSlug),
+  ].slice(0, 10)
+  const nativeCardCount = cards.filter((ev) => ev.hostedEventSlug).length
 
   return (
     <div>
@@ -129,7 +135,9 @@ export function HomeStorySections({
               </Link>
             </div>
 
-            <div className="no-scrollbar mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 pt-1">
+            <BookingLegend nativeCount={nativeCardCount} className="mt-4" />
+
+            <div className="no-scrollbar mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 pt-1">
               {cards.map((ev) => {
                 const info = getEventTimeInfo(ev.startsAtIso, nowMs)
                 const activityTag = getActivityShortLabel({
@@ -147,7 +155,11 @@ export function HomeStorySections({
                 return (
                   <article
                     key={ev.id}
-                    className="flex w-[274px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-[#0A0A0A]/12 bg-white transition-all duration-200 hover:border-[#0A0A0A]/35 sm:w-[296px]"
+                    className={`flex w-[274px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border bg-white transition-all duration-200 sm:w-[296px] ${
+                      ev.hostedEventSlug
+                        ? 'border-2 border-[#0A0A0A] shadow-[0_8px_24px_rgba(10,10,10,0.12)]'
+                        : 'border-[#0A0A0A]/12 hover:border-[#0A0A0A]/35'
+                    }`}
                   >
                     <button
                       type="button"
@@ -190,6 +202,13 @@ export function HomeStorySections({
                     </button>
 
                     <div className="flex flex-1 flex-col p-4">
+                      <div className="mb-2">
+                        {ev.hostedEventSlug ? (
+                          <NativePassBadge />
+                        ) : (
+                          <ExternalTag platform={ev.externalUrl ? formatJoinPlatform(ev.joinPlatform) : null} />
+                        )}
+                      </div>
                       <p className="truncate font-mono text-[10px] font-medium uppercase tracking-wider text-[#525252]">
                         {ev.clubName}
                       </p>
@@ -223,7 +242,7 @@ export function HomeStorySections({
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[#6B665E]">
                               <Sparkles className="h-3 w-3" />
-                              {ev.hostedEventSlug ? 'Solo-friendly · 1-tap RSVP' : 'Solo-friendly crew'}
+                              {ev.hostedEventSlug ? 'Solo-friendly · waiver signed inline' : 'Solo-friendly crew'}
                             </span>
                           )}
                         </p>

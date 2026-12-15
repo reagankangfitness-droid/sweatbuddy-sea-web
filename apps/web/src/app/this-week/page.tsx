@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, Info, MapPin } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, CalendarDays, Info, MapPin } from 'lucide-react'
 import { getPublishedCommunities, type DirectoryCommunity } from '@/lib/directory'
 import { DIRECTORY_CATEGORIES, getCategoryLabel, formatJoinPlatform } from '@/lib/directory-constants'
 import { formatSgd } from '@/lib/hosted-events'
@@ -14,6 +14,7 @@ import {
 import { getLiveScheduleRows } from '@/lib/session-store'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
+import { BookingLegend, NativePassBadge } from '@/components/directory/BookingBadge'
 
 export const revalidate = 900
 
@@ -59,12 +60,15 @@ export default async function ThisWeekPage({
 
   const days = getUpcomingSessions(scheduleRows).map((day) => ({
     ...day,
-    sessions: day.sessions.filter((s) => {
-      const club = bySlug.get(s.slug)
-      // Approved events from organisers that are not listed communities carry their own name and category.
-      if (!club && !s.hostName) return false
-      return !activeCategory || (club?.category ?? s.category) === activeCategory
-    }),
+    sessions: day.sessions
+      .filter((s) => {
+        const club = bySlug.get(s.slug)
+        // Approved events from organisers that are not listed communities carry their own name and category.
+        if (!club && !s.hostName) return false
+        return !activeCategory || (club?.category ?? s.category) === activeCategory
+      })
+      // Sessions bookable on SweatBuddies lead each day; the rest keep their time order.
+      .sort((a, b) => Number(Boolean(b.hostedEventSlug)) - Number(Boolean(a.hostedEventSlug))),
   }))
   const total = days.reduce((n, d) => n + d.sessions.length, 0)
   const nativeHostCount = days.reduce(
@@ -142,6 +146,8 @@ export default async function ThisWeekPage({
           </Link>
         </div>
 
+        <BookingLegend nativeCount={nativeHostCount} className="mt-4 px-1" />
+
         <div className="mt-8 space-y-10">
           {days.map((day, i) => {
             const h = dayHeading(day.date, day.weekday, i)
@@ -165,7 +171,12 @@ export default async function ThisWeekPage({
                       const club = bySlug.get(s.slug)
                       const categorySlug = club?.category ?? s.category
                       return (
-                        <li key={`${s.id}-${s.date}`} className="grid grid-cols-[84px_1fr] gap-3 py-4 sm:grid-cols-[96px_1fr_auto] sm:items-center">
+                        <li
+                          key={`${s.id}-${s.date}`}
+                          className={`grid grid-cols-[84px_1fr] gap-3 py-4 sm:grid-cols-[96px_1fr_auto] sm:items-center ${
+                            s.hostedEventSlug ? '-mx-3 rounded-2xl border-l-4 border-[#F4EB7A] bg-white px-3 shadow-sm' : ''
+                          }`}
+                        >
                           <div className="font-mono text-sm font-semibold">
                             {s.approxTime ? '~' : ''}
                             {formatSessionTime(s.start, s.end)}
@@ -191,9 +202,8 @@ export default async function ThisWeekPage({
                               )}
                               {s.title}
                               {s.hostedEventSlug && (
-                                <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-[#F4EB7A] px-2 py-0.5 align-middle text-[10px] font-semibold text-[#0A0A0A]">
-                                  <BadgeCheck className="h-3 w-3" />
-                                  Verified · QR pass
+                                <span className="ml-1.5">
+                                  <NativePassBadge />
                                 </span>
                               )}
                             </p>
@@ -212,7 +222,7 @@ export default async function ThisWeekPage({
                             >
                               {s.hostedEventPriceCents && s.hostedEventPriceCents > 0
                                 ? `Get ticket · ${formatSgd(s.hostedEventPriceCents)}`
-                                : 'RSVP'}
+                                : '1-tap RSVP'}
                               <ArrowRight className="h-3.5 w-3.5" />
                             </Link>
                           ) : s.eventUrl || club ? (

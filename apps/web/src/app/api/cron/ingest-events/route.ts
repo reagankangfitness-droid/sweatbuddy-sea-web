@@ -9,6 +9,7 @@ export const maxDuration = 300
 // Daily read of Meetup, Eventbrite, Luma and Tessera (Vercel Cron sends "Authorization: Bearer <CRON_SECRET>").
 // It only writes when INGEST_EVENTS_LIVE=1 is set; until then every run is a rehearsal whose
 // report shows what would have been published. Add ?dry=1 to force a rehearsal at any time.
+// Searches for new organisers run on Mondays (Singapore time); add ?discover=1 to run them now.
 export async function GET(request: NextRequest) {
   const header = request.headers.get('authorization') ?? ''
   const provided = header.startsWith('Bearer ') ? header.slice(7) : ''
@@ -17,7 +18,8 @@ export async function GET(request: NextRequest) {
   }
 
   const dryRun = request.nextUrl.searchParams.get('dry') === '1' || process.env.INGEST_EVENTS_LIVE !== '1'
-  const report = await syncPlatformEvents({ dryRun })
+  const discovery = request.nextUrl.searchParams.get('discover') === '1' ? true : undefined
+  const report = await syncPlatformEvents({ dryRun, discovery })
   console.info('[ingest-events]', JSON.stringify(report))
   if (report.changed) revalidatePath('/this-week')
   return NextResponse.json(report)

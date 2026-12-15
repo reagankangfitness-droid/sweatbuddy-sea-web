@@ -4010,6 +4010,21 @@ model DirectorySession {
   @@map("directory_sessions")
 }
 
+// The admin's standing decision about an organiser that is not a listed community.
+// TRUSTED: its fitness-titled events publish without review. BLOCKED: its events are never drafted again.
+model IngestHostRule {
+  id        String   @id @default(cuid())
+  hostKey   String   @unique @db.VarChar(200) // lower-cased organiser name
+  hostName  String   @db.VarChar(200)
+  verdict   String   @db.VarChar(20) // TRUSTED | BLOCKED
+  feedKey   String?  @db.VarChar(200) // "meetup:<group>": the organiser's own page, read every night when trusted
+  note      String?  @db.VarChar(300)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@map("ingest_host_rules")
+}
+
 // One row per community post the event reader has looked at. Stores a hash, never the message text.
 model IngestedPost {
   id            String   @id @default(cuid())

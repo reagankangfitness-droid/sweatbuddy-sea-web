@@ -1,12 +1,17 @@
 // Reads Meetup, Eventbrite, Luma and Tessera and keeps /this-week in step with them.
 //   - Events from listed communities go live, if the title itself names a fitness activity.
-//   - Events from organisers we do not list yet, and unclear ones, go to the admin queue as drafts.
+//   - Events from organisers the admin has trusted are treated the same way.
+//   - Other organisers must pass the curation bar; then one draft per organiser waits for approval.
+//   - Blocked organisers, and events outside the bar, are never drafted.
 //   - Off-topic events (talks, hackathons, workshops) are never listed, whoever posted them.
+//   - Listed and trusted organisers' own pages are read every night; the discovery searches
+//     that turn up new organisers run once a week.
 //   - An event whose time changes is updated; one that is cancelled or withdrawn is retired.
 // Everything here is plain page reading: no AI calls, so a run costs nothing.
 
 import { prisma } from '@/lib/prisma'
 import { sgToday } from '@/lib/weekly-sessions'
+import { curationBar, hostRuleKey } from './curation-bar'
 import { categoryOf, indexCommunities, matchCommunity, type ListedCommunity } from './match'
 import { planPublish, UNLISTED_SLUG, type ExistingSession } from './publish-plan'
 import { searchEventbrite, withEventbriteDetails } from './sources/eventbrite'
@@ -31,6 +36,8 @@ const SOURCE_DOMAINS: Record<string, string> = {
 
 export interface PlatformReport {
   dryRun: boolean
+  /** Whether this run also searched the platforms for organisers we do not know yet. */
+  discovery: boolean
   listings: { label: string; found: number; error?: string }[]
   live: string[]
   drafts: string[]
@@ -62,11 +69,36 @@ function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
-export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date } = {}): Promise<PlatformReport> {
+interface HostRule {
+  verdict: string
+  feedKey: string | null
+}
+
+/** The admin's trusted / blocked organisers, keyed by lower-cased name. Empty if the table is not there yet. */
+async function loadHostRules(): Promise<Map<string, HostRule>> {
+  try {
+    const rows = await prisma.ingestHostRule.findMany({ select: { hostKey: true, verdict: true, feedKey: true } })
+    return new Map(rows.map((row) => [row.hostKey, { verdict: row.verdict, feedKey: row.feedKey }]))
+  } catch {
+    return new Map()
+  }
+}
+
+/** Discovery searches run on Monday, Singapore time, unless a run asks for them. */
+function isDiscoveryDay(now: Date): boolean {
+  return new Date(now.getTime() + 8 * 60 * 60 * 1000).getUTCDay() === 1
+}
+
+export async function syncPlatformEvents(
+  options: { dryRun?: boolean; now?: Date; discovery?: boolean } = {},
+): Promise<PlatformReport> {
   const dryRun = options.dryRun === true
-  const today = sgToday(options.now ?? new Date())
+  const now = options.now ?? new Date()
+  const today = sgToday(now)
   const horizon = addDays(today, HORIZON_DAYS)
-  const report: PlatformReport = { dryRun, listings: [], live: [], drafts: [], updated: [], confirmed: 0, retired: [], skipped: [], changed: false }
+  const discovery = options.discovery ?? isDiscoveryDay(now)
+  const hostRules = await loadHostRules()
+  const report: PlatformReport = { dryRun, discovery, listings: [], live: [], drafts: [], updated: [], confirmed: 0, retired: [], skipped: [], changed: false }
 
   const rows = await prisma.community.findMany({
     where: { isActive: true, moderationStatus: 'LIVE' },
@@ -91,10 +123,18 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
     if (source === 'meetup') await read(readMeetupGroup(slug))
     if (source === 'luma') await read(readLumaCalendar(slug))
   }
-  for (const keyword of MEETUP_SEARCHES) await read(searchMeetup(keyword))
-  for (const keyword of EVENTBRITE_SEARCHES) await read(searchEventbrite(keyword))
-  await read(readLumaSingapore())
-  await read(readTessera((slugWords) => categoryOf(slugWords) !== null || matchCommunity(index, { hostKey: null, hostName: null, title: slugWords }) !== null))
+  // Trusted organisers whose own page can be read (Meetup groups).
+  for (const rule of hostRules.values()) {
+    if (rule.verdict !== 'TRUSTED' || !rule.feedKey || index.byHostKey.has(rule.feedKey)) continue
+    const [source, slug] = rule.feedKey.split(':')
+    if (source === 'meetup' && slug) await read(readMeetupGroup(slug))
+  }
+  if (discovery) {
+    for (const keyword of MEETUP_SEARCHES) await read(searchMeetup(keyword))
+    for (const keyword of EVENTBRITE_SEARCHES) await read(searchEventbrite(keyword))
+    await read(readLumaSingapore())
+    await read(readTessera((slugWords) => categoryOf(slugWords) !== null || matchCommunity(index, { hostKey: null, hostName: null, title: slugWords }) !== null))
+  }
 
   // 2. Merge. The same event can turn up on its organiser page and in a search.
   const events = new Map<string, SourceEvent>()
@@ -117,6 +157,8 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
 
   // 3. Publish.
   const handled = new Set<string>()
+  // Unknown organisers get one draft each, not one per event: approve the organiser, not a stream.
+  const draftedHosts = new Set<string>()
   for (const event of events.values()) {
     if (event.eventDate < today || event.eventDate > horizon) continue
     const community = matchCommunity(index, event)
@@ -141,7 +183,26 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
       report.skipped.push(`${line}: organiser name not available`)
       continue
     }
-    handled.add(event.url)
+
+    // Organisers that are not listed communities: the admin's standing decision, then the bar.
+    let trusted = false
+    let caution: string | undefined
+    if (!community && event.hostName) {
+      const rule = hostRules.get(hostRuleKey(event.hostName))
+      if (rule?.verdict === 'BLOCKED') {
+        report.skipped.push(`${line}: organiser is blocked`)
+        continue
+      }
+      trusted = rule?.verdict === 'TRUSTED'
+      if (!trusted) {
+        const bar = curationBar({ title: event.title, hostName: event.hostName, priceText: event.priceText })
+        if (!bar.ok) {
+          report.skipped.push(`${line}: outside the curation bar (${bar.rule})`)
+          continue
+        }
+        caution = bar.caution
+      }
+    }
 
     const communitySlug = community?.slug ?? UNLISTED_SLUG
     const existing: ExistingSession[] = (
@@ -149,6 +210,19 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
     )
       // Unlisted organisers share one slug, so compare an event only with the same organiser's rows.
       .filter((row) => community || row.hostName === event.hostName)
+
+    if (!community && !trusted && event.hostName) {
+      const hostKey = hostRuleKey(event.hostName)
+      const alreadyOurs = existing.some((row) => row.sourceUrl === event.url)
+      const waiting = draftedHosts.has(hostKey) || existing.some((row) => row.status === 'DRAFT' && row.createdBy === 'agent')
+      if (!alreadyOurs && waiting) {
+        report.skipped.push(`${line}: this organiser already has a draft waiting for review`)
+        continue
+      }
+      draftedHosts.add(hostKey)
+    }
+    handled.add(event.url)
+    const publishNow = Boolean(community || trusted) && topic === 'fitness'
 
     const plan = planPublish({
       communitySlug,
@@ -166,18 +240,18 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
               signupUrl: null,
               // Listed communities publish straight away when the title is plainly a session;
               // everything else waits for approval.
-              confidence: community && topic === 'fitness' ? 'high' : 'low',
+              confidence: publishNow ? 'high' : 'low',
             },
           ],
       cancellations: [],
       existing,
       today,
       extra: community ? {} : { hostName: event.hostName, category },
-      reason: community
-        ? topic === 'fitness'
-          ? `Listed on ${event.source}: ${event.url}`
-          : `Listed on ${event.source} by ${community.name}, but the title does not clearly name a fitness session. Check before approving: ${event.url}`
-        : `Found on ${event.source} from "${event.hostName}", which is not a listed community. Check it is independent or outdoors before approving.`,
+      reason: publishNow
+        ? `Listed on ${event.source}${community ? '' : ` by trusted organiser "${event.hostName}"`}: ${event.url}`
+        : community || trusted
+          ? `Listed on ${event.source} by ${community?.name ?? event.hostName}, but the title does not clearly name a fitness session. Check before approving: ${event.url}`
+          : `Found on ${event.source} from "${event.hostName}", which is not a listed community. Bar: a named crew, repeatable, open to a stranger showing up alone, the activity is the point.${caution ? ` ${caution}` : ''} "Approve + trust host" publishes this organiser's later sessions without review; "Reject + block host" stops them appearing here.`,
     })
 
     for (const draft of plan.create) (draft.status === 'LIVE' ? report.live : report.drafts).push(line)
@@ -233,20 +307,35 @@ export async function syncPlatformEvents(options: { dryRun?: boolean; now?: Date
     report.changed = true
   }
 
-  // 5. Off-topic rows published before the topic filter existed, or by an older rule. Retire them.
+  // 5. Rows from before a rule existed. Off-topic rows are retired whatever their status;
+  //    drafts from blocked organisers or outside the curation bar leave the review queue.
+  //    Sessions the admin approved are never touched by the bar.
   const agentRows = await prisma.directorySession.findMany({
     where: { createdBy: 'agent', kind: 'ONE_OFF', status: { in: ['LIVE', 'DRAFT'] }, eventDate: { gte: today } },
-    select: { id: true, sourceUrl: true, title: true, eventDate: true },
+    select: { id: true, sourceUrl: true, title: true, eventDate: true, status: true, communitySlug: true, hostName: true, note: true },
   })
-  const offTopic = agentRows.filter(
-    (row) =>
-      row.sourceUrl &&
-      Object.values(SOURCE_DOMAINS).some((domain) => row.sourceUrl!.includes(domain)) &&
-      topicVerdict(row.title) === 'off-topic',
-  )
-  for (const row of offTopic) report.retired.push(`${row.eventDate} ${row.title} (${row.sourceUrl}): off-topic, not a fitness session`)
-  if (!dryRun && offTopic.length > 0) {
-    await prisma.directorySession.updateMany({ where: { id: { in: offTopic.map((row) => row.id) } }, data: { status: 'ARCHIVED' } })
+  const stale: { id: string; line: string }[] = []
+  for (const row of agentRows) {
+    if (!row.sourceUrl || !Object.values(SOURCE_DOMAINS).some((domain) => row.sourceUrl!.includes(domain))) continue
+    const line = `${row.eventDate} ${row.title} (${row.sourceUrl})`
+    if (topicVerdict(row.title) === 'off-topic') {
+      stale.push({ id: row.id, line: `${line}: off-topic, not a fitness session` })
+      continue
+    }
+    if (row.status !== 'DRAFT' || row.communitySlug !== UNLISTED_SLUG || !row.hostName) continue
+    const rule = hostRules.get(hostRuleKey(row.hostName))
+    if (rule?.verdict === 'BLOCKED') {
+      stale.push({ id: row.id, line: `${line}: organiser is blocked` })
+      continue
+    }
+    if (rule?.verdict === 'TRUSTED') continue
+    // The note holds the price when the platform gave one ("Free", "From S$5").
+    const bar = curationBar({ title: row.title, hostName: row.hostName, priceText: row.note })
+    if (!bar.ok) stale.push({ id: row.id, line: `${line}: outside the curation bar (${bar.rule})` })
+  }
+  for (const row of stale) report.retired.push(row.line)
+  if (!dryRun && stale.length > 0) {
+    await prisma.directorySession.updateMany({ where: { id: { in: stale.map((row) => row.id) } }, data: { status: 'ARCHIVED' } })
     report.changed = true
   }
 

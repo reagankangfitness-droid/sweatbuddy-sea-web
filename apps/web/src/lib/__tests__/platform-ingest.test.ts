@@ -9,6 +9,7 @@ import { meetupGroupFromUrl, parseMeetup } from '../ingest/sources/meetup'
 import { sgDateTime } from '../ingest/sources/shared'
 import { parseTesseraEvent, tesseraEventUrls } from '../ingest/sources/tessera'
 import { topicVerdict } from '../ingest/topic-filter'
+import { curationBar, hostRuleKey } from '../ingest/curation-bar'
 
 // Fixtures are trimmed copies of real public pages, saved Dec 2026.
 const fixture = (name: string) => fs.readFileSync(path.resolve(__dirname, 'fixtures', name), 'utf8')
@@ -186,6 +187,46 @@ describe('topic filter', () => {
     // A fitness word next to an off-topic one.
     expect(topicVerdict('Pickleball for Pickleball, Business and Investment Enthusiasts')).toBe('unclear')
     expect(topicVerdict('Running form workshop')).toBe('unclear')
+  })
+})
+
+describe('curation bar for organisers that are not listed', () => {
+  const bar = (title: string, hostName: string, priceText: string | null = null) => curationBar({ title, hostName, priceText })
+
+  it('keeps commercial gyms, studios and members-only sessions out', () => {
+    expect(bar('Try Day at Virgin Active |  Reformer Pilates, Sound Bath, HYROX classes', 'Virgin Active Singapore').ok).toBe(false)
+    expect(bar('Anytime Fitness Members Only @Alexis Gym, 5am 30min Lower Body Workout', 'All About Fitness!').ok).toBe(false)
+  })
+
+  it('keeps class sellers out', () => {
+    expect(bar('Pickleball Group Class (Beginner)', 'Singapore Sports Classes').ok).toBe(false)
+    expect(bar('Reduce the risk of running injuries - Intermediate running drills class', 'SSTARfitness').ok).toBe(false)
+  })
+
+  it('keeps dating and networking framed as sport out', () => {
+    expect(bar('Singles Night Run @ Marina Bay (5km run / walk / jog)', 'Singles Running Club SG - Maddy').ok).toBe(false)
+    expect(bar('Pickleball for Pickleball, Business and Investment Enthusiasts', 'Pickleball Ang Mo Kio').ok).toBe(false)
+  })
+
+  it('keeps activities outside the four categories out', () => {
+    expect(bar('Thunder Pong Table Tennis@Bukit Batok Thursday (Intermediate & Above)', 'Sg Table Tennis').ok).toBe(false)
+    expect(bar('Open Sessions - Free Runner Lodge', 'Singapore Parkour Training Meetup').ok).toBe(false)
+  })
+
+  it('lets brand events through only when free, and always with a caution', () => {
+    expect(bar('HOKA RUN CLUB SINGAPORE', 'HOKA RUN CLUB SINGAPORE', 'Free')).toMatchObject({ ok: true, caution: expect.stringContaining('Brand') })
+    expect(bar('RUN & AFTERS ft. ASICS', 'Beyond Miles Club')).toMatchObject({ ok: true, caution: expect.any(String) })
+    expect(bar('Shack Beats Run', 'Shake Shack Singapore', 'From S$25').ok).toBe(false)
+  })
+
+  it('lets ordinary crews through to review', () => {
+    expect(bar('Social Run (West Coast Park) n Brekkie. Make new friends!', 'Run, mingle, drinks!')).toEqual({ ok: true })
+    expect(bar('Wednesday Night Pickleball Social 🏓', 'Pickleball Wednesday')).toEqual({ ok: true })
+    expect(bar('Run to Eat: Sentosa 🎅🌲', "The 'Run to Eat' Club 🏃‍♂️🏃‍♂️🏃‍♂️")).toEqual({ ok: true })
+  })
+
+  it('keys organisers by name, ignoring case and spacing', () => {
+    expect(hostRuleKey('  Run, mingle,  drinks! ')).toBe('run, mingle, drinks!')
   })
 })
 

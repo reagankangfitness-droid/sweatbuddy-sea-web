@@ -31,6 +31,13 @@ interface SessionRow {
 
 type FormState = Partial<SessionRow> & { id?: string }
 
+interface HostRule {
+  id: string
+  hostName: string
+  verdict: 'TRUSTED' | 'BLOCKED'
+  feedKey: string | null
+}
+
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 const DAY_LABEL: Record<string, string> = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }
 const input = 'w-full rounded-lg border border-black/15 bg-white px-3 py-2 text-sm focus:border-[#0A0A0A] focus:outline-none'
@@ -43,6 +50,7 @@ function when(s: Partial<SessionRow>) {
 
 export function SessionsPanel({ communities }: { communities: DirectoryCommunity[] }) {
   const [rows, setRows] = useState<SessionRow[]>([])
+  const [hostRules, setHostRules] = useState<HostRule[]>([])
   const [loading, setLoading] = useState(true)
   const [form, setForm] = useState<FormState | null>(null)
   const nameOf = useMemo(() => new Map(communities.map((c) => [c.slug, c.name])), [communities])
@@ -52,7 +60,10 @@ export function SessionsPanel({ communities }: { communities: DirectoryCommunity
     setLoading(true)
     const res = await fetch('/api/admin/sessions', { cache: 'no-store' })
     const json = await res.json().catch(() => ({}))
-    if (res.ok) setRows(json.sessions ?? [])
+    if (res.ok) {
+      setRows(json.sessions ?? [])
+      setHostRules(json.hostRules ?? [])
+    }
     else toast.error(json.error ?? 'Could not load sessions')
     setLoading(false)
   }, [])
@@ -105,7 +116,7 @@ export function SessionsPanel({ communities }: { communities: DirectoryCommunity
       <div className="rounded-2xl border border-black/10 bg-white p-6">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-base font-semibold tracking-tight">Drafts to review ({drafts.length})</h2>
-          <p className="text-xs text-[#737373]">From the weekly research agent. Nothing goes live until you approve.</p>
+          <p className="text-xs text-[#737373]">From the nightly import and the weekly research agent. Unknown organisers get one draft each; nothing here goes live until you approve.</p>
         </div>
         <div className="mt-4 space-y-3">
           {drafts.map((d) => {
@@ -156,6 +167,27 @@ export function SessionsPanel({ communities }: { communities: DirectoryCommunity
                   <button type="button" onClick={() => patch({ action: 'reject', id: d.id }, 'Rejected')} className="rounded-full border border-black/15 px-3.5 py-1.5 text-xs font-semibold text-[#525252]">
                     Reject
                   </button>
+                  {d.communitySlug === 'unlisted' && d.hostName && d.kind === 'ONE_OFF' && (
+                    <>
+                      <span className="mx-1 hidden h-6 w-px self-center bg-black/10 sm:block" />
+                      <button
+                        type="button"
+                        title="Approve this and publish this organiser's later sessions without review"
+                        onClick={() => patch({ action: 'approve', id: d.id, trustHost: true }, `Approved. ${d.hostName} is now trusted`)}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#0A0A0A] px-3.5 py-1.5 text-xs font-semibold"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" /> Approve + trust host
+                      </button>
+                      <button
+                        type="button"
+                        title="Reject this and never draft this organiser's sessions again"
+                        onClick={() => patch({ action: 'reject', id: d.id, blockHost: true }, `Rejected. ${d.hostName} is now blocked`)}
+                        className="rounded-full border border-black/15 px-3.5 py-1.5 text-xs font-semibold text-[#525252]"
+                      >
+                        Reject + block host
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             )
@@ -163,6 +195,34 @@ export function SessionsPanel({ communities }: { communities: DirectoryCommunity
           {!loading && drafts.length === 0 && <p className="py-6 text-center text-xs text-[#737373]">No drafts waiting.</p>}
         </div>
       </div>
+
+      {/* Standing decisions about organisers that are not listed communities */}
+      {hostRules.length > 0 && (
+        <div className="rounded-2xl border border-black/10 bg-white p-6">
+          <h2 className="text-base font-semibold tracking-tight">Host decisions ({hostRules.length})</h2>
+          <p className="mt-1 text-xs text-[#737373]">
+            Trusted hosts publish fitness-titled sessions without review. Blocked hosts never reach the drafts above. Remove a decision to review that host case by case again.
+          </p>
+          <ul className="mt-3 divide-y divide-black/5">
+            {hostRules.map((rule) => (
+              <li key={rule.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span>
+                  <span className={`mr-2 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${rule.verdict === 'TRUSTED' ? 'bg-[#F4EB7A] text-[#0A0A0A]' : 'bg-[#F6F6F5] text-[#525252]'}`}>
+                    {rule.verdict === 'TRUSTED' ? 'Trusted' : 'Blocked'}
+                  </span>
+                  {rule.hostName}
+                  {rule.verdict === 'TRUSTED' && (
+                    <span className="ml-2 text-xs text-[#737373]">{rule.feedKey ? 'checked nightly' : 'checked weekly'}</span>
+                  )}
+                </span>
+                <button type="button" onClick={() => patch({ action: 'remove-host-rule', ruleId: rule.id }, 'Decision removed')} className="rounded-full border border-black/15 px-2.5 py-1 text-xs text-[#525252]">
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Live schedule */}
       <div className="rounded-2xl border border-black/10 bg-white p-6">

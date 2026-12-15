@@ -5,7 +5,7 @@
     "sin1"
   ],
   "installCommand": "cd apps/web && npm install",
-  "buildCommand": "cd apps/web && prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy; fi && next build --webpack",
+  "buildCommand": "cd apps/web && prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run db:migrate:deploy; fi && next build --webpack",
   "outputDirectory": "apps/web/.next",
   "crons": [
     {

@@ -86,7 +86,9 @@ The web app starts through Turborepo and Next.js, normally at `http://localhost:
 
 Security updates add database migrations for shared rate limits and retryable refund requests.
 Before deploying these changes, apply the migrations from `apps/web` using
-`npx prisma migrate deploy`. Generate the local client with `npx prisma generate`.
+`npm run db:migrate:deploy`. This uses `DIRECT_URL` when configured, or the direct
+Neon endpoint when `DATABASE_URL` uses Neon pooling, to keep migration advisory locks
+off the transaction pooler. Generate the local client with `npx prisma generate`.
 Production write endpoints fail closed if both Redis and the database limiter are unavailable.
 Configure `NEXT_PUBLIC_APP_URL` as the canonical HTTPS origin. Self-hosted deployments must
 strip client-supplied forwarding headers before setting `TRUST_PROXY_HEADERS=1`.

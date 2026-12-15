@@ -5,7 +5,7 @@ import { ArrowRight, ArrowUpRight, CreditCard, Link2, MapPin } from 'lucide-reac
 
 interface HostStackSectionProps {
   totalEventsCount: number
-  activeNearbyCount: number
+  crewsCount: number
   sampleHostedSlug: string | null
 }
 
@@ -32,7 +32,7 @@ const PILLARS = [
 
 export function HostStackSection({
   totalEventsCount,
-  activeNearbyCount,
+  crewsCount,
   sampleHostedSlug,
 }: HostStackSectionProps) {
   return (
@@ -85,7 +85,7 @@ export function HostStackSection({
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
             </span>
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F4EB7A]">
-              {totalEventsCount} sessions · {activeNearbyCount > 0 ? `${activeNearbyCount} nearby` : 'live now'}
+              {totalEventsCount} sessions this week{crewsCount > 0 ? ` · ${crewsCount} crews mapped` : ''}
             </p>
           </div>
           <h3 className="mt-2.5 text-lg font-semibold tracking-[-0.02em] text-white">

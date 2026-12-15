@@ -1,8 +1,6 @@
 import { prisma } from '@/lib/prisma'
 
 export interface AreaActivityPulse {
-  /** Real deduplicated humans active nearby over the rolling 7-day window + registered members */
-  activeNearby: number
   /** Unique browsers who checked the map in the last 24 hours */
   browsingToday: number
   /** Unique browsers who checked the map in the last 7 days */
@@ -16,7 +14,6 @@ export interface AreaActivityPulse {
 }
 
 export const EMPTY_AREA_ACTIVITY_PULSE: AreaActivityPulse = {
-  activeNearby: 0,
   browsingToday: 0,
   browsing7d: 0,
   membersCount: 0,
@@ -25,9 +22,10 @@ export const EMPTY_AREA_ACTIVITY_PULSE: AreaActivityPulse = {
 }
 
 /**
- * Compute an honest, real rolling 7-day activity pulse for the city/area.
- * Zero fake numbers: combines unique anonymous browsers (deduplicated by visitorToken),
- * registered member accounts, and real RSVPs / 1-tap "I'm going" pulses.
+ * Site activity over the last 7 days: unique map visitors (by visitorToken), registered
+ * accounts, and RSVPs / 1-tap "I'm going" pulses. These are site-wide web counts, not people
+ * near the viewer, so never present them as "active nearby". Headline social proof uses
+ * directory facts instead (sessions listed, crews mapped).
  */
 export async function getAreaActivityPulse(): Promise<AreaActivityPulse> {
   const now = Date.now()
@@ -38,7 +36,6 @@ export async function getAreaActivityPulse(): Promise<AreaActivityPulse> {
     const [
       browsingToday,
       browsing7d,
-      anonymousBrowsing7d,
       membersCount,
       rsvps7d,
       soloRsvps7d,
@@ -47,9 +44,6 @@ export async function getAreaActivityPulse(): Promise<AreaActivityPulse> {
     ] = await Promise.all([
       prisma.sitePresence.count({ where: { lastSeenAt: { gte: dayAgo } } }),
       prisma.sitePresence.count({ where: { lastSeenAt: { gte: weekAgo } } }),
-      prisma.sitePresence.count({
-        where: { lastSeenAt: { gte: weekAgo }, isSignedUp: false },
-      }),
       prisma.host.count(),
       prisma.eventRsvp.count({
         where: { status: 'CONFIRMED', createdAt: { gte: weekAgo } },
@@ -65,15 +59,8 @@ export async function getAreaActivityPulse(): Promise<AreaActivityPulse> {
 
     const goingThisWeek = rsvps7d + pulses7d
     const soloThisWeek = soloRsvps7d + soloPulses7d
-    // Deduplicate signed-in browsers against registered accounts so we never double-count them
-    const activeNearby = Math.max(
-      anonymousBrowsing7d + membersCount,
-      browsing7d,
-      goingThisWeek,
-    )
 
     return {
-      activeNearby,
       browsingToday,
       browsing7d,
       membersCount,

@@ -186,7 +186,6 @@ export function LiveRadarHome({
   const [nowMs, setNowMs] = useState(serverNowMs)
   const [activityPulse, setActivityPulse] = useState<AreaActivityPulse>(
     initialActivityPulse ?? {
-      activeNearby: 0,
       browsingToday: 0,
       browsing7d: 0,
       membersCount: 0,
@@ -588,7 +587,7 @@ export function LiveRadarHome({
           <SiteHeader variant="overlay" />
 
           <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pb-12 pt-6 text-center sm:px-6 sm:pb-16 sm:pt-12 lg:px-8 lg:pb-20 lg:pt-14">
-            {/* Live Status Pill (with real 7-day active SweatBuddies counter + tap-to-peek breakdown) */}
+            {/* Live Status Pill: directory facts only (sessions listed, crews mapped) + tap-to-peek breakdown */}
             <div className="relative flex flex-col items-center">
               <button
                 type="button"
@@ -603,13 +602,13 @@ export function LiveRadarHome({
                 <span>
                   <strong className="font-semibold text-[#F4EB7A]">{eventsState.length}</strong>{' '}
                   sessions this week
-                  {activityPulse.activeNearby > 0 && (
+                  {communities.length > 0 && (
                     <>
                       {' · '}
                       <strong className="font-mono font-semibold text-[#F4EB7A]">
-                        {activityPulse.activeNearby}
+                        {communities.length}
                       </strong>{' '}
-                      sweatbuddies active nearby
+                      crews mapped
                     </>
                   )}
                 </span>
@@ -619,7 +618,7 @@ export function LiveRadarHome({
                 <div className="mt-2.5 w-full max-w-md rounded-2xl border border-white/15 bg-[#0A0A0A]/95 p-4 text-left text-white shadow-2xl backdrop-blur-xl">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4EB7A]">
-                      [ Area pulse · last 7 days ]
+                      [ On the map right now ]
                     </p>
                     <button
                       type="button"
@@ -633,21 +632,21 @@ export function LiveRadarHome({
                   <div className="mt-3 grid grid-cols-3 gap-2.5">
                     <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
                       <p className="font-mono text-base font-bold text-[#F4EB7A]">
-                        {activityPulse.browsingToday}
+                        {eventsState.length}
                       </p>
-                      <p className="text-[11px] lowercase text-white/70">browsing today</p>
-                    </div>
-                    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-                      <p className="font-mono text-base font-bold text-white">
-                        {activityPulse.goingThisWeek}
-                      </p>
-                      <p className="text-[11px] lowercase text-white/70">going this week</p>
+                      <p className="text-[11px] lowercase text-white/70">sessions this week</p>
                     </div>
                     <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
                       <p className="font-mono text-base font-bold text-white">
                         {communities.length}
                       </p>
-                      <p className="text-[11px] lowercase text-white/70">local crews</p>
+                      <p className="text-[11px] lowercase text-white/70">crews mapped</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                      <p className="font-mono text-base font-bold text-white">
+                        {activityPulse.goingThisWeek}
+                      </p>
+                      <p className="text-[11px] lowercase text-white/70">rsvps this week</p>
                     </div>
                   </div>
                 </div>
@@ -719,7 +718,7 @@ export function LiveRadarHome({
       {!isMapOnly && !fullScreenMap && (
         <HostStackSection
           totalEventsCount={eventsState.length}
-          activeNearbyCount={activityPulse.activeNearby}
+          crewsCount={communities.length}
           sampleHostedSlug={sampleHostedSlug}
         />
       )}
@@ -1293,8 +1292,8 @@ export function LiveRadarHome({
               </div>
             )}
 
-          {/* MOBILE SweatBuddies Editorial Area Pulse Ticker (bottom-left opposite Near me — non-intrusive, original SweatBuddies style) */}
-          {activityPulse.activeNearby > 0 && (
+          {/* MOBILE directory ticker (bottom-left opposite Near me): crews mapped, with a tap-to-peek breakdown */}
+          {communities.length > 0 && (
             <div
               className={`absolute bottom-[174px] left-3.5 z-20 transition-opacity md:hidden ${
                 mobileSheetExpanded || selectedEvent || selectedClub
@@ -1306,7 +1305,7 @@ export function LiveRadarHome({
                 <div className="mb-2.5 w-[272px] rounded-2xl border border-white/15 bg-[#0A0A0A]/95 p-3.5 text-white shadow-[0_14px_38px_rgba(0,0,0,0.48)] backdrop-blur-xl">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4EB7A]">
-                      [ Area pulse · 7d ]
+                      [ On the map ]
                     </span>
                     <button
                       type="button"
@@ -1320,31 +1319,31 @@ export function LiveRadarHome({
                   <div className="mt-2.5 grid grid-cols-2 gap-2">
                     <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
                       <p className="font-mono text-sm font-bold text-[#F4EB7A]">
-                        {activityPulse.browsingToday}
+                        {eventsState.length}
                       </p>
-                      <p className="text-[10px] lowercase text-white/70">checked in today</p>
-                    </div>
-                    <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
-                      <p className="font-mono text-sm font-bold text-white">
-                        {activityPulse.activeNearby}
-                      </p>
-                      <p className="text-[10px] lowercase text-white/70">active this week</p>
-                    </div>
-                    <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
-                      <p className="font-mono text-sm font-bold text-white">
-                        {activityPulse.goingThisWeek}
-                      </p>
-                      <p className="text-[10px] lowercase text-white/70">going to sessions</p>
+                      <p className="text-[10px] lowercase text-white/70">sessions this week</p>
                     </div>
                     <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
                       <p className="font-mono text-sm font-bold text-white">
                         {communities.length}
                       </p>
-                      <p className="text-[10px] lowercase text-white/70">local crews</p>
+                      <p className="text-[10px] lowercase text-white/70">crews mapped</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
+                      <p className="font-mono text-sm font-bold text-white">
+                        {activityPulse.goingThisWeek}
+                      </p>
+                      <p className="text-[10px] lowercase text-white/70">rsvps this week</p>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2">
+                      <p className="font-mono text-sm font-bold text-white">
+                        {activityPulse.browsingToday}
+                      </p>
+                      <p className="text-[10px] lowercase text-white/70">map visitors today</p>
                     </div>
                   </div>
                   <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
-                    <span className="lowercase text-white/60">real people, zero bots</span>
+                    <span className="lowercase text-white/60">counted from the live directory</span>
                     <Link
                       href="/me"
                       className="inline-flex items-center gap-1 font-semibold lowercase text-[#F4EB7A]"
@@ -1360,7 +1359,7 @@ export function LiveRadarHome({
                 type="button"
                 onClick={() => setPulseCardOpen((prev) => !prev)}
                 aria-expanded={pulseCardOpen}
-                aria-label="View area activity pulse"
+                aria-label="View directory counts"
                 className="inline-flex h-11 items-center gap-2 rounded-full border border-white/15 bg-[#0A0A0A]/95 px-3.5 text-xs text-white shadow-xl backdrop-blur-md transition-transform active:scale-95"
               >
                 <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
@@ -1368,10 +1367,10 @@ export function LiveRadarHome({
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
                 </span>
                 <span className="font-mono font-bold text-[#F4EB7A]">
-                  {activityPulse.activeNearby}
+                  {communities.length}
                 </span>
                 <span className="lowercase text-white/90">
-                  {activityPulse.activeNearby === 1 ? 'sweatbuddy nearby' : 'sweatbuddies nearby'}
+                  {communities.length === 1 ? 'crew mapped' : 'crews mapped'}
                 </span>
               </button>
             </div>

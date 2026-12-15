@@ -142,7 +142,7 @@ export function HomeStorySections({
                 const avatarLetters =
                   ev.recentNames.length > 0
                     ? ev.recentNames.slice(0, 4).map((n) => n.trim().charAt(0).toUpperCase() || 'S')
-                    : ['A', 'K', 'M']
+                    : []
 
                 return (
                   <article
@@ -202,16 +202,18 @@ export function HomeStorySections({
                       </p>
 
                       <div className="mt-3.5 flex items-center gap-2.5">
-                        <div className="flex -space-x-2">
-                          {avatarLetters.map((letter, idx) => (
-                            <span
-                              key={`${ev.id}-av-${idx}`}
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#0A0A0A] text-[10px] font-semibold text-[#F4EB7A]"
-                            >
-                              {letter}
-                            </span>
-                          ))}
-                        </div>
+                        {avatarLetters.length > 0 && (
+                          <div className="flex -space-x-2">
+                            {avatarLetters.map((letter, idx) => (
+                              <span
+                                key={`${ev.id}-av-${idx}`}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#0A0A0A] text-[10px] font-semibold text-[#F4EB7A]"
+                              >
+                                {letter}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         <p className="truncate text-xs font-medium text-[#57534E]">
                           {totalGoing > 0 ? (
                             <>
@@ -221,7 +223,7 @@ export function HomeStorySections({
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[#6B665E]">
                               <Sparkles className="h-3 w-3" />
-                              Solo-friendly crew
+                              {ev.hostedEventSlug ? 'Solo-friendly · 1-tap RSVP' : 'Solo-friendly crew'}
                             </span>
                           )}
                         </p>

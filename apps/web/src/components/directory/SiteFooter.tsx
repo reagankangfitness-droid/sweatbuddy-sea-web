@@ -29,9 +29,6 @@ export function SiteFooter() {
           <Link href="/host/new" className="transition-colors hover:text-[#F4EB7A]">
             Host a session
           </Link>
-          <Link href="/admin" className="text-[#FAF9F5]/45 transition-colors hover:text-[#F4EB7A]">
-            Admin
-          </Link>
         </div>
       </div>
     </footer>

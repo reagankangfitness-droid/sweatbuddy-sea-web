@@ -7,7 +7,7 @@ export const revalidate = 1800
 const BASE_URL = 'https://www.sweatbuddies.co'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const recentCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+  const liveCutoff = new Date(Date.now() - 2 * 60 * 60 * 1000)
 
   const [communities, hostedEvents, hosts] = await Promise.all([
     getPublishedCommunities().catch(() => []),
@@ -16,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         where: {
           status: 'PUBLISHED',
           listedOnMap: true,
-          startsAt: { gte: recentCutoff },
+          startsAt: { gte: liveCutoff },
         },
         select: { slug: true, updatedAt: true },
         orderBy: { startsAt: 'asc' },
@@ -27,6 +27,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .findMany({
         where: {
           handle: { not: null },
+          events: {
+            some: {
+              status: 'PUBLISHED',
+              listedOnMap: true,
+              startsAt: { gte: liveCutoff },
+            },
+          },
         },
         select: { handle: true, updatedAt: true },
         take: 300,

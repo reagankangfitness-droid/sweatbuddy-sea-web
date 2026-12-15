@@ -261,7 +261,9 @@ describe('Host utility wedge helpers', () => {
     expect(computeCancelCutoffState(startsAt, null, after).isPastCutoff).toBe(false)
     expect(computeCancelCutoffState(startsAt, 24, before).isPastCutoff).toBe(false)
     expect(computeCancelCutoffState(startsAt, 24, after).isPastCutoff).toBe(true)
-    expect(computeCancelCutoffState(startsAt, 24, after).label).toBe('Cancel up to 24h before start')
+    expect(computeCancelCutoffState(startsAt, 24, after).label).toBe(
+      'Cancel up to 24h before start',
+    )
   })
 
   it('computes attendee reliability tiers (regulars vs no-show flakes) across past events', () => {
@@ -271,18 +273,46 @@ describe('Host utility wedge helpers', () => {
 
     const map = computeAttendeeReliabilityMap(
       [
-        { email: 'regular@sg.com', status: 'CONFIRMED', checkedInAt: lastWeek, eventStartsAt: lastWeek },
-        { email: 'regular@sg.com', status: 'CONFIRMED', checkedInAt: lastWeek, eventStartsAt: lastWeek },
-        { email: 'regular@sg.com', status: 'CONFIRMED', checkedInAt: lastWeek, eventStartsAt: lastWeek },
+        {
+          email: 'regular@sg.com',
+          status: 'CONFIRMED',
+          checkedInAt: lastWeek,
+          eventStartsAt: lastWeek,
+        },
+        {
+          email: 'regular@sg.com',
+          status: 'CONFIRMED',
+          checkedInAt: lastWeek,
+          eventStartsAt: lastWeek,
+        },
+        {
+          email: 'regular@sg.com',
+          status: 'CONFIRMED',
+          checkedInAt: lastWeek,
+          eventStartsAt: lastWeek,
+        },
         { email: 'flake@sg.com', status: 'CONFIRMED', checkedInAt: null, eventStartsAt: lastWeek },
         { email: 'flake@sg.com', status: 'CONFIRMED', checkedInAt: null, eventStartsAt: lastWeek },
-        { email: 'active@sg.com', status: 'CONFIRMED', checkedInAt: null, eventStartsAt: inProgress },
+        {
+          email: 'active@sg.com',
+          status: 'CONFIRMED',
+          checkedInAt: null,
+          eventStartsAt: inProgress,
+        },
       ],
       now,
     )
 
-    expect(map['regular@sg.com']).toMatchObject({ tier: 'regular', attendedCount: 3, badgeLabel: 'Regular · 3×' })
-    expect(map['flake@sg.com']).toMatchObject({ tier: 'flake', noShowCount: 2, badgeLabel: '2 no-shows' })
+    expect(map['regular@sg.com']).toMatchObject({
+      tier: 'regular',
+      attendedCount: 3,
+      badgeLabel: '3/3 attended · Regular',
+    })
+    expect(map['flake@sg.com']).toMatchObject({
+      tier: 'flake',
+      noShowCount: 2,
+      badgeLabel: '0/2 attended',
+    })
     expect(map['active@sg.com']).toMatchObject({ tier: 'first_timer', noShowCount: 0 })
   })
 
@@ -335,7 +365,9 @@ describe('Host utility wedge helpers', () => {
     expect(computePlatformFeeCents(100, 99999)).toBe(25) // clamped to max 25%
 
     expect(
-      extractTicketCodeFromQrPayload('https://web-kappa-two-24.vercel.app/e/sunrise-5k/ticket/SB-AB12CD'),
+      extractTicketCodeFromQrPayload(
+        'https://web-kappa-two-24.vercel.app/e/sunrise-5k/ticket/SB-AB12CD',
+      ),
     ).toBe('SB-AB12CD')
     expect(extractTicketCodeFromQrPayload('sb-xy98zq')).toBe('SB-XY98ZQ')
     expect(extractTicketCodeFromQrPayload('not a valid ticket')).toBeNull()

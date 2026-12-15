@@ -9,10 +9,7 @@ import {
   formatSgd,
   getAppBaseUrl,
 } from '@/lib/hosted-events'
-import {
-  getWaitlistPosition,
-  reconcileAndBackfillEvent,
-} from '@/lib/hosted-event-waitlist'
+import { getWaitlistPosition, reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
 import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { TicketQrCard } from '@/components/events/TicketQrCard'
@@ -113,6 +110,7 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
           promotedFromWaitlist={Boolean(rsvp.promotedAt)}
           cancelCutoffHours={event.cancelCutoffHours}
           isPastCancelCutoff={cutoff.isPastCutoff}
+          refundPending={Boolean(rsvp.refundRequestedAt && !rsvp.stripeRefundId)}
         />
 
         {rsvp.status === 'CONFIRMED' && rsvp.checkedInAt && (

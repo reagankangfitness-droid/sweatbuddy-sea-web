@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
+import { getOwnedCommunityOptions } from '@/lib/community-ownership'
 import { extractSgDateAndTimes, parseEventGroupBuckets } from '@/lib/hosted-events'
 import { getDefaultCoverForCategory } from '@/lib/sg-spots'
 import { SiteHeader } from '@/components/directory/SiteHeader'
@@ -29,14 +30,7 @@ export default async function HostEditEventPage({ params }: PageProps) {
 
   const [event, communities] = await Promise.all([
     prisma.hostedEvent.findUnique({ where: { id } }),
-    prisma.community
-      .findMany({
-        where: { isActive: true, moderationStatus: 'LIVE' },
-        select: { slug: true, name: true },
-        orderBy: { name: 'asc' },
-        take: 250,
-      })
-      .catch(() => []),
+    getOwnedCommunityOptions(host).catch(() => []),
   ])
 
   if (!event || event.hostId !== host.id) {
@@ -73,7 +67,9 @@ export default async function HostEditEventPage({ params }: PageProps) {
             title: event.title,
             description: event.description ?? '',
             category: event.category,
-            communitySlug: event.communitySlug ?? '',
+            communitySlug: communities.some((community) => community.slug === event.communitySlug)
+              ? event.communitySlug!
+              : '',
             date,
             startTime,
             endTime,

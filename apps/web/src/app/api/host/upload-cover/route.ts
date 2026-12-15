@@ -1,4 +1,6 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
+import { getCurrentHost } from '@/lib/host-auth'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 import { UTApi } from 'uploadthing/server'
 
 export const runtime = 'nodejs'
@@ -12,12 +14,7 @@ function hasValidImageSignature(bytes: Uint8Array, mime: string): boolean {
     return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
   }
   if (mime === 'image/png') {
-    return (
-      bytes[0] === 0x89 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x4e &&
-      bytes[3] === 0x47
-    )
+    return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
   }
   if (mime === 'image/webp') {
     return (
@@ -34,8 +31,15 @@ function hasValidImageSignature(bytes: Uint8Array, mime: string): boolean {
   return false
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const host = await getCurrentHost(request)
+    if (!host)
+      return NextResponse.json({ error: 'Sign in to upload a cover photo.' }, { status: 401 })
+    const burstLimit = await checkApiRateLimit(request, 'upload', `host:${host.id}`)
+    if (burstLimit) return burstLimit
+    const dailyLimit = await checkApiRateLimit(request, 'uploadDaily', `host:${host.id}`)
+    if (dailyLimit) return dailyLimit
     if (!process.env.UPLOADTHING_TOKEN) {
       return NextResponse.json(
         { error: 'Photo uploads are not configured on this environment.' },
@@ -51,7 +55,40 @@ export async function POST(request: Request) {
       )
     }
 
-    const formData = await request.formData()
+    // Bound the complete request before multipart parsing, including extra fields.
+    const maxBodyBytes = MAX_BYTES + 64 * 1024
+    const declaredLength = Number(request.headers.get('content-length'))
+    if (declaredLength > maxBodyBytes) {
+      return NextResponse.json({ error: 'Photo must be under 4 MB.' }, { status: 413 })
+    }
+    if (!request.body) {
+      return NextResponse.json({ error: 'Please select an image file to upload.' }, { status: 400 })
+    }
+    const reader = request.body.getReader()
+    const chunks: Uint8Array[] = []
+    let total = 0
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBodyBytes) {
+        await reader.cancel()
+        return NextResponse.json({ error: 'Photo must be under 4 MB.' }, { status: 413 })
+      }
+      chunks.push(value)
+    }
+    const bytes = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    const boundedRequest = new Request(request.url, {
+      method: 'POST',
+      headers: request.headers,
+      body: new Blob([bytes]),
+    })
+    const formData = await boundedRequest.formData()
     const file = formData.get('file')
 
     if (!(file instanceof File)) {
@@ -66,10 +103,7 @@ export async function POST(request: Request) {
     }
 
     if (file.size <= 0 || file.size > MAX_BYTES) {
-      return NextResponse.json(
-        { error: 'Photo must be under 4 MB.' },
-        { status: 400 },
-      )
+      return NextResponse.json({ error: 'Photo must be under 4 MB.' }, { status: 400 })
     }
 
     const buffer = await file.arrayBuffer()
@@ -101,9 +135,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, url })
   } catch (error) {
     console.error('POST /api/host/upload-cover error:', error)
-    return NextResponse.json(
-      { error: 'Could not upload cover photo right now.' },
-      { status: 500 },
-    )
+    return NextResponse.json({ error: 'Could not upload cover photo right now.' }, { status: 500 })
   }
 }

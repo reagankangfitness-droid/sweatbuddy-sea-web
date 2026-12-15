@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
@@ -22,6 +23,9 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const limited = await checkApiRateLimit(request, 'api')
+  if (limited) return limited
+
   let rawBody: unknown
   try {
     rawBody = await request.json()

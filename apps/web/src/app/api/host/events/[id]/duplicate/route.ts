@@ -2,16 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
+import { hasApprovedCommunityOwnership } from '@/lib/community-ownership'
 import { generateEventSlug } from '@/lib/hosted-events'
 
 export const runtime = 'nodejs'
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const host = await getCurrentHost(request)
   if (!host) {
     return NextResponse.json({ error: 'Host sign-in required.' }, { status: 401 })
@@ -42,6 +40,10 @@ export async function POST(
     slug = generateEventSlug(source.title)
   }
 
+  const communitySlug =
+    source.communitySlug && (await hasApprovedCommunityOwnership(host, source.communitySlug))
+      ? source.communitySlug
+      : null
   const cloned = await prisma.hostedEvent.create({
     data: {
       hostId: host.id,
@@ -49,7 +51,7 @@ export async function POST(
       title: source.title,
       description: source.description,
       category: source.category,
-      communitySlug: source.communitySlug,
+      communitySlug,
       startsAt: nextStartsAt,
       endsAt: nextEndsAt,
       locationName: source.locationName,

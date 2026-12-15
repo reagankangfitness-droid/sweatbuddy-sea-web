@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { normalizeCategorySlug } from '@/lib/directory-constants'
 import { getCurrentHost } from '@/lib/host-auth'
+import { hasApprovedCommunityOwnership } from '@/lib/community-ownership'
 import {
   DEFAULT_WAIVER_TEXT,
   parseEventGroupBuckets,
@@ -17,8 +18,14 @@ const updateEventSchema = z.object({
   description: z.string().trim().max(2000).optional().or(z.literal('')),
   category: z.string().trim().min(1).max(60).optional(),
   communitySlug: z.string().trim().max(120).optional().or(z.literal('')),
-  date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Please pick a valid date (YYYY-MM-DD).'),
-  startTime: z.string().trim().regex(/^\d{2}:\d{2}$/, 'Please pick a valid start time.'),
+  date: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Please pick a valid date (YYYY-MM-DD).'),
+  startTime: z
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/, 'Please pick a valid start time.'),
   endTime: z
     .string()
     .trim()
@@ -61,18 +68,13 @@ const updateEventSchema = z.object({
     )
     .max(6)
     .optional(),
-  capacity: z
-    .union([z.number().int().min(1).max(5000), z.null(), z.literal('')])
-    .optional(),
+  capacity: z.union([z.number().int().min(1).max(5000), z.null(), z.literal('')]).optional(),
   priceDollars: z.number().min(0, 'Price cannot be negative.').max(2000).optional(),
   waiverText: z.string().trim().max(4000).optional().or(z.literal('')),
   status: z.enum(['PUBLISHED', 'CANCELLED']).optional(),
 })
 
-export async function GET(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const host = await getCurrentHost(request)
   if (!host) {
     return NextResponse.json({ error: 'Host sign-in required.' }, { status: 401 })
@@ -87,10 +89,7 @@ export async function GET(
   return NextResponse.json({ ok: true, event })
 }
 
-export async function PATCH(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const host = await getCurrentHost(request)
   if (!host) {
     return NextResponse.json({ error: 'Host sign-in required.' }, { status: 401 })
@@ -165,6 +164,15 @@ export async function PATCH(
 
   let communitySlug: string | null = null
   if (input.communitySlug) {
+    if (!(await hasApprovedCommunityOwnership(host, input.communitySlug))) {
+      return NextResponse.json(
+        {
+          error:
+            'An approved ownership claim is required to link this club. Save the session as standalone instead.',
+        },
+        { status: 403 },
+      )
+    }
     const community = await prisma.community.findUnique({
       where: { slug: input.communitySlug },
       select: { slug: true },
@@ -195,12 +203,12 @@ export async function PATCH(
         input.sweatTags !== undefined
           ? Array.from(new Set(input.sweatTags.map((t) => t.trim()).filter(Boolean)))
           : existing.sweatTags,
-      paceOrLevel: input.paceOrLevel !== undefined ? input.paceOrLevel || null : existing.paceOrLevel,
+      paceOrLevel:
+        input.paceOrLevel !== undefined ? input.paceOrLevel || null : existing.paceOrLevel,
       wetWeatherPlan:
         input.wetWeatherPlan !== undefined ? input.wetWeatherPlan || null : existing.wetWeatherPlan,
       soloFriendly: input.soloFriendly ?? existing.soloFriendly,
-      requireEmergencyContact:
-        input.requireEmergencyContact ?? existing.requireEmergencyContact,
+      requireEmergencyContact: input.requireEmergencyContact ?? existing.requireEmergencyContact,
       cancelCutoffHours,
       ...(bucketsProvided
         ? {

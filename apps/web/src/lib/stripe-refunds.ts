@@ -44,12 +44,10 @@ export async function issueRsvpStripeRefund(input: {
       {
         payment_intent: input.stripePaymentIntentId,
         reason: 'requested_by_customer',
-        ...(isConnectTransfer
-          ? { reverse_transfer: true, refund_application_fee: true }
-          : {}),
+        ...(isConnectTransfer ? { reverse_transfer: true, refund_application_fee: true } : {}),
       },
       {
-        idempotencyKey: `rsvp-refund-${input.rsvpId}`,
+        idempotencyKey: `rsvp-refund-${input.stripePaymentIntentId}`,
       },
     )
 
@@ -58,6 +56,7 @@ export async function issueRsvpStripeRefund(input: {
       data: {
         stripeRefundId: refund.id,
         refundedAt: new Date(),
+        stripePaymentIntentId: input.stripePaymentIntentId,
       },
     })
 
@@ -72,4 +71,31 @@ export async function issueRsvpStripeRefund(input: {
       error: message,
     }
   }
+}
+
+/** Retry only refunds explicitly authorized in the same transaction as cancellation. */
+export async function retryPendingRsvpRefunds(): Promise<number> {
+  const pending = await prisma.eventRsvp.findMany({
+    where: {
+      status: { in: ['CANCELLED', 'EXPIRED'] },
+      refundRequestedAt: { not: null },
+      stripeRefundId: null,
+      stripePaymentIntentId: { not: null },
+      amountCents: { gt: 0 },
+    },
+    orderBy: { refundRequestedAt: 'asc' },
+    take: 25,
+    select: { id: true, amountCents: true, stripePaymentIntentId: true, stripeRefundId: true },
+  })
+  let refunded = 0
+  for (const rsvp of pending) {
+    const outcome = await issueRsvpStripeRefund({
+      rsvpId: rsvp.id,
+      amountCents: rsvp.amountCents,
+      stripePaymentIntentId: rsvp.stripePaymentIntentId,
+      existingRefundId: rsvp.stripeRefundId,
+    })
+    if (outcome.refunded) refunded++
+  }
+  return refunded
 }

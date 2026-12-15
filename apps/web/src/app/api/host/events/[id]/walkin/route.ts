@@ -13,14 +13,11 @@ const walkInSchema = z.object({
   phone: z.string().trim().max(40).optional().or(z.literal('')),
   groupLabel: z.string().trim().max(80).optional().or(z.literal('')),
   waiverAccepted: z.literal(true, {
-    errorMap: () => ({ message: 'Guest must accept the liability waiver.' }),
+    error: 'Guest must accept the liability waiver.',
   }),
 })
 
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const host = await getCurrentHost(request)
   if (!host) {
     return NextResponse.json({ error: 'Host sign-in required.' }, { status: 401 })

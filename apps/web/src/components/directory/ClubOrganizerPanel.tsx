@@ -11,11 +11,7 @@ interface ClubOrganizerPanelProps {
   variant?: 'sidebar' | 'inline'
 }
 
-export function ClubOrganizerPanel({
-  slug,
-  name,
-  variant = 'sidebar',
-}: ClubOrganizerPanelProps) {
+export function ClubOrganizerPanel({ slug, name, variant = 'sidebar' }: ClubOrganizerPanelProps) {
   const [claimOpen, setClaimOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
@@ -32,6 +28,7 @@ export function ClubOrganizerPanel({
   const [confirmNote, setConfirmNote] = useState('')
   const [confirmSubmitting, setConfirmSubmitting] = useState(false)
   const [confirmedToday, setConfirmedToday] = useState(false)
+  const [scheduleVerified, setScheduleVerified] = useState(false)
 
   const hostNewHref = `/host/new?club=${encodeURIComponent(slug)}`
 
@@ -55,7 +52,7 @@ export function ClubOrganizerPanel({
         throw new Error(data.error || 'Could not submit claim')
       }
       setClaimSuccess(true)
-      toast('Claim received — you can start publishing right away')
+      toast('Claim received — club ownership is pending review')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Unable to submit claim')
     } finally {
@@ -81,8 +78,13 @@ export function ClubOrganizerPanel({
         throw new Error(data.error || 'Could not confirm schedule')
       }
       setConfirmedToday(true)
+      setScheduleVerified(data.verified === true)
       setConfirmOpen(false)
-      toast('Schedule confirmed for this week')
+      toast(
+        data.verified === true
+          ? 'Schedule confirmed for this week'
+          : 'Schedule update sent for review',
+      )
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Unable to confirm schedule')
     } finally {
@@ -102,9 +104,7 @@ export function ClubOrganizerPanel({
         <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F4EB7A]">
           For organizers
         </p>
-        <h3 className="mt-1.5 text-base font-semibold tracking-tight text-white">
-          Run {name}?
-        </h3>
+        <h3 className="mt-1.5 text-base font-semibold tracking-tight text-white">Run {name}?</h3>
         <p className="mt-1 text-xs leading-relaxed text-white/70">
           Turn on 1-tap RSVPs, inline waivers, and instant Card &amp; PayNow passes — zero app
           download for your crew.
@@ -138,7 +138,9 @@ export function ClubOrganizerPanel({
               className="inline-flex h-9 items-center justify-center gap-1 rounded-full border border-white/15 bg-white/5 px-3 text-[11px] font-semibold text-white/90 transition-colors hover:border-white/35 hover:bg-white/10"
             >
               <CheckCircle2 className="h-3.5 w-3.5 text-[#F4EB7A]" />
-              <span>{confirmedToday ? 'Confirmed' : 'Confirm times'}</span>
+              <span>
+                {confirmedToday ? (scheduleVerified ? 'Confirmed' : 'Submitted') : 'Confirm times'}
+              </span>
             </button>
           </div>
         </div>
@@ -146,7 +148,9 @@ export function ClubOrganizerPanel({
         {confirmedToday && (
           <p className="mt-3 flex items-center gap-1.5 text-[11px] font-medium text-[#F4EB7A]">
             <Check className="h-3.5 w-3.5 shrink-0" />
-            Schedule marked current today.
+            {scheduleVerified
+              ? 'Schedule marked current today.'
+              : 'Schedule update pending organizer review.'}
           </p>
         )}
 
@@ -156,7 +160,8 @@ export function ClubOrganizerPanel({
             className="mt-3.5 space-y-2.5 border-t border-white/10 pt-3.5"
           >
             <p className="text-[11px] font-medium text-white/80">
-              Confirm this week&apos;s schedule is still active:
+              Send a schedule check. Unverified submissions are reviewed before the schedule is
+              marked current:
             </p>
             <input
               type="text"
@@ -186,7 +191,7 @@ export function ClubOrganizerPanel({
                 disabled={confirmSubmitting}
                 className="rounded-full bg-[#F4EB7A] px-3.5 py-1.5 text-[11px] font-semibold text-[#0A0A0A] disabled:opacity-50"
               >
-                {confirmSubmitting ? 'Saving...' : 'Confirm live'}
+                {confirmSubmitting ? 'Saving...' : 'Submit schedule check'}
               </button>
             </div>
           </form>
@@ -231,15 +236,15 @@ export function ClubOrganizerPanel({
                 </div>
                 <p className="mt-3 text-sm font-semibold text-[#0A0A0A]">Claim request received</p>
                 <p className="mt-1 text-xs text-[#525252]">
-                  We&apos;ll verify your handle shortly. You can already publish your next session
-                  with pre-filled club details.
+                  We&apos;ll review your ownership proof. You can link sessions to this club once
+                  approved, or publish a standalone session now.
                 </p>
                 <div className="mt-4 flex flex-col gap-2">
                   <Link
-                    href={hostNewHref}
+                    href="/host/new"
                     className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:bg-[#262626]"
                   >
-                    <span>Publish your first session</span>
+                    <span>Create a standalone session</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                   <button
@@ -266,7 +271,9 @@ export function ClubOrganizerPanel({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#0A0A0A]">Work or host email</label>
+                  <label className="block text-xs font-semibold text-[#0A0A0A]">
+                    Work or host email
+                  </label>
                   <input
                     type="email"
                     required

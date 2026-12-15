@@ -1,144 +1,181 @@
+import { createHash } from 'node:crypto'
+import { isIP } from 'node:net'
 import { Ratelimit } from '@upstash/ratelimit'
 import { Redis } from '@upstash/redis'
 import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
 
-// ============================================================
-// Upstash Redis-backed rate limiting (for API route protection)
-// ============================================================
+// Production limits are shared across instances. PostgreSQL is the durable fallback
+// when Redis is absent or unavailable; an unavailable backend never allows writes.
+export const API_RATE_LIMITS = {
+  auth: { maxRequests: 5, windowMs: 60_000, duration: '60 s' },
+  api: { maxRequests: 30, windowMs: 60_000, duration: '60 s' },
+  payment: { maxRequests: 10, windowMs: 60_000, duration: '60 s' },
+  email: { maxRequests: 3, windowMs: 15 * 60_000, duration: '15 m' },
+  upload: { maxRequests: 5, windowMs: 60_000, duration: '60 s' },
+  uploadDaily: { maxRequests: 20, windowMs: 24 * 60 * 60_000, duration: '1 d' },
+  report: { maxRequests: 5, windowMs: 10 * 60_000, duration: '10 m' },
+} as const
 
-// Only create rate limiters if Redis is configured
-const redis = process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-  ? new Redis({
-      url: process.env.UPSTASH_REDIS_REST_URL,
-      token: process.env.UPSTASH_REDIS_REST_TOKEN,
-    })
-  : null
+export type RateLimitTier = keyof typeof API_RATE_LIMITS
 
-// Different rate limit tiers
-export const rateLimiters = {
-  // Strict: auth endpoints (5 requests per 60 seconds)
-  auth: redis
-    ? new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(5, '60 s'), prefix: 'rl:auth' })
-    : null,
-  // Standard: API endpoints (30 requests per 60 seconds)
-  api: redis
-    ? new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(30, '60 s'), prefix: 'rl:api' })
-    : null,
-  // Strict: payment endpoints (10 requests per 60 seconds)
-  payment: redis
-    ? new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10, '60 s'), prefix: 'rl:payment' })
-    : null,
-}
+const redis =
+  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+    ? new Redis({
+        url: process.env.UPSTASH_REDIS_REST_URL,
+        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+      })
+    : null
 
-export type RateLimitTier = keyof typeof rateLimiters
+export const rateLimiters = Object.fromEntries(
+  Object.entries(API_RATE_LIMITS).map(([tier, config]) => [
+    tier,
+    redis
+      ? new Ratelimit({
+          redis,
+          limiter: Ratelimit.slidingWindow(config.maxRequests, config.duration),
+          prefix: `rl:${tier}`,
+          timeout: 1000,
+        })
+      : null,
+  ]),
+) as Record<RateLimitTier, Ratelimit | null>
 
-const FALLBACK_LIMITS: Record<RateLimitTier, { maxRequests: number; windowMs: number }> = {
-  auth: { maxRequests: 5, windowMs: 60_000 },
-  api: { maxRequests: 30, windowMs: 60_000 },
-  payment: { maxRequests: 10, windowMs: 60_000 },
-}
+const fallbackApiStore = new Map<string, { timestamps: number[]; windowMs: number }>()
 
-const fallbackApiStore = new Map<string, { timestamps: number[] }>()
-let fallbackLastCleanup = Date.now()
-
-function checkFallbackApiRateLimit(
-  key: string,
-  tier: RateLimitTier,
-): { allowed: boolean; limit: number; remaining: number; reset: number } {
-  const config = FALLBACK_LIMITS[tier]
+function checkFallbackApiRateLimit(key: string, tier: RateLimitTier) {
+  const { maxRequests, windowMs } = API_RATE_LIMITS[tier]
   const now = Date.now()
-  const cutoff = now - config.windowMs
-
-  if (now - fallbackLastCleanup > 5 * 60_000) {
-    fallbackLastCleanup = now
+  // Bounded memory for development/test only; never used by production.
+  if (fallbackApiStore.size > 10_000) {
     for (const [entryKey, entry] of fallbackApiStore) {
-      entry.timestamps = entry.timestamps.filter((timestamp) => timestamp > cutoff)
-      if (entry.timestamps.length === 0) fallbackApiStore.delete(entryKey)
+      if (!entry.timestamps.some((timestamp) => timestamp > now - entry.windowMs)) {
+        fallbackApiStore.delete(entryKey)
+      }
+    }
+    if (fallbackApiStore.size > 10_000) {
+      return { success: false, limit: maxRequests, remaining: 0, reset: now + windowMs }
     }
   }
-
-  const entry = fallbackApiStore.get(key) ?? { timestamps: [] }
-  entry.timestamps = entry.timestamps.filter((timestamp) => timestamp > cutoff)
-
-  const reset = entry.timestamps[0]
-    ? entry.timestamps[0] + config.windowMs
-    : now + config.windowMs
-
-  if (entry.timestamps.length >= config.maxRequests) {
-    fallbackApiStore.set(key, entry)
-    return {
-      allowed: false,
-      limit: config.maxRequests,
-      remaining: 0,
-      reset,
-    }
+  const entry = fallbackApiStore.get(key) ?? { timestamps: [], windowMs }
+  entry.timestamps = entry.timestamps.filter((timestamp) => timestamp > now - windowMs)
+  const reset = entry.timestamps[0] ? entry.timestamps[0] + windowMs : now + windowMs
+  if (entry.timestamps.length >= maxRequests) {
+    return { success: false, limit: maxRequests, remaining: 0, reset }
   }
-
   entry.timestamps.push(now)
   fallbackApiStore.set(key, entry)
-
   return {
-    allowed: true,
-    limit: config.maxRequests,
-    remaining: Math.max(0, config.maxRequests - entry.timestamps.length),
+    success: true,
+    limit: maxRequests,
+    remaining: maxRequests - entry.timestamps.length,
     reset,
   }
 }
 
-export function getClientIp(request: NextRequest): string {
-  return (
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+export function getClientIp(request: Request): string {
+  const trusted =
+    process.env.VERCEL === '1' ||
+    process.env.TRUST_PROXY_HEADERS === '1' ||
+    process.env.NODE_ENV !== 'production'
+  if (!trusted) return 'unknown'
+  // Vercel overwrites forwarding headers. Self-hosted deployments must explicitly
+  // trust a proxy which strips client-supplied forwarding headers.
+  const value =
+    (process.env.VERCEL === '1' ? request.headers.get('x-vercel-forwarded-for') : null) ||
+    request.headers.get('x-forwarded-for') ||
     request.headers.get('x-real-ip') ||
-    'unknown'
-  )
+    ''
+  const ip = value.split(',')[0].trim().toLowerCase()
+  return isIP(ip) ? ip : 'unknown'
+}
+
+async function checkDatabaseRateLimit(key: string, tier: RateLimitTier) {
+  const { prisma } = await import('./prisma')
+  const { maxRequests, windowMs } = API_RATE_LIMITS[tier]
+  const now = Date.now()
+  const windowStart = new Date(Math.floor(now / windowMs) * windowMs)
+  const reset = windowStart.getTime() + windowMs
+  const expiresAt = new Date(reset)
+  // One atomic upsert prevents parallel instances from exceeding a shared bucket.
+  // Bounded indexed cleanup also retires identifiers that have stopped visiting.
+  const rows = await prisma.$queryRaw<Array<{ count: number }>>`
+    WITH cleanup AS (
+      DELETE FROM security_rate_limits
+      WHERE key IN (
+        SELECT key FROM security_rate_limits
+        WHERE expires_at < ${new Date(now - 24 * 60 * 60_000)} AND key <> ${key}
+        ORDER BY expires_at LIMIT 20
+      )
+    )
+    INSERT INTO security_rate_limits (key, window_start, count, expires_at)
+    VALUES (${key}, ${windowStart}, 1, ${expiresAt})
+    ON CONFLICT (key) DO UPDATE SET
+      count = CASE WHEN security_rate_limits.window_start = EXCLUDED.window_start
+        THEN LEAST(security_rate_limits.count + 1, ${maxRequests + 1}) ELSE 1 END,
+      window_start = EXCLUDED.window_start,
+      expires_at = EXCLUDED.expires_at
+    RETURNING count
+  `
+  if (rows.length !== 1 || !Number.isInteger(rows[0].count)) {
+    throw new Error('Invalid rate limit response')
+  }
+  return {
+    success: rows[0].count <= maxRequests,
+    limit: maxRequests,
+    remaining: Math.max(0, maxRequests - rows[0].count),
+    reset,
+  }
 }
 
 export async function checkApiRateLimit(
-  request: NextRequest,
+  request: Request,
   tier: RateLimitTier = 'api',
   identifier?: string,
 ): Promise<NextResponse | null> {
+  // Hash identifiers so raw IP addresses and recipient emails are not stored.
+  const key = createHash('sha256')
+    .update(`${tier}:${identifier || getClientIp(request)}`)
+    .digest('hex')
   const limiter = rateLimiters[tier]
-  if (!limiter) {
-    const id = identifier || getClientIp(request)
-    const result = checkFallbackApiRateLimit(`${tier}:${id}`, tier)
-
-    if (!result.allowed) {
-      return NextResponse.json(
-        { error: 'Too many requests. Please try again later.' },
-        {
-          status: 429,
-          headers: {
-            'X-RateLimit-Limit': result.limit.toString(),
-            'X-RateLimit-Remaining': result.remaining.toString(),
-            'X-RateLimit-Reset': result.reset.toString(),
-          },
-        },
-      )
+  let result
+  try {
+    if (limiter) {
+      try {
+        const redisResult = await limiter.limit(key)
+        // Upstash reports timeouts as success=true; never accept that fail-open result.
+        result =
+          redisResult.reason === 'timeout' ? await checkDatabaseRateLimit(key, tier) : redisResult
+      } catch {
+        result = await checkDatabaseRateLimit(key, tier)
+      }
+    } else if (process.env.NODE_ENV === 'production') {
+      result = await checkDatabaseRateLimit(key, tier)
+    } else {
+      result = checkFallbackApiRateLimit(key, tier)
     }
-
-    return null
+  } catch {
+    console.error('[rate-limit] Durable backend unavailable')
+    return NextResponse.json(
+      { error: 'This action is temporarily unavailable. Please try again shortly.' },
+      { status: 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    )
   }
-
-  const id = identifier || getClientIp(request)
-  const { success, limit, reset, remaining } = await limiter.limit(id)
-
-  if (!success) {
+  if (!result.success) {
     return NextResponse.json(
       { error: 'Too many requests. Please try again later.' },
       {
         status: 429,
         headers: {
-          'X-RateLimit-Limit': limit.toString(),
-          'X-RateLimit-Remaining': remaining.toString(),
-          'X-RateLimit-Reset': reset.toString(),
+          'Retry-After': String(Math.max(1, Math.ceil((result.reset - Date.now()) / 1000))),
+          'X-RateLimit-Limit': String(result.limit),
+          'X-RateLimit-Remaining': String(result.remaining),
+          'X-RateLimit-Reset': String(result.reset),
+          'Cache-Control': 'no-store',
         },
       },
     )
   }
-
-  return null // Not rate limited
+  return null
 }
 
 // ============================================================
@@ -148,7 +185,8 @@ export async function checkApiRateLimit(
 /**
  * Simple in-memory rate limiter for serverless AI endpoints.
  * Tracks requests per user with a sliding window.
- * State resets on cold start — acceptable for Vercel serverless.
+ * State resets on cold start. Use only for non-security UX hints; API writes
+ * must use the shared async checkApiRateLimit above.
  */
 
 interface RateLimitEntry {
@@ -189,7 +227,7 @@ export function checkRateLimit(
   userId: string,
   endpoint: string,
   maxRequests: number,
-  windowMs: number
+  windowMs: number,
 ): RateLimitResult {
   cleanup(windowMs)
 

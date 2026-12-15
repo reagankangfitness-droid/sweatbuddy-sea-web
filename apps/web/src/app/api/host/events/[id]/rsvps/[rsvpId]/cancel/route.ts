@@ -50,13 +50,9 @@ export async function POST(
       return { error: 'Attendee not found.', status: 404 as const }
     }
 
-    if (rsvp.status === 'CANCELLED') {
-      return { ok: true as const, event, promoted: [], cancelledId: rsvp.id }
-    }
-
     const refundTarget =
       shouldRefund &&
-      rsvp.status === 'CONFIRMED' &&
+      (rsvp.status === 'CONFIRMED' || rsvp.status === 'CANCELLED') &&
       rsvp.amountCents > 0 &&
       rsvp.stripePaymentIntentId
         ? {
@@ -74,6 +70,7 @@ export async function POST(
         cancelledAt: now,
         expiresAt: null,
         checkedInAt: null,
+        refundRequestedAt: refundTarget ? (rsvp.refundRequestedAt ?? now) : undefined,
       },
     })
 
@@ -99,6 +96,16 @@ export async function POST(
       : { attempted: false, refunded: false, refundId: null }
 
   notifyPromotedAttendees(result.event, result.promoted, getAppBaseUrl(request.url))
+
+  if (result.refundTarget && !refundOutcome.refunded) {
+    return NextResponse.json(
+      {
+        error: 'The attendee is removed. Their refund is pending; please retry shortly.',
+        refundPending: true,
+      },
+      { status: 503 },
+    )
+  }
 
   return NextResponse.json({
     ok: true,

@@ -16,10 +16,18 @@
   },
   "packageManager": "pnpm@8.15.0",
   "engines": {
-    "node": ">=18.0.0",
+    "node": "^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0",
     "pnpm": ">=8.0.0"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.3.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "@effect/platform": "0.97.2",
+      "effect": "3.22.6",
+      "@sentry/bundler-plugins>glob": "^15.0.5",
+      "zod": "^4.6.7"
+    }
   }
 }

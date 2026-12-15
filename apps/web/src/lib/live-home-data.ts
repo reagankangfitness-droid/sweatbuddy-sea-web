@@ -3,6 +3,7 @@ import { getPublishedCommunities } from '@/lib/directory'
 import { getLiveScheduleRows } from '@/lib/session-store'
 import { getUpcomingSessions } from '@/lib/weekly-sessions'
 import { getAreaActivityPulse } from '@/lib/site-presence'
+import { communityOwnershipKey, getApprovedCommunityOwnershipKeys } from '@/lib/community-ownership'
 import {
   buildLiveMapEvents,
   type LiveBeaconStatus,
@@ -23,7 +24,7 @@ async function getUpcomingHostedEvents(now: Date): Promise<RawUpcomingHostedEven
         startsAt: { gte: windowStart, lte: windowEnd },
       },
       include: {
-        host: { select: { name: true, clubName: true } },
+        host: { select: { name: true, clubName: true, email: true } },
         rsvps: {
           where: {
             OR: [
@@ -39,12 +40,18 @@ async function getUpcomingHostedEvents(now: Date): Promise<RawUpcomingHostedEven
       take: 60,
     })
 
+    const ownershipKeys = await getApprovedCommunityOwnershipKeys(rows.map((row) => row.host.email))
+
     return rows.map((row) => ({
       id: row.id,
       slug: row.slug,
       title: row.title,
       category: row.category,
-      communitySlug: row.communitySlug,
+      communitySlug:
+        row.communitySlug &&
+        ownershipKeys.has(communityOwnershipKey(row.host.email, row.communitySlug))
+          ? row.communitySlug
+          : null,
       startsAt: row.startsAt,
       endsAt: row.endsAt,
       locationName: row.locationName,

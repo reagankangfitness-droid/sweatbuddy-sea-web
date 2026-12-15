@@ -4,15 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { QRCodeSVG } from 'qrcode.react'
-import {
-  CalendarPlus,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  Lock,
-  Sparkles,
-  XCircle,
-} from 'lucide-react'
+import { CalendarPlus, CheckCircle2, Clock, Loader2, Lock, Sparkles, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatSgd } from '@/lib/hosted-events'
 
@@ -30,6 +22,7 @@ interface TicketQrCardProps {
   promotedFromWaitlist: boolean
   cancelCutoffHours?: number | null
   isPastCancelCutoff?: boolean
+  refundPending?: boolean
 }
 
 function formatRemaining(expiresAtIso: string | null, nowMs: number): string | null {
@@ -54,6 +47,7 @@ export function TicketQrCard({
   promotedFromWaitlist,
   cancelCutoffHours = null,
   isPastCancelCutoff = false,
+  refundPending = false,
 }: TicketQrCardProps) {
   const router = useRouter()
   const [polls, setPolls] = useState(0)
@@ -142,6 +136,13 @@ export function TicketQrCard({
         window.location.href = data.checkoutUrl
         return
       }
+      if (data.awaitingPayment) {
+        toast.info(
+          'Your payment is still being confirmed. We’ll update your pass when it finishes.',
+        )
+        router.refresh()
+        return
+      }
       toast.success('Spot confirmed!')
       router.refresh()
     } catch {
@@ -170,16 +171,12 @@ export function TicketQrCard({
           ) : isOffered ? (
             <>
               <Sparkles className="h-4 w-4" />
-              <span>
-                Spot held for you{remainingLabel ? ` · ${remainingLabel} left` : ''}
-              </span>
+              <span>Spot held for you{remainingLabel ? ` · ${remainingLabel} left` : ''}</span>
             </>
           ) : isWaitlisted ? (
             <>
               <Clock className="h-4 w-4" />
-              <span>
-                Waitlist {waitlistPosition ? `#${waitlistPosition}` : 'active'}
-              </span>
+              <span>Waitlist {waitlistPosition ? `#${waitlistPosition}` : 'active'}</span>
             </>
           ) : isPending ? (
             <>
@@ -200,13 +197,7 @@ export function TicketQrCard({
         {isConfirmed ? (
           <>
             <div className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm">
-              <QRCodeSVG
-                value={qrValue}
-                size={196}
-                level="M"
-                bgColor="#FFFFFF"
-                fgColor="#0A0A0A"
-              />
+              <QRCodeSVG value={qrValue} size={196} level="M" bgColor="#FFFFFF" fgColor="#0A0A0A" />
             </div>
             <p className="mt-4 font-mono text-sm font-bold tracking-widest text-[#0A0A0A]">
               {ticketCode}
@@ -293,6 +284,14 @@ export function TicketQrCard({
             </p>
             <button
               type="button"
+              onClick={handleClaimOffer}
+              disabled={claiming}
+              className="mt-5 inline-flex h-11 items-center justify-center rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              {claiming ? 'Opening checkout...' : 'Continue payment'}
+            </button>
+            <button
+              type="button"
               onClick={() => router.refresh()}
               className="mt-5 rounded-full border border-black/15 px-4 py-2 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
             >
@@ -302,13 +301,27 @@ export function TicketQrCard({
         ) : (
           <div className="py-6">
             <p className="text-base font-semibold text-[#0A0A0A]">
-              {status === 'CANCELLED' ? 'Your spot has been released' : 'This hold has expired'}
+              {refundPending
+                ? 'Your refund is pending'
+                : status === 'CANCELLED'
+                  ? 'Your spot has been released'
+                  : 'This hold has expired'}
             </p>
             <p className="mt-1.5 max-w-xs text-sm text-[#525252]">
               {status === 'CANCELLED'
                 ? 'Thanks for letting the crew know early—if anyone was on the waitlist, they were notified automatically.'
-                : 'The 15-minute hold ended. Head back to the event page to grab an open spot or rejoin the waitlist.'}
+                : 'Your reservation hold ended. Head back to the event page to grab an open spot or rejoin the waitlist. A payment completed after the hold ends will be refunded.'}
             </p>
+            {refundPending && (
+              <button
+                type="button"
+                onClick={handleReleaseSpot}
+                disabled={cancelling}
+                className="mt-4 rounded-full bg-[#0A0A0A] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {cancelling ? 'Retrying refund...' : 'Retry refund'}
+              </button>
+            )}
             <Link
               href={`/e/${slug}`}
               className="mt-5 inline-flex h-10 items-center justify-center rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:bg-[#262626]"

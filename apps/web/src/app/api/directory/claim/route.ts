@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCommunityBySlug } from '@/lib/directory'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export async function POST(request: NextRequest) {
+  const limited = await checkApiRateLimit(request, 'report')
+  if (limited) return limited
   try {
     const body = await request.json().catch(() => null)
     if (!body || typeof body !== 'object') {
@@ -34,7 +37,10 @@ export async function POST(request: NextRequest) {
     }
     if (proofHandle.length < 2) {
       return NextResponse.json(
-        { error: 'Add your club Instagram, Strava, Telegram, or website so we can verify ownership.' },
+        {
+          error:
+            'Add your club Instagram, Strava, Telegram, or website so we can verify ownership.',
+        },
         { status: 400 },
       )
     }
@@ -65,7 +71,8 @@ export async function POST(request: NextRequest) {
       {
         ok: true,
         id: record.id,
-        hostNewUrl: `/host/new?club=${encodeURIComponent(community.slug)}`,
+        status: 'pending_review',
+        hostNewUrl: '/host/new',
       },
       { status: 201 },
     )

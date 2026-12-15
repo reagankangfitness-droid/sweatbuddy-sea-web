@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { sendEmail } from '@/lib/email'
 import { createHostMagicToken, sanitizeAccountNextPath } from '@/lib/host-auth'
-import { getAppBaseUrl } from '@/lib/hosted-events'
+import { getAuthOrigin } from '@/lib/auth-origin'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 
 export const runtime = 'nodejs'
 
@@ -23,6 +24,9 @@ function escapeHtml(value: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  const ipLimit = await checkApiRateLimit(request, 'auth')
+  if (ipLimit) return ipLimit
+
   let rawBody: unknown
   try {
     rawBody = await request.json()
@@ -39,6 +43,9 @@ export async function POST(request: NextRequest) {
   }
 
   const email = parsed.data.email.toLowerCase()
+  const recipientLimit = await checkApiRateLimit(request, 'email', `magic-link:${email}`)
+  if (recipientLimit) return recipientLimit
+
   const nextPath = sanitizeAccountNextPath(parsed.data.next)
 
   const token = createHostMagicToken({
@@ -49,12 +56,7 @@ export async function POST(request: NextRequest) {
   })
 
   const isDev = process.env.NODE_ENV !== 'production'
-  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
-  const hostHeader = forwardedHost || request.headers.get('host')?.trim()
-  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'https'
-  const origin = hostHeader
-    ? `${isDev && hostHeader.startsWith('localhost') ? 'http' : forwardedProto}://${hostHeader}`
-    : getAppBaseUrl(request.url)
+  const origin = getAuthOrigin(request.url)
   const verifyUrl = `${origin}/host/verify?token=${encodeURIComponent(token)}`
 
   const greetingName = parsed.data.name?.trim()

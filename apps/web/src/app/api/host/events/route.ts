@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { normalizeCategorySlug } from '@/lib/directory-constants'
 import { getCurrentHost } from '@/lib/host-auth'
+import { hasApprovedCommunityOwnership } from '@/lib/community-ownership'
 import {
   DEFAULT_WAIVER_TEXT,
   computeCapacityStats,
@@ -23,8 +24,14 @@ const createEventSchema = z.object({
   description: z.string().trim().max(2000).optional().or(z.literal('')),
   category: z.string().trim().min(1).max(60).optional(),
   communitySlug: z.string().trim().max(120).optional().or(z.literal('')),
-  date: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Please pick a valid date (YYYY-MM-DD).'),
-  startTime: z.string().trim().regex(/^\d{2}:\d{2}$/, 'Please pick a valid start time.'),
+  date: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Please pick a valid date (YYYY-MM-DD).'),
+  startTime: z
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/, 'Please pick a valid start time.'),
   endTime: z
     .string()
     .trim()
@@ -68,9 +75,7 @@ const createEventSchema = z.object({
     .max(6)
     .optional(),
   repeatWeeks: z.number().int().min(1).max(4).optional(),
-  capacity: z
-    .union([z.number().int().min(1).max(5000), z.null(), z.literal('')])
-    .optional(),
+  capacity: z.union([z.number().int().min(1).max(5000), z.null(), z.literal('')]).optional(),
   priceDollars: z.number().min(0, 'Price cannot be negative.').max(2000).optional(),
   waiverText: z.string().trim().max(4000).optional().or(z.literal('')),
 })
@@ -191,10 +196,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid end time.' }, { status: 400 })
     }
     if (endsAt <= startsAt) {
-      return NextResponse.json(
-        { error: 'End time must be after start time.' },
-        { status: 400 },
-      )
+      return NextResponse.json({ error: 'End time must be after start time.' }, { status: 400 })
     }
   }
 
@@ -227,6 +229,15 @@ export async function POST(request: NextRequest) {
 
   let communitySlug: string | null = null
   if (input.communitySlug) {
+    if (!(await hasApprovedCommunityOwnership(host, input.communitySlug))) {
+      return NextResponse.json(
+        {
+          error:
+            'An approved ownership claim is required to publish for this club. You can publish a standalone session instead.',
+        },
+        { status: 403 },
+      )
+    }
     const community = await prisma.community.findUnique({
       where: { slug: input.communitySlug },
       select: { slug: true },
@@ -239,7 +250,9 @@ export async function POST(request: NextRequest) {
   const normalizedCategory = normalizeCategorySlug(input.category)
   const safeCover =
     sanitizeCoverImageUrl(input.coverImage) ?? getDefaultCoverForCategory(normalizedCategory)
-  const sweatTags = Array.from(new Set((input.sweatTags ?? []).map((t) => t.trim()).filter(Boolean)))
+  const sweatTags = Array.from(
+    new Set((input.sweatTags ?? []).map((t) => t.trim()).filter(Boolean)),
+  )
   const repeatWeeks = input.repeatWeeks ?? 1
   const seriesId = repeatWeeks > 1 ? `ser_${seriesNano()}` : null
 

@@ -33,7 +33,7 @@ There is currently no separate `apps/api` NestJS service and no mobile app in th
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 24 LTS (or a supported version matching the package `engines` range)
 - pnpm 8+
 - PostgreSQL database
 
@@ -83,6 +83,19 @@ pnpm dev
 The web app starts through Turborepo and Next.js, normally at `http://localhost:3000`.
 
 ## Commands
+
+Security updates add database migrations for shared rate limits and retryable refund requests.
+Before deploying these changes, apply the migrations from `apps/web` using
+`npx prisma migrate deploy`. Generate the local client with `npx prisma generate`.
+Production write endpoints fail closed if both Redis and the database limiter are unavailable.
+Configure `NEXT_PUBLIC_APP_URL` as the canonical HTTPS origin. Self-hosted deployments must
+strip client-supplied forwarding headers before setting `TRUST_PROXY_HEADERS=1`.
+
+The previously tracked `.env.vercel` is now ignored and untracked; its local copy is preserved.
+Revoke/rotate its historical Clerk webhook signing secret at the provider if it is still active.
+Removing a file from tracking does not remove past commits. The authenticated `/api/cron/host-ops`
+job retries explicitly requested refunds; keep its existing scheduler configured and protected
+by `CRON_SECRET`. Attendees and hosts can also retry pending refunds directly.
 
 ```bash
 pnpm build          # Build the workspace

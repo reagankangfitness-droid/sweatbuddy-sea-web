@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { SAFETY_REPORT_REASONS } from '@/lib/host-trust-shared'
@@ -17,6 +18,9 @@ const reportSchema = z.object({
 })
 
 export async function POST(request: NextRequest) {
+  const limited = await checkApiRateLimit(request, 'report')
+  if (limited) return limited
+
   let rawBody: unknown
   try {
     rawBody = await request.json()

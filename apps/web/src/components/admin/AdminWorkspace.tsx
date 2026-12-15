@@ -353,7 +353,7 @@ export function AdminWorkspace({
   async function handleInboxAction(
     kind: 'nomination' | 'report',
     id: string,
-    action: 'approve' | 'reject' | 'resolve' | 'dismiss',
+    action: 'approve' | 'reject' | 'resolve' | 'dismiss' | 'approve_claim' | 'verify_schedule',
   ) {
     const response = await fetch('/api/admin/inbox', {
       method: 'PATCH',
@@ -374,7 +374,15 @@ export function AdminWorkspace({
       }
     } else {
       setReports((prev) => prev.filter((item) => item.id !== id))
-      toast(action === 'dismiss' ? 'Report dismissed' : 'Report resolved')
+      toast(
+        action === 'approve_claim'
+          ? 'Club ownership approved for the claimant email'
+          : action === 'verify_schedule'
+            ? 'Schedule verified'
+            : action === 'dismiss'
+              ? 'Report dismissed'
+              : 'Report resolved',
+      )
     }
   }
 
@@ -432,7 +440,9 @@ export function AdminWorkspace({
               type="button"
               onClick={() => setTab('communities')}
               className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                tab === 'communities' ? 'bg-[#0A0A0A] text-white' : 'text-[#525252] hover:text-[#0A0A0A]'
+                tab === 'communities'
+                  ? 'bg-[#0A0A0A] text-white'
+                  : 'text-[#525252] hover:text-[#0A0A0A]'
               }`}
             >
               Communities ({communities.length})
@@ -441,7 +451,9 @@ export function AdminWorkspace({
               type="button"
               onClick={() => setTab('sessions')}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                tab === 'sessions' ? 'bg-[#0A0A0A] text-white' : 'text-[#525252] hover:text-[#0A0A0A]'
+                tab === 'sessions'
+                  ? 'bg-[#0A0A0A] text-white'
+                  : 'text-[#525252] hover:text-[#0A0A0A]'
               }`}
             >
               <CalendarDays className="h-3.5 w-3.5" />
@@ -480,7 +492,9 @@ export function AdminWorkspace({
               type="button"
               onClick={() => setTab('safety')}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                tab === 'safety' ? 'bg-[#0A0A0A] text-[#F4EB7A]' : 'text-[#525252] hover:text-[#0A0A0A]'
+                tab === 'safety'
+                  ? 'bg-[#0A0A0A] text-[#F4EB7A]'
+                  : 'text-[#525252] hover:text-[#0A0A0A]'
               }`}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -665,7 +679,9 @@ export function AdminWorkspace({
                   type="button"
                   onClick={() => setImportMode('json')}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-                    importMode === 'json' ? 'bg-[#0A0A0A] text-white' : 'bg-[#F6F6F5] text-[#525252]'
+                    importMode === 'json'
+                      ? 'bg-[#0A0A0A] text-white'
+                      : 'bg-[#F6F6F5] text-[#525252]'
                   }`}
                 >
                   JSON
@@ -809,13 +825,35 @@ export function AdminWorkspace({
                         {item.details}
                       </p>
                     )}
+                    {item.issueType === 'claim_club' && (
+                      <p className="mt-2 text-xs text-[#525252]">
+                        Claimant: {item.reporterEmail || 'No email provided'}. Approve only after
+                        checking that this email controls the club.
+                      </p>
+                    )}
                     <div className="mt-3 flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleInboxAction('report', item.id, 'resolve')}
+                        onClick={() =>
+                          handleInboxAction(
+                            'report',
+                            item.id,
+                            item.issueType === 'claim_club'
+                              ? 'approve_claim'
+                              : ['schedule_confirmation', 'schedule_confirmed'].includes(
+                                    item.issueType,
+                                  )
+                                ? 'verify_schedule'
+                                : 'resolve',
+                          )
+                        }
                         className="rounded-full bg-[#0A0A0A] px-3.5 py-1.5 text-xs font-semibold text-white"
                       >
-                        Mark resolved
+                        {item.issueType === 'claim_club'
+                          ? 'Approve ownership'
+                          : ['schedule_confirmation', 'schedule_confirmed'].includes(item.issueType)
+                            ? 'Verify schedule'
+                            : 'Mark resolved'}
                       </button>
                       <button
                         type="button"

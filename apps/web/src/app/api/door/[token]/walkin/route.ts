@@ -12,14 +12,11 @@ const doorWalkInSchema = z.object({
   phone: z.string().trim().max(40).optional().or(z.literal('')),
   groupLabel: z.string().trim().max(80).optional().or(z.literal('')),
   waiverAccepted: z.literal(true, {
-    errorMap: () => ({ message: 'Guest must accept the liability waiver.' }),
+    error: 'Guest must accept the liability waiver.',
   }),
 })
 
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ token: string }> },
-) {
+export async function POST(request: NextRequest, context: { params: Promise<{ token: string }> }) {
   const { token } = await context.params
   if (!token || token.length < 16) {
     return NextResponse.json({ error: 'Invalid door link.' }, { status: 404 })

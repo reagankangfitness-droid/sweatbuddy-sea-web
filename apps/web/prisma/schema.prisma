@@ -4147,6 +4147,7 @@ model EventRsvp {
   stripePaymentIntentId   String?   @map("stripe_payment_intent_id") @db.VarChar(255)
   stripeRefundId          String?   @map("stripe_refund_id") @db.VarChar(120)
   refundedAt              DateTime? @map("refunded_at")
+  refundRequestedAt       DateTime? @map("refund_requested_at")
   expiresAt               DateTime? @map("expires_at")
   paidAt                  DateTime? @map("paid_at")
   promotedAt              DateTime? @map("promoted_at")
@@ -4281,4 +4282,15 @@ model SitePresence {
 
   @@index([lastSeenAt])
   @@map("site_presences")
+}
+
+// Shared, expiring security counters for deployments without Redis.
+model SecurityRateLimit {
+  key         String   @id @db.VarChar(64)
+  windowStart DateTime @map("window_start")
+  count       Int      @default(1)
+  expiresAt   DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("security_rate_limits")
 }

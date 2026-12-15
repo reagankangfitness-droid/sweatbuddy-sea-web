@@ -7,6 +7,8 @@ import {
   promoteWaitlistInTx,
 } from '@/lib/hosted-event-waitlist'
 import { issueRsvpStripeRefund } from '@/lib/stripe-refunds'
+import { stripe } from '@/lib/stripe'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 
 export const runtime = 'nodejs'
 
@@ -14,6 +16,8 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ slug: string; ticketCode: string }> },
 ) {
+  const rateLimited = await checkApiRateLimit(request, 'payment')
+  if (rateLimited) return rateLimited
   const { slug, ticketCode } = await context.params
   const now = new Date()
 
@@ -49,6 +53,15 @@ export async function POST(
         rsvpStatus: rsvp.status,
         event,
         promoted: [],
+        refundTarget:
+          rsvp.refundRequestedAt && rsvp.stripePaymentIntentId
+            ? {
+                rsvpId: rsvp.id,
+                amountCents: rsvp.amountCents,
+                stripePaymentIntentId: rsvp.stripePaymentIntentId,
+                existingRefundId: rsvp.stripeRefundId,
+              }
+            : null,
       }
     }
 
@@ -79,6 +92,7 @@ export async function POST(
         status: 'CANCELLED',
         cancelledAt: now,
         expiresAt: null,
+        refundRequestedAt: shouldAutoRefund ? now : undefined,
       },
     })
 
@@ -92,6 +106,7 @@ export async function POST(
       rsvpStatus: 'CANCELLED',
       event,
       promoted,
+      checkoutToExpire: rsvp.status === 'PENDING_PAYMENT' ? rsvp.stripeCheckoutSessionId : null,
       refundTarget: shouldAutoRefund
         ? {
             rsvpId: rsvp.id,
@@ -107,6 +122,16 @@ export async function POST(
     return NextResponse.json({ error: result.error }, { status: result.httpStatus })
   }
 
+  if ('checkoutToExpire' in result && result.checkoutToExpire) {
+    try {
+      await stripe.checkout.sessions.expire(result.checkoutToExpire)
+    } catch {
+      // A checkout may already have completed. Its paid webhook will refund
+      // this cancelled reservation rather than restoring it.
+      console.warn('[rsvp/cancel] Checkout could not be expired')
+    }
+  }
+
   const refundOutcome =
     'refundTarget' in result && result.refundTarget
       ? await issueRsvpStripeRefund(result.refundTarget)
@@ -114,6 +139,16 @@ export async function POST(
 
   const baseUrl = getAppBaseUrl(request.url)
   notifyPromotedAttendees(result.event, result.promoted, baseUrl)
+
+  if (result.refundTarget && !refundOutcome.refunded) {
+    return NextResponse.json(
+      {
+        error: 'Your spot is released. Your refund is pending; please retry shortly.',
+        refundPending: true,
+      },
+      { status: 503 },
+    )
+  }
 
   return NextResponse.json({
     ok: true,

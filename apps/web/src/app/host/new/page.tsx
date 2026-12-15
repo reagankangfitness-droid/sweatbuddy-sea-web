@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCommunityBySlug } from '@/lib/directory'
 import { getCurrentHost } from '@/lib/host-auth'
+import { getOwnedCommunityOptions } from '@/lib/community-ownership'
 import {
   DEFAULT_WAIVER_TEXT,
   extractSgDateAndTimes,
@@ -113,20 +114,13 @@ const VIBE_PRESETS: Record<
 }
 
 export default async function HostNewEventPage({ searchParams }: PageProps) {
-  const [host, query, communities] = await Promise.all([
-    getCurrentHost(),
-    searchParams,
-    prisma.community
-      .findMany({
-        where: { isActive: true, moderationStatus: 'LIVE' },
-        select: { slug: true, name: true },
-        orderBy: { name: 'asc' },
-        take: 250,
-      })
-      .catch(() => []),
-  ])
+  const [host, query] = await Promise.all([getCurrentHost(), searchParams])
+  const communities = await getOwnedCommunityOptions(host).catch(() => [])
 
-  const linkedClub = query.club ? await getCommunityBySlug(query.club).catch(() => null) : null
+  const linkedClub =
+    query.club && communities.some((community) => community.slug === query.club)
+      ? await getCommunityBySlug(query.club).catch(() => null)
+      : null
   const preset = query.vibe ? VIBE_PRESETS[query.vibe.toLowerCase()] : undefined
 
   // Returning hosts start from their most recent session unless they chose a template or club.
@@ -140,9 +134,7 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
   const initialCategory =
     lastEvent?.category || linkedClub?.category || preset?.category || query.category || 'running'
   const initialCover =
-    lastEvent?.coverImage ||
-    linkedClub?.coverImage ||
-    getDefaultCoverForCategory(initialCategory)
+    lastEvent?.coverImage || linkedClub?.coverImage || getDefaultCoverForCategory(initialCategory)
   const lastTimes = lastEvent ? extractSgDateAndTimes(lastEvent.startsAt, lastEvent.endsAt) : null
 
   return (
@@ -199,7 +191,11 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
             title: lastEvent?.title ?? preset?.title ?? '',
             description: lastEvent?.description ?? '',
             category: initialCategory,
-            communitySlug: lastEvent?.communitySlug ?? linkedClub?.slug ?? '',
+            communitySlug: communities.some(
+              (community) => community.slug === lastEvent?.communitySlug,
+            )
+              ? lastEvent!.communitySlug!
+              : (linkedClub?.slug ?? ''),
             date: lastEvent ? nextSameWeekdayDate(lastEvent.startsAt) : getDefaultSgDate(),
             startTime: lastTimes?.startTime ?? preset?.startTime ?? '07:30',
             endTime: lastTimes?.endTime ?? preset?.endTime ?? '09:00',
@@ -213,7 +209,8 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
             coverImage: initialCover,
             listedOnMap: lastEvent?.listedOnMap ?? true,
             sweatTags: lastEvent?.sweatTags ?? preset?.sweatTags ?? [],
-            paceOrLevel: lastEvent?.paceOrLevel ?? linkedClub?.paceOrLevel ?? preset?.paceOrLevel ?? '',
+            paceOrLevel:
+              lastEvent?.paceOrLevel ?? linkedClub?.paceOrLevel ?? preset?.paceOrLevel ?? '',
             wetWeatherPlan: lastEvent?.wetWeatherPlan ?? '',
             soloFriendly: lastEvent?.soloFriendly ?? linkedClub?.soloFriendly ?? true,
             requireEmergencyContact: lastEvent?.requireEmergencyContact ?? false,

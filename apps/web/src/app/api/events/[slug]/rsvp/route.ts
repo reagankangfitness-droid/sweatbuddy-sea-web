@@ -7,7 +7,7 @@ import {
   generateTicketCode,
   getAppBaseUrl,
   parseEventGroupBuckets,
-  PENDING_HOLD_MS,
+  CHECKOUT_HOLD_MS,
 } from '@/lib/hosted-events'
 import {
   countActiveSpotsTx,
@@ -19,8 +19,10 @@ import {
 import {
   sendHostedEventTicketEmail,
   sendWaitlistJoinedEmail,
+  sendReservationRecoveryEmail,
 } from '@/lib/event-ticket-email'
 import { computePlatformFeeCents, extractClientIp } from '@/lib/host-ops'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 
 const rsvpSchema = z.object({
   name: z.string().trim().min(2, 'Please enter your name.').max(160),
@@ -30,9 +32,7 @@ const rsvpSchema = z.object({
   emergencyContactName: z.string().trim().max(160).optional().or(z.literal('')),
   emergencyContactPhone: z.string().trim().max(40).optional().or(z.literal('')),
   waiverSignedName: z.string().trim().max(160).optional().or(z.literal('')),
-  waiverAccepted: z.literal(true, {
-    errorMap: () => ({ message: 'You must accept the liability waiver to RSVP.' }),
-  }),
+  waiverAccepted: z.literal(true, { error: 'You must accept the liability waiver to RSVP.' }),
   joinWaitlist: z.boolean().optional(),
   goingSolo: z.boolean().optional(),
 })
@@ -47,11 +47,10 @@ class RsvpBusinessError extends Error {
   }
 }
 
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ slug: string }> },
-) {
+export async function POST(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
   try {
+    const rateLimited = await checkApiRateLimit(request, 'payment')
+    if (rateLimited) return rateLimited
     const { slug } = await context.params
     const rawBody = await request.json().catch(() => null)
     const parsed = rsvpSchema.safeParse(rawBody)
@@ -72,6 +71,8 @@ export async function POST(
       goingSolo,
     } = parsed.data
     const email = parsed.data.email.toLowerCase()
+    const recoveryLimit = await checkApiRateLimit(request, 'auth', `rsvp-email:${slug}:${email}`)
+    if (recoveryLimit) return recoveryLimit
     const waiverSignedName = rawWaiverSignedName?.trim() || name
     const waiverIp = extractClientIp(request)
     const emergencyContactName = rawIceName?.trim() || null
@@ -117,6 +118,30 @@ export async function POST(
         throw new RsvpBusinessError("Registration isn't available for this session.", 403)
       }
 
+      // Email is not proof of ownership. Do not disclose or replace a live
+      // reservation, including a checkout hold, when an anonymous caller repeats it.
+      const existingReservation = await tx.eventRsvp.findFirst({
+        where: {
+          hostedEventId: event.id,
+          email,
+          OR: [
+            { status: { in: ['CONFIRMED', 'WAITLISTED'] } },
+            { status: { in: ['OFFERED', 'PENDING_PAYMENT'] }, expiresAt: { gt: now } },
+          ],
+        },
+        select: { id: true, ticketCode: true, email: true },
+      })
+      if (existingReservation) {
+        return {
+          mode: 'recover' as const,
+          event,
+          backfilled: [],
+          rsvpId: existingReservation.id,
+          ticketCode: existingReservation.ticketCode,
+          recoveryEmail: existingReservation.email,
+        }
+      }
+
       // Validate emergency contact when required by the host
       if (event.requireEmergencyContact) {
         if (!emergencyContactName || emergencyContactName.length < 2) {
@@ -132,8 +157,7 @@ export async function POST(
       let selectedBucket: { label: string; capacity: number | null } | null = null
       if (eventBuckets.length > 0) {
         const requested = (rawGroupLabel ?? '').trim().toLowerCase()
-        selectedBucket =
-          eventBuckets.find((b) => b.label.toLowerCase() === requested) ?? null
+        selectedBucket = eventBuckets.find((b) => b.label.toLowerCase() === requested) ?? null
         if (!selectedBucket) {
           throw new RsvpBusinessError(
             'Please pick your pace, level, or wave group before confirming.',
@@ -147,18 +171,20 @@ export async function POST(
       await expireStaleHoldsTx(tx, event.id, now)
       const backfilled = await promoteWaitlistInTx(tx, event, now)
 
-      // 2. Deduplicate: already confirmed
+      // Re-check after waitlist promotion; a previously expired offer can have
+      // been replaced by an automatically confirmed waitlist reservation.
       const existingConfirmed = await tx.eventRsvp.findFirst({
         where: { hostedEventId: event.id, email, status: 'CONFIRMED' },
         select: { id: true, ticketCode: true },
       })
       if (existingConfirmed) {
         return {
-          mode: 'already_confirmed' as const,
+          mode: 'recover' as const,
           event,
           backfilled,
           rsvpId: existingConfirmed.id,
           ticketCode: existingConfirmed.ticketCode,
+          recoveryEmail: email,
         }
       }
 
@@ -174,27 +200,16 @@ export async function POST(
       })
       if (existingOffer) {
         return {
-          mode: 'already_offered' as const,
+          mode: 'recover' as const,
           event,
           backfilled,
           rsvpId: existingOffer.id,
           ticketCode: existingOffer.ticketCode,
+          recoveryEmail: email,
         }
       }
 
-      // 4. Release any previous unfinished checkout hold for this exact email before re-checking capacity
-      await tx.eventRsvp.updateMany({
-        where: {
-          hostedEventId: event.id,
-          email,
-          status: 'PENDING_PAYMENT',
-        },
-        data: { status: 'EXPIRED' },
-      })
-
-      // Re-run backfill in case releasing this user's own stale hold freed a spot for someone ahead in queue
-      const extraBackfilled = await promoteWaitlistInTx(tx, event, now)
-      const allBackfilled = [...backfilled, ...extraBackfilled]
+      const allBackfilled = backfilled
 
       // 5. Check live capacity (both selected pace/wave group bucket AND overall event cap)
       const activeCount = await countActiveSpotsTx(tx, event.id, now)
@@ -231,11 +246,12 @@ export async function POST(
             },
           })
           return {
-            mode: 'already_waitlisted' as const,
+            mode: 'recover' as const,
             event,
             backfilled: allBackfilled,
             rsvpId: existingWaitlist.id,
             ticketCode: existingWaitlist.ticketCode,
+            recoveryEmail: email,
             position: ahead + 1,
           }
         }
@@ -325,7 +341,7 @@ export async function POST(
           status: isPaid ? 'PENDING_PAYMENT' : 'CONFIRMED',
           amountCents: event.priceCents,
           currency: event.currency || 'sgd',
-          expiresAt: isPaid ? new Date(now.getTime() + PENDING_HOLD_MS) : null,
+          expiresAt: isPaid ? new Date(now.getTime() + CHECKOUT_HOLD_MS) : null,
           paidAt: isPaid ? null : now,
         },
       })
@@ -345,38 +361,22 @@ export async function POST(
     const ticketPath = `/e/${txResult.event.slug}/ticket/${txResult.ticketCode}`
     const ticketUrl = `${baseUrl}${ticketPath}`
     const icsUrl = `${baseUrl}/api/events/${txResult.event.slug}/ics`
-    const hostName =
-      txResult.event.host.clubName || txResult.event.host.name || 'Community Host'
+    const hostName = txResult.event.host.clubName || txResult.event.host.name || 'Community Host'
 
-    if (txResult.mode === 'already_confirmed') {
-      return NextResponse.json({
-        ok: true,
-        alreadyConfirmed: true,
-        status: 'CONFIRMED',
-        ticketCode: txResult.ticketCode,
-        ticketUrl: ticketPath,
+    if (txResult.mode === 'recover') {
+      await sendReservationRecoveryEmail({
+        to: txResult.recoveryEmail,
+        eventTitle: txResult.event.title,
+        ticketUrl,
       })
-    }
-
-    if (txResult.mode === 'already_offered') {
-      return NextResponse.json({
-        ok: true,
-        alreadyOffered: true,
-        status: 'OFFERED',
-        ticketCode: txResult.ticketCode,
-        ticketUrl: ticketPath,
-      })
-    }
-
-    if (txResult.mode === 'already_waitlisted') {
-      return NextResponse.json({
-        ok: true,
-        alreadyWaitlisted: true,
-        status: 'WAITLISTED',
-        position: txResult.position,
-        ticketCode: txResult.ticketCode,
-        ticketUrl: ticketPath,
-      })
+      return NextResponse.json(
+        {
+          ok: true,
+          recoveryRequired: true,
+          message: 'Check your email for a private link to your reservation.',
+        },
+        { status: 202 },
+      )
     }
 
     if (txResult.mode === 'waitlisted') {
@@ -443,49 +443,62 @@ export async function POST(
       )
       const feeCents = useConnect ? computePlatformFeeCents(txResult.event.priceCents) : 0
 
-      const checkoutSession = await stripe.checkout.sessions.create({
-        mode: 'payment',
-        payment_method_types: ['card', 'paynow'],
-        customer_email: email,
-        ...(useConnect && txResult.event.host.stripeAccountId
-          ? {
-              payment_intent_data: {
-                transfer_data: {
-                  destination: txResult.event.host.stripeAccountId,
+      const checkoutSession = await stripe.checkout.sessions.create(
+        {
+          mode: 'payment',
+          payment_method_types: ['card', 'paynow'],
+          customer_email: email,
+          ...(useConnect && txResult.event.host.stripeAccountId
+            ? {
+                payment_intent_data: {
+                  transfer_data: {
+                    destination: txResult.event.host.stripeAccountId,
+                  },
+                  ...(feeCents > 0 ? { application_fee_amount: feeCents } : {}),
                 },
-                ...(feeCents > 0 ? { application_fee_amount: feeCents } : {}),
-              },
-            }
-          : {}),
-        line_items: [
-          {
-            quantity: 1,
-            price_data: {
-              currency: 'sgd',
-              unit_amount: txResult.event.priceCents,
-              product_data: {
-                name: txResult.event.title,
-                description: `${dateLabel}, ${timeLabel} · ${txResult.event.locationName}`,
+              }
+            : {}),
+          line_items: [
+            {
+              quantity: 1,
+              price_data: {
+                currency: 'sgd',
+                unit_amount: txResult.event.priceCents,
+                product_data: {
+                  name: txResult.event.title,
+                  description: `${dateLabel}, ${timeLabel} · ${txResult.event.locationName}`,
+                },
               },
             },
+          ],
+          expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_HOLD_MS / 1000,
+          metadata: {
+            type: 'hosted_event_rsvp',
+            hostedEventId: txResult.event.id,
+            rsvpId: txResult.rsvpId,
+            eventSlug: txResult.event.slug,
+            ticketCode: txResult.ticketCode,
           },
-        ],
-        expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
-        metadata: {
-          type: 'hosted_event_rsvp',
-          hostedEventId: txResult.event.id,
-          rsvpId: txResult.rsvpId,
-          eventSlug: txResult.event.slug,
-          ticketCode: txResult.ticketCode,
+          success_url: `${ticketUrl}?checkout=success`,
+          cancel_url: `${baseUrl}/e/${txResult.event.slug}?checkout=cancelled`,
         },
-        success_url: `${ticketUrl}?checkout=success`,
-        cancel_url: `${baseUrl}/e/${txResult.event.slug}?checkout=cancelled`,
-      })
+        { idempotencyKey: `rsvp-checkout-${txResult.rsvpId}` },
+      )
 
-      await prisma.eventRsvp.update({
-        where: { id: txResult.rsvpId },
-        data: { stripeCheckoutSessionId: checkoutSession.id },
+      const bound = await prisma.eventRsvp.updateMany({
+        where: { id: txResult.rsvpId, status: 'PENDING_PAYMENT', expiresAt: { gt: new Date() } },
+        data: {
+          stripeCheckoutSessionId: checkoutSession.id,
+          expiresAt: new Date(checkoutSession.expires_at * 1000),
+        },
       })
+      if (bound.count !== 1) {
+        await stripe.checkout.sessions.expire(checkoutSession.id)
+        return NextResponse.json(
+          { error: 'This reservation is no longer available.' },
+          { status: 409 },
+        )
+      }
 
       return NextResponse.json(
         {
@@ -498,8 +511,8 @@ export async function POST(
         { status: 201 },
       )
     } catch (stripeError) {
-      await prisma.eventRsvp.update({
-        where: { id: txResult.rsvpId },
+      await prisma.eventRsvp.updateMany({
+        where: { id: txResult.rsvpId, status: 'PENDING_PAYMENT', stripeCheckoutSessionId: null },
         data: { status: 'EXPIRED' },
       })
       void reconcileAndBackfillEvent(txResult.event.id, baseUrl)

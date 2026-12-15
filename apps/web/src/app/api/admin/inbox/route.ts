@@ -42,7 +42,9 @@ export async function PATCH(request: NextRequest) {
         })
         const isInstagram = nomination.sourceUrl.toLowerCase().includes('instagram.com')
         const instagramHandle = isInstagram
-          ? nomination.sourceUrl.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').split(/[/?#]/)[0] || null
+          ? nomination.sourceUrl
+              .replace(/^https?:\/\/(www\.)?instagram\.com\//i, '')
+              .split(/[/?#]/)[0] || null
           : null
 
         const created = await prisma.community.upsert({
@@ -51,8 +53,7 @@ export async function PATCH(request: NextRequest) {
             name: nomination.communityName,
             slug,
             description:
-              nomination.note ||
-              `${nomination.communityName} is a Singapore fitness community.`,
+              nomination.note || `${nomination.communityName} is a Singapore fitness community.`,
             category: normalizeCategorySlug(nomination.category),
             cityId: singapore?.id ?? null,
             region: 'central',
@@ -109,11 +110,83 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (kind === 'report') {
+      const report = await prisma.directoryReport.findUnique({ where: { id } })
+      if (!report) {
+        return NextResponse.json({ error: 'Report not found.' }, { status: 404 })
+      }
+
+      if (action === 'approve_claim') {
+        if (
+          report.issueType !== 'claim_club' ||
+          !report.reporterEmail ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(report.reporterEmail)
+        ) {
+          return NextResponse.json(
+            { error: 'A valid club claim and host email are required.' },
+            { status: 400 },
+          )
+        }
+        const community = await prisma.community.findUnique({
+          where: { slug: report.communitySlug },
+          select: { slug: true },
+        })
+        if (!community) {
+          return NextResponse.json({ error: 'Community not found.' }, { status: 404 })
+        }
+        await prisma.directoryReport.update({
+          where: { id },
+          data: { status: 'APPROVED', reporterEmail: report.reporterEmail.trim().toLowerCase() },
+        })
+        revalidatePath('/')
+        revalidatePath('/map')
+        revalidatePath('/host/new')
+        return NextResponse.json({ ok: true })
+      }
+
+      if (action === 'verify_schedule') {
+        if (!['schedule_confirmation', 'schedule_confirmed'].includes(report.issueType)) {
+          return NextResponse.json(
+            { error: 'Only schedule reports can verify a schedule.' },
+            { status: 400 },
+          )
+        }
+        const community = await prisma.community.findUnique({
+          where: { slug: report.communitySlug },
+          select: { slug: true },
+        })
+        if (!community) {
+          return NextResponse.json({ error: 'Community not found.' }, { status: 404 })
+        }
+        const now = new Date()
+        await prisma.$transaction([
+          prisma.directorySession.updateMany({
+            where: { communitySlug: community.slug, status: 'LIVE' },
+            data: { confirmedAt: now },
+          }),
+          prisma.community.update({
+            where: { slug: community.slug },
+            data: { lastVerifiedAt: now },
+          }),
+          prisma.directoryReport.update({ where: { id }, data: { status: 'RESOLVED' } }),
+        ])
+        revalidatePath('/')
+        revalidatePath('/map')
+        revalidatePath('/this-week')
+        revalidatePath(`/communities/${community.slug}`)
+        return NextResponse.json({ ok: true })
+      }
+
+      if (action !== 'resolve' && action !== 'dismiss') {
+        return NextResponse.json({ error: 'Unsupported report action.' }, { status: 400 })
+      }
+      // Closing an ordinary report never creates a club ownership grant.
       const nextStatus = action === 'dismiss' ? 'DISMISSED' : 'RESOLVED'
       await prisma.directoryReport.update({
         where: { id },
         data: { status: nextStatus },
       })
+      revalidatePath('/')
+      revalidatePath('/map')
       return NextResponse.json({ ok: true })
     }
 

@@ -2,9 +2,13 @@ import { customAlphabet } from 'nanoid'
 import { prisma } from '@/lib/prisma'
 import { parsePosterCover } from '@/lib/poster-studio'
 import { getHostTrustSummary, type HostTrustSummary } from '@/lib/host-trust'
+import { getAuthOrigin } from '@/lib/auth-origin'
 
 export const PENDING_HOLD_MINUTES = 15
 export const PENDING_HOLD_MS = PENDING_HOLD_MINUTES * 60 * 1000
+// Stripe Checkout requires at least 30 minutes. Waitlist offers remain 15 minutes.
+export const CHECKOUT_HOLD_MINUTES = 30
+export const CHECKOUT_HOLD_MS = CHECKOUT_HOLD_MINUTES * 60 * 1000
 
 export const DEFAULT_WAIVER_TEXT = [
   'By checking this box and participating in this fitness session, I acknowledge that physical exercise involves inherent risks of personal injury or property loss.',
@@ -88,23 +92,9 @@ export function computeCapacityStats(
 }
 
 export function getAppBaseUrl(requestUrl?: string): string {
-  if (requestUrl) {
-    try {
-      const origin = new URL(requestUrl).origin
-      if (origin && origin !== 'null') {
-        return origin.replace(/\/+$/, '')
-      }
-    } catch {
-      // fall through
-    }
-  }
-  if (process.env.NEXT_PUBLIC_APP_URL?.trim()) {
-    return process.env.NEXT_PUBLIC_APP_URL.trim().replace(/\/+$/, '')
-  }
-  if (process.env.VERCEL_URL?.trim()) {
-    return `https://${process.env.VERCEL_URL.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '')}`
-  }
-  return 'https://web-kappa-two-24.vercel.app'
+  // Ticket emails and checkout callbacks carry private capabilities too: use
+  // the same trusted production origin as sign-in emails.
+  return getAuthOrigin(requestUrl || 'https://www.sweatbuddies.co')
 }
 
 export function extractSgDateAndTimes(

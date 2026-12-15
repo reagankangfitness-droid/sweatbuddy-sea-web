@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 
@@ -13,6 +14,9 @@ const pulseSchema = z.object({
 })
 
 export async function POST(request: NextRequest) {
+  const limited = await checkApiRateLimit(request, 'api')
+  if (limited) return limited
+
   let rawBody: unknown
   try {
     rawBody = await request.json()
@@ -57,24 +61,29 @@ export async function POST(request: NextRequest) {
     })
   }
 
-  const rows = await prisma.sessionPulse.findMany({
-    where: { occurrenceKey },
-    orderBy: { createdAt: 'desc' },
-    select: {
-      firstName: true,
-      goingSolo: true,
-      visitorToken: true,
-    },
-  })
-
-  const mine = rows.find((r) => r.visitorToken === visitorToken)
+  const [pulseCount, soloCount, recent, mine] = await Promise.all([
+    prisma.sessionPulse.count({ where: { occurrenceKey } }),
+    prisma.sessionPulse.count({ where: { occurrenceKey, goingSolo: true } }),
+    prisma.sessionPulse.findMany({
+      where: { occurrenceKey },
+      orderBy: { createdAt: 'desc' },
+      take: 4,
+      select: { firstName: true },
+    }),
+    prisma.sessionPulse.findUnique({
+      where: { occurrenceKey_visitorToken: { occurrenceKey, visitorToken } },
+      select: { goingSolo: true },
+    }),
+  ])
 
   return NextResponse.json({
     ok: true,
     occurrenceKey,
-    pulseCount: rows.length,
-    soloCount: rows.filter((r) => r.goingSolo).length,
-    recentNames: rows.slice(0, 4).map((r) => r.firstName),
+    pulseCount,
+    soloCount,
+    recentNames: recent.map((r) => r.firstName),
+    source: 'community_report',
+    verified: false,
     isGoing: Boolean(mine),
     goingSolo: Boolean(mine?.goingSolo),
   })

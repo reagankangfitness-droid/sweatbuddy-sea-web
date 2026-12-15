@@ -2,10 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
 import { getAppBaseUrl, PENDING_HOLD_MS } from '@/lib/hosted-events'
-import {
-  notifyPromotedAttendees,
-  type PromotedAttendee,
-} from '@/lib/hosted-event-waitlist'
+import { notifyPromotedAttendees, type PromotedAttendee } from '@/lib/hosted-event-waitlist'
 
 export const runtime = 'nodejs'
 
@@ -61,6 +58,8 @@ export async function POST(
       where: { id: rsvp.id },
       data: {
         status: newStatus,
+        amountCents: event.priceCents,
+        currency: (event.currency || 'sgd').toLowerCase(),
         promotedAt: now,
         expiresAt,
         paidAt: isPaid ? null : now,

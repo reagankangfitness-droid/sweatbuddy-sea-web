@@ -17,8 +17,7 @@
   "devDependencies": {
     "@types/react": "^19.2.14",
     "react": "^19.2.5",
-    "typescript": "^5.4.0",
-    "eslint": "^8.57.0"
+    "typescript": "^5.4.0"
   },
   "peerDependencies": {
     "react": ">=18.3.0 <20"

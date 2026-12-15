@@ -1,14 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import {
-  PENDING_HOLD_MINUTES,
-  PENDING_HOLD_MS,
-  parseEventGroupBuckets,
-} from '@/lib/hosted-events'
-import {
-  sendHostedEventTicketEmail,
-  sendWaitlistOfferEmail,
-} from '@/lib/event-ticket-email'
+import { PENDING_HOLD_MINUTES, PENDING_HOLD_MS, parseEventGroupBuckets } from '@/lib/hosted-events'
+import { sendHostedEventTicketEmail, sendWaitlistOfferEmail } from '@/lib/event-ticket-email'
 
 export interface BackfillEventMeta {
   id: string
@@ -21,6 +14,7 @@ export interface BackfillEventMeta {
   capacity: number | null
   groupBuckets?: unknown
   priceCents: number
+  currency?: string
   status: string
   host: {
     name: string | null
@@ -38,7 +32,7 @@ export interface PromotedAttendee {
 }
 
 /**
- * Expire any PENDING_PAYMENT or OFFERED holds past their 15-minute window.
+ * Expire payment holds and waitlist offers after their respective deadlines.
  */
 export async function expireStaleHoldsTx(
   tx: Prisma.TransactionClient,
@@ -153,6 +147,8 @@ export async function promoteWaitlistInTx(
       where: { id: candidate.id },
       data: {
         status: newStatus,
+        amountCents: event.priceCents,
+        currency: (event.currency || 'sgd').toLowerCase(),
         promotedAt: now,
         expiresAt,
         paidAt: isPaid ? null : now,
@@ -261,10 +257,7 @@ export async function getWaitlistPosition(
       hostedEventId,
       status: 'WAITLISTED',
       ...(groupLabel ? { groupLabel: { equals: groupLabel, mode: 'insensitive' } } : {}),
-      OR: [
-        { createdAt: { lt: rsvpCreatedAt } },
-        { createdAt: rsvpCreatedAt, id: { lt: rsvpId } },
-      ],
+      OR: [{ createdAt: { lt: rsvpCreatedAt } }, { createdAt: rsvpCreatedAt, id: { lt: rsvpId } }],
     },
   })
   return ahead + 1

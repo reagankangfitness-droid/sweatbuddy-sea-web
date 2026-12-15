@@ -4,6 +4,7 @@ import { isValidCronSecret } from '@/lib/cron-auth'
 import { getAppBaseUrl } from '@/lib/hosted-events'
 import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
 import { sendEventReminder24hEmail } from '@/lib/event-ticket-email'
+import { retryPendingRsvpRefunds } from '@/lib/stripe-refunds'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
 
   const now = new Date()
   const baseUrl = getAppBaseUrl(request.url)
+  const retriedRefunds = await retryPendingRsvpRefunds()
 
   // 1. Waitlist expiry sweep across all upcoming published events with expired holds
   const staleRows = await prisma.eventRsvp.findMany({
@@ -128,6 +130,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     ranAt: now.toISOString(),
+    retriedRefunds,
     waitlistSweep: {
       sweptEvents,
       totalPromoted,

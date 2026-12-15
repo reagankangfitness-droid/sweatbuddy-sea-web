@@ -26,6 +26,22 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;')
 }
 
+/** Existing passes are delivered only to the address saved on the reservation. */
+export async function sendReservationRecoveryEmail(input: {
+  to: string
+  eventTitle: string
+  ticketUrl: string
+}): Promise<void> {
+  const result = await sendEmail({
+    to: input.to,
+    subject: 'Your SweatBuddies reservation',
+    html: `<p>You requested your reservation for ${escapeHtml(input.eventTitle)}.</p><p><a href="${escapeHtml(input.ticketUrl)}">Open your reservation</a></p><p>If you did not request this email, you can ignore it. Your reservation has not changed.</p>`,
+    text: `Open your reservation for ${input.eventTitle}: ${input.ticketUrl}\nIf you did not request this email, you can ignore it. Your reservation has not changed.`,
+    tags: [{ name: 'type', value: 'reservation_recovery' }],
+  })
+  if (!result.success) console.error('[reservation-recovery] Email delivery failed')
+}
+
 export async function sendHostedEventTicketEmail(input: TicketEmailInput): Promise<void> {
   if (!process.env.RESEND_API_KEY) return
 

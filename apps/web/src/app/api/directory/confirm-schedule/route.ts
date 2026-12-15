@@ -2,8 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 import { getCommunityBySlug } from '@/lib/directory'
+import { getCurrentHost } from '@/lib/host-auth'
+import { isAdminRequestAuthorized } from '@/lib/admin-auth'
+import { hasApprovedCommunityOwnership } from '@/lib/community-ownership'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 
 export async function POST(request: NextRequest) {
+  const limited = await checkApiRateLimit(request, 'report')
+  if (limited) return limited
   try {
     const body = await request.json().catch(() => null)
     if (!body || typeof body !== 'object') {
@@ -31,9 +37,35 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Community not found.' }, { status: 404 })
     }
 
-    const now = new Date()
+    const isAdmin = await isAdminRequestAuthorized(request)
+    const host = isAdmin ? null : await getCurrentHost(request)
+    const authorized = isAdmin || (await hasApprovedCommunityOwnership(host, community.slug))
+    const reportData = {
+      communitySlug: community.slug,
+      communityName: community.name,
+      issueType: 'schedule_confirmation',
+      details: [
+        `Submitted by: ${host?.email ?? organizerContact}`,
+        note ? `Update note: ${note}` : 'Submitter says the weekly schedule is current.',
+      ].join('\n'),
+      reporterEmail:
+        host?.email ??
+        (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(organizerContact)
+          ? organizerContact.toLowerCase()
+          : null),
+      status: authorized ? 'RESOLVED' : 'OPEN',
+    }
 
-    await Promise.all([
+    if (!authorized) {
+      const report = await prisma.directoryReport.create({ data: reportData })
+      return NextResponse.json(
+        { ok: true, id: report.id, verified: false, status: 'pending_review' },
+        { status: 202 },
+      )
+    }
+
+    const now = new Date()
+    await prisma.$transaction([
       prisma.directorySession.updateMany({
         where: {
           communitySlug: community.slug,
@@ -46,19 +78,7 @@ export async function POST(request: NextRequest) {
         data: { lastVerifiedAt: now },
       }),
       prisma.directoryReport.create({
-        data: {
-          communitySlug: community.slug,
-          communityName: community.name,
-          issueType: 'schedule_confirmed',
-          details: [
-            `Confirmed by: ${organizerContact}`,
-            note ? `Update note: ${note}` : 'Organizer confirmed weekly schedule is current.',
-          ].join('\n'),
-          reporterEmail: organizerContact.includes('@') && organizerContact.includes('.')
-            ? organizerContact
-            : null,
-          status: note ? 'OPEN' : 'RESOLVED',
-        },
+        data: reportData,
       }),
     ])
 
@@ -68,6 +88,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
+      verified: true,
       confirmedAt: now.toISOString(),
     })
   } catch (error) {

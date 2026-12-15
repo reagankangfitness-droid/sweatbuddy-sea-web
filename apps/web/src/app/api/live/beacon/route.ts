@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 
@@ -13,6 +14,9 @@ const beaconSchema = z.object({
 })
 
 export async function POST(request: NextRequest) {
+  const limited = await checkApiRateLimit(request, 'api')
+  if (limited) return limited
+
   let rawBody: unknown
   try {
     rawBody = await request.json()
@@ -64,6 +68,8 @@ export async function POST(request: NextRequest) {
     {
       ok: true,
       occurrenceKey,
+      source: 'community_report',
+      verified: false,
       beacon: {
         status: saved.status as 'ON_DRY' | 'SHELTERED' | 'DELAYED',
         note: saved.note,

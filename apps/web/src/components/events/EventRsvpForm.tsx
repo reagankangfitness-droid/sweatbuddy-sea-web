@@ -52,11 +52,12 @@ export function EventRsvpForm({
   const [waiverExpanded, setWaiverExpanded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [forcedWaitlist, setForcedWaitlist] = useState(false)
 
   const activeBucket =
     groupBuckets.length > 0
-      ? groupBuckets.find((b) => b.label === selectedGroup) ?? groupBuckets[0]
+      ? (groupBuckets.find((b) => b.label === selectedGroup) ?? groupBuckets[0])
       : null
   const waitlistMode = forcedWaitlist || (activeBucket ? activeBucket.isFull : isFull)
   const effectiveWaitlistCount = activeBucket ? activeBucket.waitlistCount : waitlistCount
@@ -78,6 +79,7 @@ export function EventRsvpForm({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     setError(null)
+    setNotice(null)
 
     if (groupBuckets.length > 0 && !activeBucket) {
       setError('Please pick your pace, level, or wave group.')
@@ -112,12 +114,8 @@ export function EventRsvpForm({
           email: email.trim(),
           phone: phone.trim(),
           groupLabel: activeBucket?.label || undefined,
-          emergencyContactName: requireEmergencyContact
-            ? emergencyContactName.trim()
-            : undefined,
-          emergencyContactPhone: requireEmergencyContact
-            ? emergencyContactPhone.trim()
-            : undefined,
+          emergencyContactName: requireEmergencyContact ? emergencyContactName.trim() : undefined,
+          emergencyContactPhone: requireEmergencyContact ? emergencyContactPhone.trim() : undefined,
           waiverSignedName: signed,
           goingSolo,
           waiverAccepted: true,
@@ -142,6 +140,12 @@ export function EventRsvpForm({
 
       if (data.checkoutUrl) {
         window.location.href = data.checkoutUrl
+        return
+      }
+
+      if (data.recoveryRequired) {
+        toast.success('Check your email for your private reservation link.')
+        setNotice('Check your email for a private link to your existing reservation.')
         return
       }
 
@@ -406,6 +410,14 @@ export function EventRsvpForm({
           </p>
         )}
 
+        {notice && (
+          <p
+            role="status"
+            className="rounded-xl bg-[#F6F6F5] px-3.5 py-2.5 text-xs font-medium text-[#0A0A0A]"
+          >
+            {notice}
+          </p>
+        )}
         {error && (
           <p
             role="alert"
@@ -454,7 +466,7 @@ export function EventRsvpForm({
             {waitlistMode
               ? 'Zero spam. Leave the waitlist anytime in 1 tap.'
               : isPaid
-                ? 'Spot held for 15 minutes during checkout. Instant QR ticket on completion.'
+                ? 'Spot held for 30 minutes during checkout. Instant QR ticket on completion.'
                 : 'Instant QR ticket + calendar invite. No account needed.'}
           </span>
         </p>

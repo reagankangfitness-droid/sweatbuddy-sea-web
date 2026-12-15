@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkApiRateLimit } from '@/lib/rate-limit'
 import {
   ADMIN_COOKIE_NAME,
   createAdminSessionToken,
@@ -9,6 +10,9 @@ import {
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = await checkApiRateLimit(request, 'auth')
+    if (limited) return limited
+
     if (!isAdminConfigured()) {
       return NextResponse.json(
         { error: 'Admin password is not configured on the server.' },
@@ -17,7 +21,8 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => null)
-    const password = typeof body?.password === 'string' ? body.password : ''
+    const password =
+      typeof body?.password === 'string' && body.password.length <= 1024 ? body.password : ''
 
     if (!verifyAdminPassword(password)) {
       return NextResponse.json({ error: 'Invalid admin password.' }, { status: 401 })

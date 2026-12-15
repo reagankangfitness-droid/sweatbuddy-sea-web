@@ -41,6 +41,12 @@ import {
 
 export const revalidate = 60
 
+// Declaring the route's params (none prebuilt) lets each crew page be rendered on first visit
+// and then served from the cache until it revalidates, instead of on every request.
+export function generateStaticParams() {
+  return []
+}
+
 interface PageProps {
   params: Promise<{ slug: string }>
 }

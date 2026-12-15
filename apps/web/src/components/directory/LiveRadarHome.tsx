@@ -72,14 +72,6 @@ interface LiveRadarHomeProps {
   communities: DirectoryCommunity[]
   serverNowMs: number
   initialActivityPulse?: AreaActivityPulse
-  initialMode?: 'live' | 'clubs'
-  initialQuery?: string
-  initialCategory?: string | null
-  initialRegion?: string | null
-  initialWhen?: string | null
-  initialBeginner?: boolean
-  initialSolo?: boolean
-  initialFree?: boolean
 }
 
 const VISITOR_TOKEN_KEY = 'sb_visitor_token'
@@ -147,28 +139,21 @@ export function LiveRadarHome({
   communities,
   serverNowMs,
   initialActivityPulse,
-  initialMode = 'live',
-  initialQuery = '',
-  initialCategory = null,
-  initialRegion = null,
-  initialWhen = null,
-  initialBeginner = false,
-  initialSolo = false,
-  initialFree = false,
 }: LiveRadarHomeProps) {
   const [eventsState, setEventsState] = useState<LiveMapEvent[]>(initialLiveEvents)
-  const [mode, setMode] = useState<'live' | 'clubs'>(initialMode)
+  const [mode, setMode] = useState<'live' | 'clubs'>('live')
   const [timeFilter, setTimeFilter] = useState<LiveTimeFilter>('today')
   const [scrubberDate, setScrubberDate] = useState<string | null>(null)
   const [isPlayingScrubber, setIsPlayingScrubber] = useState(false)
-  const [category, setCategory] = useState<string | null>(initialCategory)
-  const [query, setQuery] = useState(initialQuery)
+  const [category, setCategory] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
 
   // Club-mode secondary filters
-  const [region, setRegion] = useState<string | null>(initialRegion)
-  const [beginner, setBeginner] = useState(initialBeginner)
-  const [solo, setSolo] = useState(initialSolo)
-  const [free, setFree] = useState(initialFree)
+  const [region, setRegion] = useState<string | null>(null)
+  const [when, setWhen] = useState<string | null>(null)
+  const [beginner, setBeginner] = useState(false)
+  const [solo, setSolo] = useState(false)
+  const [free, setFree] = useState(false)
 
   // Map interactivity state
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -281,8 +266,34 @@ export function LiveRadarHome({
     }
   }, [])
 
-  // Tick live countdowns every 60 seconds
+  // Filters arrive in the URL (?q=, ?category=, ?view=clubs ...). They are read here, in the
+  // browser, so the page itself has no per-request input and can be served from the edge cache.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const q = params.get('q')
+    const urlCategory = params.get('category')
+    const urlRegion = params.get('region')
+    const urlWhen = params.get('when')
+    const urlBeginner = params.get('beginner') === '1' || params.get('fit') === 'beginner'
+    const urlSolo = params.get('solo') === '1' || params.get('fit') === 'solo'
+    const urlFree = params.get('free') === '1' || params.get('price') === 'free'
+    const wantsClubs =
+      params.get('view') === 'clubs' || Boolean(urlRegion || urlWhen || urlBeginner || urlSolo || urlFree)
+    if (!q && !urlCategory && !wantsClubs) return
+    if (q) setQuery(q)
+    if (urlCategory) setCategory(urlCategory)
+    if (urlRegion) setRegion(urlRegion)
+    if (urlWhen) setWhen(urlWhen)
+    if (urlBeginner) setBeginner(true)
+    if (urlSolo) setSolo(true)
+    if (urlFree) setFree(true)
+    if (wantsClubs) setMode('clubs')
+  }, [])
+
+  // The page can come from cache, so the server's clock may be behind: sync once on mount,
+  // then tick live countdowns every 60 seconds.
+  useEffect(() => {
+    setNowMs(Date.now())
     const interval = window.setInterval(() => {
       setNowMs(Date.now())
     }, 60_000)
@@ -378,7 +389,7 @@ export function LiveRadarHome({
       q: query,
       category,
       region,
-      when: initialWhen,
+      when,
       beginner,
       solo,
       free,
@@ -398,7 +409,7 @@ export function LiveRadarHome({
     query,
     category,
     region,
-    initialWhen,
+    when,
     beginner,
     solo,
     free,
@@ -658,16 +669,46 @@ export function LiveRadarHome({
               sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
             </h1>
 
-            {/* Luma-Style Minimal Fitness Prompt */}
+            {/* Prompt + two equal doors: joining and hosting, both above the fold */}
             <p className="mt-5 max-w-xl text-balance text-lg font-medium lowercase leading-snug tracking-[-0.015em] text-white sm:mt-7 sm:text-2xl">
               what experience are you creating today?
             </p>
             <p className="mt-2 max-w-[330px] text-balance text-xs lowercase leading-relaxed text-[#F4EB7A]/80 sm:max-w-md sm:text-sm">
-              set up a session in seconds, share one link, and move together.
+              {eventsState.length > 0
+                ? `join one of ${eventsState.length} sessions this week, or set up your own in seconds.`
+                : 'find a session to join, or set up your own in seconds.'}
             </p>
+
+            <div className="mt-5 grid w-full max-w-sm grid-cols-2 gap-2.5 sm:mt-7 sm:max-w-md">
+              <Link
+                href="/map"
+                className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full border border-[#F4EB7A] bg-[#000000]/40 px-3 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:bg-[#F4EB7A] hover:text-[#000000] md:hidden"
+              >
+                <span>find a session</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={scrollToMapStage}
+                className="hidden h-12 items-center justify-center gap-1.5 rounded-full border border-[#F4EB7A] bg-[#000000]/40 px-3 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:bg-[#F4EB7A] hover:text-[#000000] md:inline-flex"
+              >
+                <span>find a session</span>
+                <ArrowDown className="h-4 w-4" />
+              </button>
+              <Link
+                href="/host/new"
+                className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full bg-[#F4EB7A] px-3 text-sm font-semibold lowercase text-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-colors hover:bg-[#EBE063]"
+              >
+                <span>host a session</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
 
             {/* 1-Tap Starter Chips (jump straight into /host/new pre-configured for that vibe) */}
             <div className="mt-5 flex max-w-lg flex-wrap items-center justify-center gap-1.5 sm:mt-6 sm:gap-2">
+              <span className="w-full text-center font-mono text-[10px] uppercase tracking-[0.14em] text-white/50">
+                hosting? start with
+              </span>
               {[
                 { label: 'run club', vibe: 'run' },
                 { label: 'padel / racquet', vibe: 'racquet' },
@@ -684,43 +725,8 @@ export function LiveRadarHome({
                 </Link>
               ))}
             </div>
-
-            {/* Clean Action Pair */}
-            <div className="mt-6 flex w-full max-w-sm flex-col gap-2.5 sm:mt-8 sm:max-w-none sm:flex-row sm:items-center sm:justify-center">
-              <Link
-                href="/host/new"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-6 text-sm font-semibold lowercase text-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-colors hover:bg-[#EBE063] sm:px-7"
-              >
-                <span>create a session</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/map"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.05] px-6 text-sm font-medium lowercase text-white/90 backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:text-[#F4EB7A] md:hidden"
-              >
-                <span>explore map</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <button
-                type="button"
-                onClick={scrollToMapStage}
-                className="hidden h-12 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.05] px-7 text-sm font-medium lowercase text-white/90 backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:text-[#F4EB7A] md:inline-flex"
-              >
-                <span>explore map</span>
-                <ArrowDown className="h-4 w-4" />
-              </button>
-            </div>
           </div>
         </section>
-      )}
-
-      {/* SECTION 2 (Home only): Host Stack Replacement & 6 Real Vertical Organizer Features */}
-      {!isMapOnly && !fullScreenMap && (
-        <HostStackSection
-          totalEventsCount={eventsState.length}
-          crewsCount={communities.length}
-          sampleHostedSlug={sampleHostedSlug}
-        />
       )}
 
       {/* SECTION 3: Interactive Live Map Stage (Always full-bleed on /map; Desktop/Tablet framed stage on /) */}
@@ -2278,6 +2284,15 @@ export function LiveRadarHome({
         </aside>
         </div>
       </section>
+
+      {/* Host stack (Home only), placed after the live map so attendees reach the map first: Host Stack Replacement & 6 Real Vertical Organizer Features */}
+      {!isMapOnly && !fullScreenMap && (
+        <HostStackSection
+          totalEventsCount={eventsState.length}
+          crewsCount={communities.length}
+          sampleHostedSlug={sampleHostedSlug}
+        />
+      )}
 
       {/* SECTIONS 4 & FOOTER (Home only; Footer shown on mobile & desktop with bottom dock clearance) */}
       {!isMapOnly && !fullScreenMap && (

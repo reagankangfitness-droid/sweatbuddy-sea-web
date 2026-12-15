@@ -35,32 +35,10 @@ const HOME_JSON_LD = [
   },
 ]
 
-interface HomeSearchParams {
-  view?: string
-  q?: string
-  category?: string
-  region?: string
-  when?: string
-  beginner?: string
-  solo?: string
-  free?: string
-  fit?: string
-  price?: string
-}
-
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<HomeSearchParams>
-}) {
-  const [data, params] = await Promise.all([loadLiveDirectoryData(), searchParams])
-
-  const initialBeginner = params.beginner === '1' || params.fit === 'beginner'
-  const initialSolo = params.solo === '1' || params.fit === 'solo'
-  const initialFree = params.free === '1' || params.price === 'free'
-  const wantsClubsMode =
-    params.view === 'clubs' ||
-    Boolean(params.region || params.when || initialBeginner || initialSolo || initialFree)
+// URL filters (?q=, ?category= ...) are applied in the browser by LiveRadarHome, so this page
+// has no per-request input: it renders once per revalidate window and is served from the edge cache.
+export default async function HomePage() {
+  const data = await loadLiveDirectoryData()
 
   return (
     <>
@@ -72,14 +50,6 @@ export default async function HomePage({
         communities={data.communities}
         serverNowMs={data.nowMs}
         initialActivityPulse={data.initialActivityPulse}
-        initialMode={wantsClubsMode ? 'clubs' : 'live'}
-        initialQuery={params.q ?? ''}
-        initialCategory={params.category ?? null}
-        initialRegion={params.region ?? null}
-        initialWhen={params.when ?? null}
-        initialBeginner={initialBeginner}
-        initialSolo={initialSolo}
-        initialFree={initialFree}
       />
     </>
   )

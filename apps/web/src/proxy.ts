@@ -44,6 +44,13 @@ export default function proxy(request: NextRequest) {
     return NextResponse.redirect(target, 308)
   }
 
+  // Category views moved from a query string to a path so the pages can be cached.
+  if (pathname === '/this-week' && searchParams.get('category')) {
+    const category = (searchParams.get('category') ?? '').toLowerCase()
+    const target = new URL(/^[a-z-]{1,40}$/.test(category) ? `/this-week/${category}` : '/this-week', request.url)
+    return NextResponse.redirect(target, 308)
+  }
+
   if (pathname.startsWith('/singapore/')) {
     const category = pathname.replace('/singapore/', '').split('/')[0]
     const target = new URL('/', request.url)

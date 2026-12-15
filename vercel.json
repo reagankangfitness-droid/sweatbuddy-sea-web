@@ -1,9 +1,11 @@
 {
   "version": 2,
   "framework": "nextjs",
-  "regions": ["sin1"],
+  "regions": [
+    "sin1"
+  ],
   "installCommand": "cd apps/web && npm install",
-  "buildCommand": "cd apps/web && prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy; fi && next build",
+  "buildCommand": "cd apps/web && prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then prisma migrate deploy; fi && next build --webpack",
   "outputDirectory": "apps/web/.next",
   "crons": [
     {

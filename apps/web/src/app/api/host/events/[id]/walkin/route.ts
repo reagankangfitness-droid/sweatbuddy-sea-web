@@ -12,6 +12,8 @@ const walkInSchema = z.object({
   email: z.string().trim().email('Enter a valid email.').max(255),
   phone: z.string().trim().max(40).optional().or(z.literal('')),
   groupLabel: z.string().trim().max(80).optional().or(z.literal('')),
+  emergencyContactName: z.string().trim().max(160).optional(),
+  emergencyContactPhone: z.string().trim().max(40).optional(),
   waiverAccepted: z.literal(true, {
     error: 'Guest must accept the liability waiver.',
   }),
@@ -35,7 +37,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
   const event = await prisma.hostedEvent.findUnique({
     where: { id },
-    select: { id: true, hostId: true, waiverText: true, currency: true, status: true },
+    select: {
+      id: true, hostId: true, waiverText: true, currency: true, status: true,
+      requireEmergencyContact: true,
+    },
   })
   if (!event || event.hostId !== host.id) {
     return NextResponse.json({ error: 'Event not found.' }, { status: 404 })
@@ -54,13 +59,29 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   const existing = await prisma.eventRsvp.findFirst({
     where: { hostedEventId: event.id, email, status: 'CONFIRMED' },
   })
+  const emergencyContactName =
+    parsed.data.emergencyContactName || existing?.emergencyContactName || null
+  const emergencyContactPhone =
+    parsed.data.emergencyContactPhone || existing?.emergencyContactPhone || null
+  if (
+    event.requireEmergencyContact &&
+    (!emergencyContactName || emergencyContactName.length < 2 ||
+      !emergencyContactPhone || emergencyContactPhone.length < 6)
+  ) {
+    return NextResponse.json(
+      { error: 'Enter an emergency contact name and phone number.' },
+      { status: 400 },
+    )
+  }
   if (existing) {
-    const updated = existing.checkedInAt
-      ? existing
-      : await prisma.eventRsvp.update({
-          where: { id: existing.id },
-          data: { checkedInAt: now },
-        })
+    const updated = await prisma.eventRsvp.update({
+      where: { id: existing.id },
+      data: {
+        checkedInAt: existing.checkedInAt ?? now,
+        emergencyContactName,
+        emergencyContactPhone,
+      },
+    })
     return NextResponse.json({
       ok: true,
       alreadyRegistered: true,
@@ -106,6 +127,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       email,
       phone,
       groupLabel,
+      emergencyContactName,
+      emergencyContactPhone,
       goingSolo: false,
       waiverSignedName: parsed.data.name,
       waiverAcceptedAt: now,

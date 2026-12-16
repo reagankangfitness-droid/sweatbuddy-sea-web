@@ -5,6 +5,7 @@ import { Check, CheckCircle2, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { VIBE_TAG_OPTIONS } from '@/lib/host-trust-shared'
 import { SafetyReportButton } from '@/components/trust/SafetyReportButton'
+import { HostLoginForm } from '@/components/host/HostLoginForm'
 
 export interface ExistingFeedbackData {
   wouldJoinAgain: boolean
@@ -41,6 +42,7 @@ export function SessionFeedbackCard({
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(Boolean(initialFeedback))
   const [editing, setEditing] = useState(!initialFeedback)
+  const [signInRequired, setSignInRequired] = useState(false)
 
   function toggleTag(tagSlug: string) {
     setSelectedTags((prev) =>
@@ -66,8 +68,9 @@ export function SessionFeedbackCard({
           privateNote,
         }),
       })
-      const data = (await response.json()) as { ok?: boolean; error?: string }
+      const data = (await response.json()) as { ok?: boolean; error?: string; requiresSignIn?: boolean }
       if (!response.ok) {
+        if (data.requiresSignIn) setSignInRequired(true)
         toast.error(data.error || 'Could not save feedback right now.')
         return
       }
@@ -79,6 +82,17 @@ export function SessionFeedbackCard({
     } finally {
       setSaving(false)
     }
+  }
+
+  if (signInRequired) {
+    return (
+      <section id="feedback" className="mt-5">
+        <p className="mb-3 text-sm text-[#525252]">
+          Sign in again with your ticket email to save feedback.
+        </p>
+        <HostLoginForm variant="account" next={`/e/${slug}/ticket/${ticketCode}#feedback`} />
+      </section>
+    )
   }
 
   return (

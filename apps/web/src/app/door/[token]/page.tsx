@@ -71,6 +71,7 @@ export default async function PacerDoorCheckInPage({ params }: PageProps) {
         locationName={event.locationName}
         hostName={hostName}
         waiverText={event.waiverText}
+          requireEmergencyContact={event.requireEmergencyContact}
         groupLabels={groupBuckets.map((b) => b.label)}
         initialGuests={guests}
       />

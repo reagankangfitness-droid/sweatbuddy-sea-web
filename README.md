@@ -95,9 +95,20 @@ strip client-supplied forwarding headers before setting `TRUST_PROXY_HEADERS=1`.
 
 The previously tracked `.env.vercel` is now ignored and untracked; its local copy is preserved.
 Revoke/rotate its historical Clerk webhook signing secret at the provider if it is still active.
-Removing a file from tracking does not remove past commits. The authenticated `/api/cron/host-ops`
-job retries explicitly requested refunds; keep its existing scheduler configured and protected
-by `CRON_SECRET`. Attendees and hosts can also retry pending refunds directly.
+Removing a file from tracking does not remove past commits. Both Vercel configurations schedule
+the authenticated `/api/cron/host-ops` job every fifteen minutes using Vercel Schedules,
+with the Hobby plan's fifteen-minute timing jitter. Protect it with `CRON_SECRET`.
+It reconciles requested refunds, finishes cancelled checkout cleanup, and retries per-attendee
+cancellation notices and reminders. Attendees and hosts can also check or explicitly retry refunds.
+
+The event operations migration adds the email delivery ledger and refund lifecycle fields.
+Apply it before running the updated application. Existing refund IDs are marked for reconciliation
+with Stripe rather than assumed to have succeeded. Email delivery uses expiring worker leases and
+stable Resend idempotency keys. Feedback now requires signing in with the ticket's email address;
+door check-in codes do not grant feedback access. Automatic verification requires admin approval
+or Stripe onboarding; self-entered attendance is not identity verification.
+The Stripe webhook endpoint must subscribe to `refund.created`, `refund.updated`, and
+`refund.failed`, in addition to its existing Checkout events, to reflect later bank failures.
 
 ```bash
 pnpm build          # Build the workspace

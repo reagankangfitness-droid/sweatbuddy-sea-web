@@ -7,9 +7,11 @@ import { getCurrentHost } from '@/lib/host-auth'
 import { hasApprovedCommunityOwnership } from '@/lib/community-ownership'
 import {
   DEFAULT_WAIVER_TEXT,
+  getAppBaseUrl,
   parseEventGroupBuckets,
   sanitizeCoverImageUrl,
 } from '@/lib/hosted-events'
+import { processEventCancellation } from '@/lib/hosted-event-operations'
 
 export const runtime = 'nodejs'
 
@@ -180,52 +182,122 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     communitySlug = community?.slug ?? null
   }
 
-  const updated = await prisma.hostedEvent.update({
-    where: { id: existing.id },
-    data: {
-      title: input.title,
-      description: input.description || null,
-      category: normalizeCategorySlug(input.category ?? existing.category),
-      communitySlug,
-      startsAt,
-      endsAt,
-      locationName: input.locationName,
-      locationUrl: input.locationUrl || null,
-      routeUrl: input.routeUrl !== undefined ? input.routeUrl || null : existing.routeUrl,
-      latitude: input.latitude !== undefined ? input.latitude : existing.latitude,
-      longitude: input.longitude !== undefined ? input.longitude : existing.longitude,
-      coverImage:
-        input.coverImage !== undefined
-          ? sanitizeCoverImageUrl(input.coverImage)
-          : existing.coverImage,
-      listedOnMap: input.listedOnMap ?? existing.listedOnMap,
-      sweatTags:
-        input.sweatTags !== undefined
-          ? Array.from(new Set(input.sweatTags.map((t) => t.trim()).filter(Boolean)))
-          : existing.sweatTags,
-      paceOrLevel:
-        input.paceOrLevel !== undefined ? input.paceOrLevel || null : existing.paceOrLevel,
-      wetWeatherPlan:
-        input.wetWeatherPlan !== undefined ? input.wetWeatherPlan || null : existing.wetWeatherPlan,
-      soloFriendly: input.soloFriendly ?? existing.soloFriendly,
-      requireEmergencyContact: input.requireEmergencyContact ?? existing.requireEmergencyContact,
-      cancelCutoffHours,
-      ...(bucketsProvided
-        ? {
-            groupBuckets: hasGroupBuckets
-              ? (normalizedBuckets as unknown as Prisma.InputJsonValue)
-              : Prisma.JsonNull,
-          }
-        : {}),
-      capacity,
-      priceCents,
-      waiverText: input.waiverText || DEFAULT_WAIVER_TEXT,
-      status: input.status ?? existing.status,
-    },
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM hosted_events WHERE id = ${existing.id} FOR UPDATE`
+    const current = await tx.hostedEvent.findUnique({ where: { id: existing.id } })
+    if (!current || current.hostId !== host.id) return null
+
+    const event = await tx.hostedEvent.update({
+      where: { id: existing.id },
+      data: {
+        title: input.title,
+        description: input.description || null,
+        category: normalizeCategorySlug(input.category ?? existing.category),
+        communitySlug,
+        startsAt,
+        endsAt,
+        locationName: input.locationName,
+        locationUrl: input.locationUrl || null,
+        routeUrl: input.routeUrl !== undefined ? input.routeUrl || null : existing.routeUrl,
+        latitude: input.latitude !== undefined ? input.latitude : existing.latitude,
+        longitude: input.longitude !== undefined ? input.longitude : existing.longitude,
+        coverImage:
+          input.coverImage !== undefined
+            ? sanitizeCoverImageUrl(input.coverImage)
+            : existing.coverImage,
+        listedOnMap: input.listedOnMap ?? existing.listedOnMap,
+        sweatTags:
+          input.sweatTags !== undefined
+            ? Array.from(new Set(input.sweatTags.map((t) => t.trim()).filter(Boolean)))
+            : existing.sweatTags,
+        paceOrLevel:
+          input.paceOrLevel !== undefined ? input.paceOrLevel || null : existing.paceOrLevel,
+        wetWeatherPlan:
+          input.wetWeatherPlan !== undefined
+            ? input.wetWeatherPlan || null
+            : existing.wetWeatherPlan,
+        soloFriendly: input.soloFriendly ?? existing.soloFriendly,
+        requireEmergencyContact: input.requireEmergencyContact ?? existing.requireEmergencyContact,
+        cancelCutoffHours,
+        ...(bucketsProvided
+          ? {
+              groupBuckets: hasGroupBuckets
+                ? (normalizedBuckets as unknown as Prisma.InputJsonValue)
+                : Prisma.JsonNull,
+            }
+          : {}),
+        capacity,
+        priceCents,
+        waiverText: input.waiverText || DEFAULT_WAIVER_TEXT,
+        status: input.status ?? current.status,
+      },
+    })
+
+    if (event.status === 'CANCELLED') {
+      const now = new Date()
+      // Persist refund authorization for actual payments before changing status.
+      // A late payment webhook authorizes its own refund when it arrives.
+      await tx.eventRsvp.updateMany({
+        where: {
+          hostedEventId: event.id,
+          status: { in: ['CONFIRMED', 'PENDING_PAYMENT'] },
+          amountCents: { gt: 0 },
+          stripePaymentIntentId: { not: null },
+          refundRequestedAt: null,
+        },
+        data: { refundRequestedAt: now },
+      })
+      await tx.eventRsvp.updateMany({
+        where: {
+          hostedEventId: event.id,
+          status: { in: ['CONFIRMED', 'PENDING_PAYMENT', 'WAITLISTED', 'OFFERED'] },
+        },
+        data: {
+          status: 'CANCELLED',
+          cancelledAt: now,
+          expiresAt: null,
+          cancellationReason: 'EVENT_CANCELLED',
+        },
+      })
+    }
+    return event
   })
+
+  if (!updated) {
+    return NextResponse.json({ error: 'Event not found.' }, { status: 404 })
+  }
+  let cancellationProcessing
+  if (updated.status === 'CANCELLED') {
+    // Checkout expiry, refunds and notices run after committing the cancellation;
+    // the durable state lets the scheduled worker resume interrupted work.
+    try {
+      cancellationProcessing = await processEventCancellation(
+        updated.id,
+        getAppBaseUrl(request.url),
+      )
+    } catch (error) {
+      console.error('[host/events] Cancellation follow-up is pending:', error)
+      return NextResponse.json(
+        {
+          error: 'The session is cancelled. Refunds and attendee notices are being retried.',
+          cancellationPending: true,
+        },
+        { status: 503 },
+      )
+    }
+  }
 
   return NextResponse.json({
     ok: true,
+    ...(cancellationProcessing
+      ? {
+          cancellationProcessing,
+          cancellationPending:
+            cancellationProcessing.notificationsPending > 0 ||
+            cancellationProcessing.refundsPending > 0 ||
+            cancellationProcessing.checkoutsPending > 0,
+        }
+      : {}),
     event: {
       id: updated.id,
       slug: updated.slug,

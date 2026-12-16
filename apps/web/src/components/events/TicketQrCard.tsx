@@ -23,6 +23,7 @@ interface TicketQrCardProps {
   cancelCutoffHours?: number | null
   isPastCancelCutoff?: boolean
   refundPending?: boolean
+  refundStatus?: string | null
 }
 
 function formatRemaining(expiresAtIso: string | null, nowMs: number): string | null {
@@ -48,6 +49,7 @@ export function TicketQrCard({
   cancelCutoffHours = null,
   isPastCancelCutoff = false,
   refundPending = false,
+  refundStatus = null,
 }: TicketQrCardProps) {
   const router = useRouter()
   const [polls, setPolls] = useState(0)
@@ -83,6 +85,8 @@ export function TicketQrCard({
   const isPending = status === 'PENDING_PAYMENT'
   const isWaitlisted = status === 'WAITLISTED'
   const isOffered = status === 'OFFERED'
+  const refundNeedsAttention =
+    refundPending && (refundStatus === 'failed' || refundStatus === 'canceled')
   const remainingLabel = isOffered ? formatRemaining(expiresAt, nowMs) : null
 
   async function handleReleaseSpot() {
@@ -95,6 +99,7 @@ export function TicketQrCard({
       const data = await response.json().catch(() => ({}))
       if (!response.ok) {
         toast.error(data.error || 'Could not release spot right now.')
+        if (refundPending || data.refundPending) router.refresh()
         return
       }
       if (isWaitlisted) {
@@ -301,14 +306,20 @@ export function TicketQrCard({
         ) : (
           <div className="py-6">
             <p className="text-base font-semibold text-[#0A0A0A]">
-              {refundPending
-                ? 'Your refund is pending'
+              {refundNeedsAttention
+                ? 'Your refund needs attention'
+                : refundPending
+                  ? 'Your refund is pending'
                 : status === 'CANCELLED'
                   ? 'Your spot has been released'
                   : 'This hold has expired'}
             </p>
             <p className="mt-1.5 max-w-xs text-sm text-[#525252]">
-              {status === 'CANCELLED'
+              {refundNeedsAttention
+                ? 'Your spot is released, but the refund did not complete. Retry your refund below. If it still fails, contact the host for help.'
+                : refundPending
+                  ? 'Your spot is released and your refund is being processed. Check its status below.'
+                : status === 'CANCELLED'
                 ? 'Thanks for letting the crew know early—if anyone was on the waitlist, they were notified automatically.'
                 : 'Your reservation hold ended. Head back to the event page to grab an open spot or rejoin the waitlist. A payment completed after the hold ends will be refunded.'}
             </p>
@@ -319,7 +330,11 @@ export function TicketQrCard({
                 disabled={cancelling}
                 className="mt-4 rounded-full bg-[#0A0A0A] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
               >
-                {cancelling ? 'Retrying refund...' : 'Retry refund'}
+                {cancelling
+                  ? 'Checking refund...'
+                  : refundNeedsAttention || !refundStatus
+                    ? 'Retry refund'
+                    : 'Check refund status'}
               </button>
             )}
             <Link

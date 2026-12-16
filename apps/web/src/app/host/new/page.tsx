@@ -181,6 +181,7 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
         )}
 
         <LumaEventComposer
+          key={query.fresh === '1' ? 'fresh' : 'prefilled'}
           mode="create"
           host={host}
           communities={communities}

@@ -158,6 +158,44 @@ describe('Live Singapore map helpers', () => {
     expect(events[1]?.waitlistCount).toBe(2)
   })
 
+  it('uses current hosted details and host beacons for a linked directory session', () => {
+    const occurrence: SessionOccurrence = {
+      id: 'directory-old', slug: SAMPLE_CLUB.slug, kind: 'ONE_OFF', date: '2026-12-16',
+      start: '19:00', title: 'Old run', place: 'Marina Barrage',
+      startsAt: new Date('2026-12-16T11:00:00Z'), hostedEventId: 'event-updated', hostedEventSlug: 'updated-run',
+    }
+    const hostBeacon = {
+      status: 'SHELTERED' as const, note: 'Meet under the shelter', reportedBy: 'Host · Crew',
+      createdAt: '2026-12-16T10:00:00Z',
+    }
+    const events = buildLiveMapEvents({
+      occurrences: [occurrence], communities: [SAMPLE_CLUB],
+      hostedEvents: [{
+        id: 'event-updated', slug: 'updated-run', title: 'Updated run', category: 'running',
+        communitySlug: SAMPLE_CLUB.slug, startsAt: new Date('2026-12-17T01:00:00Z'), endsAt: null,
+        locationName: 'Bedok Reservoir', latitude: 1.3396, longitude: 103.9245,
+        capacity: 10, priceCents: 1000, hostName: 'Crew', confirmedCount: 3, pendingCount: 1, offeredCount: 0, waitlistCount: 0,
+      }],
+      beaconsByKey: { 'hosted-event-updated': hostBeacon },
+    })
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      id: 'hosted-event-updated', title: 'Updated run', date: '2026-12-17', startTime: '09:00',
+      place: 'Bedok Reservoir', latitude: 1.3396, longitude: 103.9245, spotsLeft: 6, latestBeacon: hostBeacon,
+    })
+  })
+
+  it('does not restore a native event excluded from map discovery through a directory link', () => {
+    const events = buildLiveMapEvents({
+      occurrences: [{
+        id: 'directory-1', slug: SAMPLE_CLUB.slug, kind: 'ONE_OFF', date: '2026-12-16', start: '19:00',
+        title: 'Private run', place: 'Marina Barrage', startsAt: new Date('2026-12-16T11:00:00Z'),
+        hostedEventId: 'unlisted-event', hostedEventSlug: 'private-run',
+      }], communities: [SAMPLE_CLUB], hostedEvents: [],
+    })
+    expect(events).toEqual([])
+  })
+
   it('hydrates live pulse counts, beacons, and filters coordinates by map bounds', () => {
     const occ: SessionOccurrence = {
       id: 'sess-2',

@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { PENDING_HOLD_MINUTES, PENDING_HOLD_MS, parseEventGroupBuckets } from '@/lib/hosted-events'
 import { sendHostedEventTicketEmail, sendWaitlistOfferEmail } from '@/lib/event-ticket-email'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 
 export interface BackfillEventMeta {
   id: string
@@ -82,7 +83,7 @@ export async function promoteWaitlistInTx(
   event: BackfillEventMeta,
   now: Date,
 ): Promise<PromotedAttendee[]> {
-  if (event.status !== 'PUBLISHED') return []
+  if (event.status !== 'PUBLISHED' || hasHostedEventEnded(event, now)) return []
 
   const buckets = parseEventGroupBuckets(event.groupBuckets)
   const isPaid = event.priceCents > 0

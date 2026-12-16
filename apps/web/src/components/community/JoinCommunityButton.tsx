@@ -27,14 +27,6 @@ export function JoinCommunityButton({
   const [loading, setLoading] = useState(false)
   const [joining, setJoining] = useState(false)
 
-  // Auto-join when user arrives with action=join after auth
-  useEffect(() => {
-    if (isSignedIn && searchParams.get('action') === 'join' && !isMember && !isOwner && privacy !== 'INVITE_ONLY') {
-      handleJoin()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSignedIn, searchParams])
-
   const handleJoin = async () => {
     if (!isSignedIn) {
       router.push(`/sign-up?redirect_url=${encodeURIComponent(`/communities/${communitySlug}?action=join`)}`)
@@ -72,6 +64,14 @@ export function JoinCommunityButton({
       setJoining(false)
     }
   }
+
+  // Auto-join when user arrives with action=join after auth
+  useEffect(() => {
+    if (isSignedIn && searchParams.get('action') === 'join' && !isMember && !isOwner && privacy !== 'INVITE_ONLY') {
+      handleJoin()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSignedIn, searchParams])
 
   const handleLeave = async () => {
     if (!confirm('Are you sure you want to leave this community?')) return

@@ -65,7 +65,7 @@ export async function POST(
       }
     }
 
-    if (rsvp.checkedInAt) {
+    if (rsvp.checkedInAt && event.status !== 'CANCELLED') {
       return {
         error: 'This ticket has already been checked in and cannot be cancelled.',
         httpStatus: 400 as const,
@@ -73,7 +73,12 @@ export async function POST(
     }
 
     const cutoff = computeCancelCutoffState(event.startsAt, event.cancelCutoffHours, now)
-    if (cutoff.isPastCutoff && rsvp.status === 'CONFIRMED' && rsvp.amountCents > 0) {
+    if (
+      event.status !== 'CANCELLED' &&
+      cutoff.isPastCutoff &&
+      rsvp.status === 'CONFIRMED' &&
+      rsvp.amountCents > 0
+    ) {
       return {
         error: `The cancellation cutoff (${event.cancelCutoffHours}h before start) has passed for paid tickets. Please message the host directly.`,
         httpStatus: 400 as const,
@@ -81,7 +86,7 @@ export async function POST(
     }
 
     const shouldAutoRefund =
-      !cutoff.isPastCutoff &&
+      (event.status === 'CANCELLED' || !cutoff.isPastCutoff) &&
       rsvp.status === 'CONFIRMED' &&
       rsvp.amountCents > 0 &&
       Boolean(rsvp.stripePaymentIntentId)
@@ -134,7 +139,7 @@ export async function POST(
 
   const refundOutcome =
     'refundTarget' in result && result.refundTarget
-      ? await issueRsvpStripeRefund(result.refundTarget)
+      ? await issueRsvpStripeRefund({ ...result.refundTarget, retryFailed: true })
       : { attempted: false, refunded: false, refundId: null }
 
   const baseUrl = getAppBaseUrl(request.url)

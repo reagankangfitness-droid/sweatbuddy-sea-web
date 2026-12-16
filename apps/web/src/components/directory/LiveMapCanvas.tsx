@@ -280,9 +280,11 @@ export function LiveMapCanvas({
   const [mapReady, setMapReady] = useState(false)
   const [mapError, setMapError] = useState<string | null>(null)
 
-  onSelectRef.current = onSelect
-  onHoverRef.current = onHover
-  onViewportRef.current = onUserViewportChange
+  useEffect(() => {
+    onSelectRef.current = onSelect
+    onHoverRef.current = onHover
+    onViewportRef.current = onUserViewportChange
+  }, [onSelect, onHover, onUserViewportChange])
 
   // Initialize MapLibre once
   useEffect(() => {

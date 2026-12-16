@@ -33,6 +33,7 @@ import {
 } from '@/components/trust/VerifiedHostBadge'
 import { SafetyReportButton } from '@/components/trust/SafetyReportButton'
 import { JsonLd } from '@/components/seo/JsonLd'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 
 export const dynamic = 'force-dynamic'
 
@@ -96,6 +97,7 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
     (b) => b.waitlistCount > 0 && (b.spotsLeft === null || b.spotsLeft > 0),
   )
   if (
+    !hasHostedEventEnded(event) &&
     event.waitlistCount > 0 &&
     ((event.spotsLeft !== null && event.spotsLeft > 0) || hasGroupReconcileNeed)
   ) {
@@ -477,26 +479,35 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
             </div>
 
             {/* Registration / 1-Tap RSVP Card */}
-            <EventRsvpForm
-              slug={event.slug}
-              priceCents={event.priceCents}
-              waiverText={event.waiverText}
-              isFull={event.isFull}
-              waitlistCount={event.waitlistCount}
-              isCancelled={event.status === 'CANCELLED'}
-              groupBuckets={event.groupBuckets}
-              requireEmergencyContact={event.requireEmergencyContact}
-              cancelCutoffHours={event.cancelCutoffHours}
-              defaultAttendee={
-                currentAccount
-                  ? {
-                      name: currentAccount.name,
-                      email: currentAccount.email,
-                      phone: currentAccount.phone,
-                    }
-                  : undefined
-              }
-            />
+            {hasHostedEventEnded(event) && event.status !== 'CANCELLED' ? (
+              <div className="rounded-2xl border border-black/10 bg-[#F6F6F5] p-6 text-center">
+                <p className="text-base font-semibold text-[#0A0A0A]">This session has ended</p>
+                <p className="mt-1.5 text-sm text-[#525252]">
+                  Registration is closed. Browse the live map for upcoming sessions.
+                </p>
+              </div>
+            ) : (
+              <EventRsvpForm
+                slug={event.slug}
+                priceCents={event.priceCents}
+                waiverText={event.waiverText}
+                isFull={event.isFull}
+                waitlistCount={event.waitlistCount}
+                isCancelled={event.status === 'CANCELLED'}
+                groupBuckets={event.groupBuckets}
+                requireEmergencyContact={event.requireEmergencyContact}
+                cancelCutoffHours={event.cancelCutoffHours}
+                defaultAttendee={
+                  currentAccount
+                    ? {
+                        name: currentAccount.name,
+                        email: currentAccount.email,
+                        phone: currentAccount.phone,
+                      }
+                    : undefined
+                }
+              />
+            )}
 
             {/* About Session */}
             {event.description && (

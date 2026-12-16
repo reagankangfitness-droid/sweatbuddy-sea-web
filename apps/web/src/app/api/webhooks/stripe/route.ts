@@ -5,7 +5,12 @@ import { stripe } from '@/lib/stripe'
 import { getAppBaseUrl, parseEventGroupBuckets } from '@/lib/hosted-events'
 import { countActiveSpotsTx, reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
 import { sendHostedEventTicketEmail } from '@/lib/event-ticket-email'
-import { issueRsvpStripeRefund } from '@/lib/stripe-refunds'
+import { issueRsvpStripeRefund, syncRsvpStripeRefund } from '@/lib/stripe-refunds'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
+import {
+  requestUnassignedCheckoutRefund,
+  syncUnassignedCheckoutRefund,
+} from '@/lib/unassigned-checkout-refunds'
 
 export const dynamic = 'force-dynamic'
 
@@ -66,6 +71,7 @@ async function confirmRsvpFromCheckout(session: Stripe.Checkout.Session, request
       existing.expiresAt !== null &&
       existing.expiresAt > now &&
       event.status === 'PUBLISHED' &&
+      !hasHostedEventEnded(event, now) &&
       !existing.stripeRefundId
 
     // The current unexpired hold is included in these counts. Confirmation
@@ -153,16 +159,14 @@ async function confirmRsvpFromCheckout(session: Stripe.Checkout.Session, request
 }
 
 async function refundUnassignedCheckout(session: Stripe.Checkout.Session, paymentIntentId: string) {
-  const intent = await stripe.paymentIntents.retrieve(paymentIntentId)
-  const isConnect = Boolean(intent.transfer_data?.destination)
-  await stripe.refunds.create(
-    {
-      payment_intent: paymentIntentId,
-      reason: 'requested_by_customer',
-      ...(isConnect ? { reverse_transfer: true, refund_application_fee: true } : {}),
-    },
-    { idempotencyKey: `unassigned-checkout-refund-${session.id}` },
-  )
+  const refund = await requestUnassignedCheckoutRefund({
+    checkoutSessionId: session.id,
+    stripePaymentIntentId: paymentIntentId,
+    amountCents: session.amount_total ?? 0,
+  })
+  if (!refund.refunded) {
+    throw new Error('The unassigned checkout refund has not completed.')
+  }
 }
 
 async function expireRsvpFromCheckout(session: Stripe.Checkout.Session, requestUrl: string) {
@@ -211,6 +215,14 @@ export async function POST(request: NextRequest) {
 
   try {
     switch (event.type) {
+      case 'refund.created':
+      case 'refund.updated':
+      case 'refund.failed': {
+        const refundId = (event.data.object as Stripe.Refund).id
+        await syncRsvpStripeRefund(refundId)
+        await syncUnassignedCheckoutRefund(refundId)
+        break
+      }
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session
         if (session.payment_status === 'paid') {

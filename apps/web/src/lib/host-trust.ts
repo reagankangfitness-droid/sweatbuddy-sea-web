@@ -15,8 +15,8 @@ const VERIFICATION_LABELS: Record<Exclude<HostVerificationReason, null>, string>
 
 /**
  * Compute a host's live Trust & Safety summary:
- * - Verified Host badge unlocks via admin approval, Stripe Connect KYC,
- *   or proven IRL track record (>=2 sessions with real door check-ins, >=5 total checked in, 0 open safety flags).
+ * - Verified Host badge requires admin approval or Stripe Connect KYC.
+ *   Hosts control check-ins, so attendance alone cannot verify their identity.
  * - Public "Would join again" percentage + top vibe tags are derived strictly
  *   from check-in-gated EventFeedback rows.
  */
@@ -33,6 +33,8 @@ export async function getHostTrustSummary(hostId: string): Promise<HostTrustSumm
         where: { status: 'PUBLISHED' },
         select: {
           id: true,
+          startsAt: true,
+          endsAt: true,
           rsvps: {
             where: {
               status: 'CONFIRMED',
@@ -60,7 +62,11 @@ export async function getHostTrustSummary(hostId: string): Promise<HostTrustSumm
   const sessionsHosted = host.events.length
   let completedSessionsWithCheckins = 0
   let totalCheckedIn = 0
+  const now = new Date()
   for (const ev of host.events) {
+    // Events without an end time finish two hours after their start.
+    const completedAt = ev.endsAt ?? new Date(ev.startsAt.getTime() + 2 * 60 * 60 * 1000)
+    if (completedAt > now) continue
     const count = ev.rsvps.length
     if (count > 0) completedSessionsWithCheckins++
     totalCheckedIn += count
@@ -92,12 +98,6 @@ export async function getHostTrustSummary(hostId: string): Promise<HostTrustSumm
     verificationReason = 'admin'
   } else if (host.stripeChargesEnabled && openSafetyReports === 0) {
     verificationReason = 'stripe_kyc'
-  } else if (
-    completedSessionsWithCheckins >= 2 &&
-    totalCheckedIn >= 5 &&
-    openSafetyReports === 0
-  ) {
-    verificationReason = 'irl_track_record'
   }
 
   const isVerified = verificationReason !== null

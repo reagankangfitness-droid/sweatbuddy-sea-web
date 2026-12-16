@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { seedScheduleRows, type ScheduleRow } from '@/lib/weekly-sessions'
+import { extractSgDateAndTimes } from '@/lib/hosted-events'
 
 /** LIVE schedule rows from the database; falls back to the seed if the DB is unreachable. */
 export async function getLiveScheduleRows(): Promise<ScheduleRow[]> {
@@ -13,22 +14,45 @@ export async function getLiveScheduleRows(): Promise<ScheduleRow[]> {
             slug: true,
             priceCents: true,
             status: true,
+            title: true,
+            category: true,
+            startsAt: true,
+            endsAt: true,
+            locationName: true,
+            host: { select: { name: true, clubName: true } },
           },
         },
       },
       orderBy: [{ communitySlug: 'asc' }, { startTime: 'asc' }],
     })
     if (rows.length === 0) return seedScheduleRows()
-    return rows.map((r) => {
-      const activeHosted =
-        r.hostedEvent && r.hostedEvent.status === 'PUBLISHED' ? r.hostedEvent : null
-      return {
-        ...r,
-        kind: r.kind as ScheduleRow['kind'],
-        hostedEventId: activeHosted?.id ?? null,
-        hostedEventSlug: activeHosted?.slug ?? null,
-        hostedEventPriceCents: activeHosted?.priceCents ?? null,
-      }
+    return rows.flatMap((r): ScheduleRow[] => {
+      if (r.hostedEvent && r.hostedEvent.status !== 'PUBLISHED') return []
+      const activeHosted = r.hostedEvent
+      const timing = activeHosted
+        ? extractSgDateAndTimes(activeHosted.startsAt, activeHosted.endsAt)
+        : null
+      return [
+        {
+          ...r,
+          ...(activeHosted && timing
+            ? {
+                kind: 'ONE_OFF' as const,
+                eventDate: timing.date,
+                weekday: null,
+                startTime: timing.startTime,
+                endTime: timing.endTime || null,
+                title: activeHosted.title,
+                place: activeHosted.locationName,
+                hostName: activeHosted.host.clubName || activeHosted.host.name || 'Community Host',
+                category: activeHosted.category,
+              }
+            : { kind: r.kind as ScheduleRow['kind'] }),
+          hostedEventId: activeHosted?.id ?? null,
+          hostedEventSlug: activeHosted?.slug ?? null,
+          hostedEventPriceCents: activeHosted?.priceCents ?? null,
+        },
+      ]
     })
   } catch (error) {
     console.error('[sessions] Falling back to seed schedule:', error)

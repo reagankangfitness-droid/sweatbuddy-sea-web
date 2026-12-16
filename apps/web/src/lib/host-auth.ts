@@ -48,7 +48,8 @@ export function sanitizeAccountNextPath(next: string | null | undefined): string
     trimmed.startsWith('/host?') ||
     trimmed === '/me' ||
     trimmed.startsWith('/me/') ||
-    trimmed.startsWith('/me?')
+    trimmed.startsWith('/me?') ||
+    /^\/e\/[a-zA-Z0-9-]+\/ticket\/[a-zA-Z0-9-]+(?:#feedback)?$/.test(trimmed)
   ) {
     return trimmed
   }

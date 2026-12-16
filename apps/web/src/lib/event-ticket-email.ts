@@ -201,6 +201,7 @@ export async function sendEventReminder24hEmail(input: {
   groupLabel?: string | null
   ticketCode: string
   ticketUrl: string
+  idempotencyKey?: string
 }): Promise<boolean> {
   if (!process.env.RESEND_API_KEY) return false
 
@@ -240,6 +241,7 @@ export async function sendEventReminder24hEmail(input: {
   const result = await sendEmail({
     to: input.to,
     subject: `Reminder: ${input.eventTitle} (${dateLabel}, ${timeLabel})`,
+    idempotencyKey: input.idempotencyKey,
     html,
     text: `Hi ${input.attendeeName}, reminder for ${input.eventTitle} on ${dateLabel} at ${timeLabel} (${input.locationName}). Open your QR pass or release your spot: ${input.ticketUrl}`,
   })
@@ -247,6 +249,30 @@ export async function sendEventReminder24hEmail(input: {
   if (!result.success) {
     console.warn('[reminder-email] failed to send:', result.error)
   }
+  return result.success
+}
+
+export async function sendEventCancelledEmail(input: {
+  to: string
+  attendeeName: string
+  eventTitle: string
+  hostName: string
+  startsAt: Date
+  ticketUrl: string
+  refundRequested: boolean
+  idempotencyKey: string
+}): Promise<boolean> {
+  const { dateLabel, timeLabel } = formatSgEventDateTime(input.startsAt)
+  const refundMessage = input.refundRequested
+    ? 'Your refund has been requested. Open your pass to check its progress.'
+    : 'Your reservation has been cancelled.'
+  const result = await sendEmail({
+    to: input.to,
+    subject: `Cancelled: ${input.eventTitle}`,
+    idempotencyKey: input.idempotencyKey,
+    html: `<p>Hi ${escapeHtml(input.attendeeName)},</p><p>${escapeHtml(input.hostName)} cancelled ${escapeHtml(input.eventTitle)} on ${escapeHtml(dateLabel)} at ${escapeHtml(timeLabel)}.</p><p>${refundMessage}</p><p><a href="${escapeHtml(input.ticketUrl)}">View your pass</a></p>`,
+    text: `Hi ${input.attendeeName}, ${input.hostName} cancelled ${input.eventTitle} on ${dateLabel} at ${timeLabel}. ${refundMessage} ${input.ticketUrl}`,
+  })
   return result.success
 }
 

@@ -4146,24 +4146,70 @@ model EventRsvp {
   stripeCheckoutSessionId String?   @unique @map("stripe_checkout_session_id") @db.VarChar(255)
   stripePaymentIntentId   String?   @map("stripe_payment_intent_id") @db.VarChar(255)
   stripeRefundId          String?   @map("stripe_refund_id") @db.VarChar(120)
+  stripeRefundStatus      String?   @map("stripe_refund_status") @db.VarChar(30)
+  refundCheckedAt         DateTime? @map("refund_checked_at")
   refundedAt              DateTime? @map("refunded_at")
   refundRequestedAt       DateTime? @map("refund_requested_at")
+  checkoutClosedAt        DateTime? @map("checkout_closed_at")
+  checkoutCleanupAttemptedAt DateTime? @map("checkout_cleanup_attempted_at")
   expiresAt               DateTime? @map("expires_at")
   paidAt                  DateTime? @map("paid_at")
   promotedAt              DateTime? @map("promoted_at")
   cancelledAt             DateTime? @map("cancelled_at")
+  cancellationReason      String?   @map("cancellation_reason") @db.VarChar(40)
   checkedInAt             DateTime? @map("checked_in_at")
   createdAt               DateTime  @default(now()) @map("created_at")
   updatedAt               DateTime  @updatedAt @map("updated_at")
 
   hostedEvent HostedEvent    @relation(fields: [hostedEventId], references: [id], onDelete: Cascade)
   feedback    EventFeedback?
+  emailDeliveries EventEmailDelivery[]
 
   @@index([hostedEventId, status, expiresAt])
   @@index([hostedEventId, status, createdAt])
   @@index([hostedEventId, groupLabel, status])
   @@index([hostedEventId, email])
+  @@index([status, refundCheckedAt])
+  @@index([cancellationReason, checkoutClosedAt])
   @@map("event_rsvps")
+}
+
+model EventEmailDelivery {
+  id            String    @id @default(cuid())
+  rsvpId        String    @map("rsvp_id")
+  kind          String    @db.VarChar(30)
+  version       DateTime
+  payload       Json
+  sentAt        DateTime? @map("sent_at")
+  claimedAt     DateTime? @map("claimed_at")
+  claimToken    String?   @map("claim_token") @db.VarChar(40)
+  lastAttemptAt DateTime? @map("last_attempt_at")
+  lastError     String?   @map("last_error") @db.VarChar(500)
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  rsvp EventRsvp @relation(fields: [rsvpId], references: [id], onDelete: Cascade)
+
+  @@unique([rsvpId, kind, version])
+  @@index([sentAt, claimedAt])
+  @@map("event_email_deliveries")
+}
+
+// Refunds for paid checkouts that no longer belong to a current reservation.
+// Keep them separate so an old checkout cannot overwrite a current ticket.
+model UnassignedCheckoutRefund {
+  checkoutSessionId     String    @id @map("checkout_session_id") @db.VarChar(255)
+  stripePaymentIntentId String    @map("stripe_payment_intent_id") @db.VarChar(255)
+  amountCents           Int       @map("amount_cents")
+  stripeRefundId        String?   @map("stripe_refund_id") @db.VarChar(120)
+  stripeRefundStatus    String?   @map("stripe_refund_status") @db.VarChar(30)
+  requestedAt           DateTime  @default(now()) @map("requested_at")
+  checkedAt             DateTime? @map("checked_at")
+  refundedAt            DateTime? @map("refunded_at")
+  lastError             String?   @map("last_error") @db.VarChar(500)
+
+  @@index([stripeRefundStatus, checkedAt])
+  @@index([stripePaymentIntentId])
+  @@map("unassigned_checkout_refunds")
 }
 
 model HostEventBlast {

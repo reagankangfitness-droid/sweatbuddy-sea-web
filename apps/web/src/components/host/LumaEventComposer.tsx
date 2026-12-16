@@ -647,7 +647,7 @@ export function LumaEventComposer({
     } catch {
       // Storage unavailable
     }
-    window.location.assign('/host/new?fresh=1')
+    router.push('/host/new?fresh=1')
   }
 
   function handleSelectCategory(nextSlug: string) {
@@ -1222,6 +1222,7 @@ export function LumaEventComposer({
                   onFocus={() => setShowSpotList(true)}
                   onChange={(e) => {
                     setLocationName(e.target.value)
+                    setLocationUrl('')
                     setLatitude(null)
                     setLongitude(null)
                   }}

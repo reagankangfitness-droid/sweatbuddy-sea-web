@@ -247,6 +247,7 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
           groupLabels={groupBuckets.map((b) => b.label)}
           publicPath={`/e/${event.slug}`}
           waiverText={event.waiverText}
+          requireEmergencyContact={event.requireEmergencyContact}
           initialDoorToken={event.doorToken}
           initialBlasts={recentBlasts.map((b) => ({
             id: b.id,

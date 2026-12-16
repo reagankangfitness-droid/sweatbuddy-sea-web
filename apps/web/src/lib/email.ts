@@ -26,6 +26,7 @@ export interface SendEmailOptions {
   from?: string
   replyTo?: string
   tags?: Array<{ name: string; value: string }>
+  idempotencyKey?: string
 }
 
 export interface SendEmailResult {
@@ -50,20 +51,30 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
       tags: options.tags,
     }
 
-    const { data, error } = await resend.emails.send({
-      ...payload,
-      from: primaryFrom,
-    })
+    const { data, error } = await resend.emails.send(
+      {
+        ...payload,
+        from: primaryFrom,
+      },
+      { idempotencyKey: options.idempotencyKey },
+    )
 
     if (error) {
       const domainNotVerified =
         /domain is not verified/i.test(error.message) && primaryFrom !== RESEND_SANDBOX_FROM
 
       if (domainNotVerified) {
-        const fallback = await resend.emails.send({
-          ...payload,
-          from: RESEND_SANDBOX_FROM,
-        })
+        const fallback = await resend.emails.send(
+          {
+            ...payload,
+            from: RESEND_SANDBOX_FROM,
+          },
+          {
+            idempotencyKey: options.idempotencyKey
+              ? `${options.idempotencyKey}:sandbox`
+              : undefined,
+          },
+        )
         if (fallback.error) {
           return { success: false, error: fallback.error.message }
         }
@@ -85,9 +96,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendEmailRes
 /**
  * Send a batch of emails
  */
-export async function sendBatchEmails(
-  emails: SendEmailOptions[]
-): Promise<SendEmailResult[]> {
+export async function sendBatchEmails(emails: SendEmailOptions[]): Promise<SendEmailResult[]> {
   const results: SendEmailResult[] = []
 
   // Resend has rate limits, so we process in batches
@@ -153,8 +162,7 @@ export function generateCalendarLink(params: {
   const start = new Date(startTime)
   const end = endTime ? new Date(endTime) : new Date(start.getTime() + 60 * 60 * 1000) // Default 1 hour
 
-  const formatForCalendar = (date: Date) =>
-    date.toISOString().replace(/-|:|\.\d{3}/g, '')
+  const formatForCalendar = (date: Date) => date.toISOString().replace(/-|:|\.\d{3}/g, '')
 
   const url = new URL('https://calendar.google.com/calendar/render')
   url.searchParams.set('action', 'TEMPLATE')

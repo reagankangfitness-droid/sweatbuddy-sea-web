@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { VIBE_TAG_OPTIONS } from '@/lib/host-trust-shared'
+import { getCurrentHost } from '@/lib/host-auth'
 
 export const runtime = 'nodejs'
 
@@ -18,6 +19,13 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
+  const account = await getCurrentHost(request)
+  if (!account) {
+    return NextResponse.json(
+      { error: 'Sign in with your ticket email to leave feedback.', requiresSignIn: true },
+      { status: 401 },
+    )
+  }
   const { slug } = await context.params
 
   let rawBody: unknown
@@ -48,6 +56,13 @@ export async function POST(
 
   if (!rsvp || rsvp.hostedEvent.slug !== slug) {
     return NextResponse.json({ error: 'Ticket not found for this session.' }, { status: 404 })
+  }
+
+  if (rsvp.email.trim().toLowerCase() !== account.email.trim().toLowerCase()) {
+    return NextResponse.json(
+      { error: 'Sign in with the email used for this ticket.', requiresSignIn: true },
+      { status: 403 },
+    )
   }
 
   // Strictly check-in gated: prevents bots/competitors from rating hosts without attending IRL

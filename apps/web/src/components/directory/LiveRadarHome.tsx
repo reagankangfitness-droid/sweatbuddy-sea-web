@@ -493,12 +493,12 @@ export function LiveRadarHome({
     setActiveBounds(null)
     setPendingViewportBounds(null)
     setActiveCorridor(corridor.slug)
-    setFlyToTarget({
+    setFlyToTarget((previous) => ({
       lat: corridor.lat,
       lng: corridor.lng,
       zoom: corridor.zoom,
-      key: Date.now(),
-    })
+      key: (previous?.key ?? 0) + 1,
+    }))
   }
 
   function handleNearMe() {

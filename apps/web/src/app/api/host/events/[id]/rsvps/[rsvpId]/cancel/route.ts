@@ -67,7 +67,7 @@ export async function POST(
       where: { id: rsvp.id },
       data: {
         status: 'CANCELLED',
-        cancelledAt: now,
+        cancelledAt: rsvp.cancelledAt ?? now,
         expiresAt: null,
         checkedInAt: null,
         refundRequestedAt: refundTarget ? (rsvp.refundRequestedAt ?? now) : undefined,
@@ -92,7 +92,7 @@ export async function POST(
 
   const refundOutcome =
     'refundTarget' in result && result.refundTarget
-      ? await issueRsvpStripeRefund(result.refundTarget)
+      ? await issueRsvpStripeRefund({ ...result.refundTarget, retryFailed: true })
       : { attempted: false, refunded: false, refundId: null }
 
   notifyPromotedAttendees(result.event, result.promoted, getAppBaseUrl(request.url))

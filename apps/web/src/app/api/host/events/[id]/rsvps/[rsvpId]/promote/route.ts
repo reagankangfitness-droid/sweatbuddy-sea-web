@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
-import { getAppBaseUrl, PENDING_HOLD_MS } from '@/lib/hosted-events'
-import { notifyPromotedAttendees, type PromotedAttendee } from '@/lib/hosted-event-waitlist'
+import { getAppBaseUrl, parseEventGroupBuckets, PENDING_HOLD_MS } from '@/lib/hosted-events'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
+import {
+  countActiveSpotsTx,
+  expireStaleHoldsTx,
+  notifyPromotedAttendees,
+  type PromotedAttendee,
+} from '@/lib/hosted-event-waitlist'
 
 export const runtime = 'nodejs'
 
@@ -36,6 +42,10 @@ export async function POST(
       return { error: 'Event not found.', status: 404 as const }
     }
 
+    if (event.status !== 'PUBLISHED' || hasHostedEventEnded(event, now)) {
+      return { error: 'This session is no longer open.', status: 409 as const }
+    }
+
     const rsvp = await tx.eventRsvp.findFirst({
       where: { id: rsvpId, hostedEventId: event.id },
     })
@@ -47,6 +57,36 @@ export async function POST(
       return {
         error: 'Only waitlisted attendees can be promoted.',
         status: 400 as const,
+      }
+    }
+
+    await expireStaleHoldsTx(tx, event.id, now)
+    if (
+      event.capacity !== null &&
+      event.capacity > 0 &&
+      (await countActiveSpotsTx(tx, event.id, now)) >= event.capacity
+    ) {
+      return {
+        error: 'This session is full. Release a spot or increase capacity first.',
+        status: 409 as const,
+      }
+    }
+    const buckets = parseEventGroupBuckets(event.groupBuckets)
+    if (buckets.length > 0) {
+      const bucket = buckets.find(
+        (entry) => entry.label.toLowerCase() === rsvp.groupLabel?.toLowerCase(),
+      )
+      if (!bucket)
+        return { error: 'This attendee’s group is no longer available.', status: 409 as const }
+      if (
+        bucket.capacity !== null &&
+        bucket.capacity > 0 &&
+        (await countActiveSpotsTx(tx, event.id, now, bucket.label)) >= bucket.capacity
+      ) {
+        return {
+          error: 'This group is full. Release a spot or increase group capacity first.',
+          status: 409 as const,
+        }
       }
     }
 

@@ -403,17 +403,14 @@ export function buildLiveMapEvents(params: {
 }): LiveMapEvent[] {
   const { occurrences, communities, hostedEvents, pulsesByKey = {}, beaconsByKey = {} } = params
   const communityBySlug = new Map(communities.map((c) => [c.slug, c]))
-  const hostedById = new Map(hostedEvents.map((e) => [e.id, e]))
-  const includedHostedIds = new Set<string>()
 
   const events: LiveMapEvent[] = []
 
   for (const occ of occurrences) {
+    // Linked sessions are rendered from their canonical hosted event below. This
+    // keeps host edits, exact pins and host weather updates on one identity.
+    if (occ.hostedEventId || occ.hostedEventSlug) continue
     const club = communityBySlug.get(occ.slug)
-    const bridgedHosted = occ.hostedEventId ? hostedById.get(occ.hostedEventId) : undefined
-    if (bridgedHosted) {
-      includedHostedIds.add(bridgedHosted.id)
-    }
 
     // Skip occurrences belonging to inactive/hidden communities unless it's an external one-off with hostName
     if (!club && !occ.hostName) continue
@@ -426,20 +423,13 @@ export function buildLiveMapEvents(params: {
       `${occ.id}-${occ.date}`,
     )
 
-    const activeCount = bridgedHosted
-      ? bridgedHosted.confirmedCount + bridgedHosted.pendingCount + bridgedHosted.offeredCount
-      : 0
-    const capacity = bridgedHosted?.capacity ?? null
-    const spotsLeft =
-      capacity !== null && capacity > 0 ? Math.max(0, capacity - activeCount) : null
-
     const occKey = `${occ.id}-${occ.date}`
     const pulse = pulsesByKey[occKey]
     const beacon = beaconsByKey[occKey] ?? null
 
     events.push({
       id: occKey,
-      source: bridgedHosted || occ.hostedEventSlug ? 'hosted' : 'directory',
+      source: 'directory',
       title: occ.title || club?.name || occ.hostName || 'Community Session',
       clubName: club?.name || occ.hostName || 'Singapore Community',
       clubSlug: club?.slug ?? null,
@@ -454,18 +444,16 @@ export function buildLiveMapEvents(params: {
       latitude: coords.latitude,
       longitude: coords.longitude,
       coverImage: club?.coverImage ?? null,
-      hostedEventSlug: bridgedHosted?.slug ?? occ.hostedEventSlug ?? null,
-      priceCents:
-        bridgedHosted?.priceCents ??
-        (typeof occ.hostedEventPriceCents === 'number' ? occ.hostedEventPriceCents : null),
-      capacity,
-      spotsLeft,
-      waitlistCount: bridgedHosted?.waitlistCount ?? 0,
-      isFull: spotsLeft === 0,
+      hostedEventSlug: null,
+      priceCents: null,
+      capacity: null,
+      spotsLeft: null,
+      waitlistCount: 0,
+      isFull: false,
       externalUrl: occ.eventUrl ?? club?.primaryJoinUrl ?? null,
       joinPlatform: occ.eventUrl ? inferPlatformFromUrl(occ.eventUrl) : club?.joinPlatform ?? null,
       isOneOff: occ.kind === 'ONE_OFF',
-      confirmedRsvpCount: bridgedHosted?.confirmedCount ?? 0,
+      confirmedRsvpCount: 0,
       pulseCount: pulse?.pulseCount ?? 0,
       soloCount: pulse?.soloCount ?? 0,
       recentNames: pulse?.recentNames ?? [],
@@ -473,9 +461,8 @@ export function buildLiveMapEvents(params: {
     })
   }
 
-  // Add standalone published HostedEvents that aren't already bridged via a DirectorySession
+  // Published hosted events are the source of truth for every native session.
   for (const hosted of hostedEvents) {
-    if (includedHostedIds.has(hosted.id)) continue
     const club = hosted.communitySlug ? communityBySlug.get(hosted.communitySlug) : undefined
     const startParts = sgPartsFromDate(hosted.startsAt)
     const endParts = hosted.endsAt ? sgPartsFromDate(hosted.endsAt) : null

@@ -19,7 +19,9 @@ export function QrScannerModal({ open, onClose, onScanCode }: QrScannerModalProp
   const [lastResult, setLastResult] = useState<{ ok: boolean; label: string } | null>(null)
 
   const onScanRef = useRef(onScanCode)
-  onScanRef.current = onScanCode
+  useEffect(() => {
+    onScanRef.current = onScanCode
+  }, [onScanCode])
   const recentScanRef = useRef<{ code: string; at: number } | null>(null)
   const processingRef = useRef(false)
 

@@ -23,6 +23,7 @@ import {
 } from '@/lib/event-ticket-email'
 import { computePlatformFeeCents, extractClientIp } from '@/lib/host-ops'
 import { checkApiRateLimit } from '@/lib/rate-limit'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 
 const rsvpSchema = z.object({
   name: z.string().trim().min(2, 'Please enter your name.').max(160),
@@ -140,6 +141,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ sl
           ticketCode: existingReservation.ticketCode,
           recoveryEmail: existingReservation.email,
         }
+      }
+
+      if (hasHostedEventEnded(event, now)) {
+        throw new RsvpBusinessError('This session has ended. Registration is closed.', 410)
       }
 
       // Validate emergency contact when required by the host

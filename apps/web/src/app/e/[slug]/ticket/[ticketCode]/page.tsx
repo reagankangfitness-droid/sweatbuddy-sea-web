@@ -14,6 +14,8 @@ import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { TicketQrCard } from '@/components/events/TicketQrCard'
 import { SessionFeedbackCard } from '@/components/events/SessionFeedbackCard'
+import { HostLoginForm } from '@/components/host/HostLoginForm'
+import { getCurrentHost } from '@/lib/host-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,9 +37,6 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
   let rsvp = await prisma.eventRsvp.findUnique({
     where: { ticketCode },
     include: {
-      feedback: {
-        select: { wouldJoinAgain: true, vibeTags: true, privateNote: true },
-      },
       hostedEvent: {
         include: {
           host: { select: { id: true, name: true, clubName: true } },
@@ -56,9 +55,6 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
     const fresh = await prisma.eventRsvp.findUnique({
       where: { ticketCode },
       include: {
-        feedback: {
-          select: { wouldJoinAgain: true, vibeTags: true, privateNote: true },
-        },
         hostedEvent: {
           include: {
             host: { select: { id: true, name: true, clubName: true } },
@@ -75,6 +71,14 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
       : null
 
   const event = rsvp.hostedEvent
+  const account = await getCurrentHost()
+  const ownsTicket = account?.email.trim().toLowerCase() === rsvp.email.trim().toLowerCase()
+  const feedback = ownsTicket
+    ? await prisma.eventFeedback.findUnique({
+        where: { rsvpId: rsvp.id },
+        select: { wouldJoinAgain: true, vibeTags: true, privateNote: true },
+      })
+    : null
   const cutoff = computeCancelCutoffState(event.startsAt, event.cancelCutoffHours)
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
   const hostName = event.host.clubName || event.host.name || 'Community Host'
@@ -109,11 +113,12 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
           waitlistPosition={waitlistPosition}
           promotedFromWaitlist={Boolean(rsvp.promotedAt)}
           cancelCutoffHours={event.cancelCutoffHours}
-          isPastCancelCutoff={cutoff.isPastCutoff}
-          refundPending={Boolean(rsvp.refundRequestedAt && !rsvp.stripeRefundId)}
+          isPastCancelCutoff={event.status !== 'CANCELLED' && cutoff.isPastCutoff}
+          refundPending={Boolean(rsvp.refundRequestedAt && !rsvp.refundedAt)}
+          refundStatus={rsvp.stripeRefundStatus}
         />
 
-        {rsvp.status === 'CONFIRMED' && rsvp.checkedInAt && (
+        {rsvp.status === 'CONFIRMED' && rsvp.checkedInAt && ownsTicket && (
           <SessionFeedbackCard
             slug={event.slug}
             hostedEventId={event.id}
@@ -122,8 +127,20 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
             hostName={hostName}
             ticketCode={rsvp.ticketCode}
             attendeeEmail={rsvp.email}
-            initialFeedback={rsvp.feedback ?? null}
+            initialFeedback={feedback}
           />
+        )}
+
+        {rsvp.status === 'CONFIRMED' && rsvp.checkedInAt && !ownsTicket && (
+          <section id="feedback" className="mt-5">
+            <p className="mb-3 text-sm text-[#525252]">
+              Sign in with the email used for this ticket to leave or edit your feedback.
+            </p>
+            <HostLoginForm
+              variant="account"
+              next={`/e/${event.slug}/ticket/${rsvp.ticketCode}#feedback`}
+            />
+          </section>
         )}
 
         {/* Event summary card */}

@@ -20,7 +20,11 @@ const mocks = vi.hoisted(() => ({
   signature: vi.fn(),
   intent: vi.fn(),
   directRefund: vi.fn(),
+  directRefundRead: vi.fn(),
   refund: vi.fn(),
+  syncRefund: vi.fn(),
+  unassignedRefund: vi.fn(),
+  syncUnassigned: vi.fn(),
   expire: vi.fn(),
   promote: vi.fn(),
   count: vi.fn(),
@@ -44,7 +48,7 @@ vi.mock('@/lib/stripe', () => ({
     checkout: { sessions: mocks.checkout },
     webhooks: { constructEvent: mocks.signature },
     paymentIntents: { retrieve: mocks.intent },
-    refunds: { create: mocks.directRefund },
+    refunds: { create: mocks.directRefund, retrieve: mocks.directRefundRead },
   },
 }))
 vi.mock('@/lib/rate-limit', () => ({ checkApiRateLimit: mocks.limit }))
@@ -60,7 +64,14 @@ vi.mock('@/lib/event-ticket-email', () => ({
   sendHostedEventTicketEmail: mocks.ticketMail,
   sendWaitlistJoinedEmail: mocks.waitlistMail,
 }))
-vi.mock('@/lib/stripe-refunds', () => ({ issueRsvpStripeRefund: mocks.refund }))
+vi.mock('@/lib/stripe-refunds', () => ({
+  issueRsvpStripeRefund: mocks.refund,
+  syncRsvpStripeRefund: mocks.syncRefund,
+}))
+vi.mock('@/lib/unassigned-checkout-refunds', () => ({
+  requestUnassignedCheckoutRefund: mocks.unassignedRefund,
+  syncUnassignedCheckoutRefund: mocks.syncUnassigned,
+}))
 
 import { POST as rsvp } from '@/app/api/events/[slug]/rsvp/route'
 import { POST as claim } from '@/app/api/events/[slug]/rsvp/[ticketCode]/claim/route'
@@ -178,6 +189,11 @@ beforeEach(() => {
   mocks.reconcile.mockResolvedValue([])
   mocks.recovery.mockResolvedValue(undefined)
   mocks.refund.mockResolvedValue({ attempted: true, refunded: true, refundId: 're_test' })
+  mocks.unassignedRefund.mockResolvedValue({
+    attempted: true,
+    refunded: true,
+    refundId: 're_unassigned',
+  })
   mocks.checkout.create.mockResolvedValue({
     id: 'cs_expected',
     url: 'https://checkout.stripe.com/test',
@@ -189,7 +205,8 @@ beforeEach(() => {
     expires_at: now.getTime() / 1000 + 1800,
   })
   mocks.intent.mockResolvedValue({ transfer_data: null })
-  mocks.directRefund.mockResolvedValue({ id: 're_unassigned' })
+  mocks.directRefund.mockResolvedValue({ id: 're_unassigned', status: 'succeeded' })
+  mocks.directRefundRead.mockResolvedValue({ id: 're_unassigned', status: 'succeeded' })
   stripeEvent()
 })
 afterEach(() => {
@@ -301,6 +318,13 @@ describe('payment state and webhook integrity', () => {
     expect(reservation.status).toBe('EXPIRED')
   })
 
+  it('refunds a delayed payment after the session has ended', async () => {
+    event.startsAt = new Date(now.getTime() - 2 * 60 * 60_000)
+    expect((await webhook(request({}))).status).toBe(200)
+    expect(mocks.refund).toHaveBeenCalledOnce()
+    expect(reservation.status).toBe('EXPIRED')
+  })
+
   it('confirms a valid paid hold once under the event lock', async () => {
     expect((await webhook(request({}))).status).toBe(200)
     expect(reservation.status).toBe('CONFIRMED')
@@ -343,10 +367,22 @@ describe('payment state and webhook integrity', () => {
     stripeEvent({ ...paidSession, id: 'cs_superseded' })
     expect((await webhook(request({}))).status).toBe(200)
     expect(mocks.rsvps.update).not.toHaveBeenCalled()
-    expect(mocks.directRefund).toHaveBeenCalledWith(
-      expect.objectContaining({ payment_intent: 'pi_expected' }),
-      expect.anything(),
-    )
+    expect(mocks.unassignedRefund).toHaveBeenCalledWith({
+      checkoutSessionId: 'cs_superseded',
+      stripePaymentIntentId: 'pi_expected',
+      amountCents: 1800,
+    })
+  })
+
+  it('keeps retrying an unassigned checkout refund while Stripe reports it pending', async () => {
+    stripeEvent({ ...paidSession, id: 'cs_superseded' })
+    mocks.unassignedRefund.mockResolvedValue({
+      refunded: false,
+      refundId: 're_unassigned',
+      status: 'pending',
+    })
+    expect((await webhook(request({}))).status).toBe(500)
+    expect(mocks.rsvps.update).not.toHaveBeenCalled()
   })
 
   it('returns failure so Stripe retries an unfulfilled refund', async () => {
@@ -374,6 +410,28 @@ describe('payment state and webhook integrity', () => {
         where: { stripeCheckoutSessionId: 'cs_old', status: 'PENDING_PAYMENT' },
       }),
     )
+  })
+})
+
+describe('refund webhook reconciliation', () => {
+  it.each(['refund.created', 'refund.updated', 'refund.failed'])(
+    'reconciles %s using current provider state',
+    async (type) => {
+      mocks.signature.mockReturnValue({ type, data: { object: { id: 're_current' } } })
+      expect((await webhook(request({}))).status).toBe(200)
+      expect(mocks.syncRefund).toHaveBeenCalledWith('re_current')
+      expect(mocks.syncUnassigned).toHaveBeenCalledWith('re_current')
+      expect(mocks.rsvps.update).not.toHaveBeenCalled()
+    },
+  )
+
+  it('requests a retry if refund reconciliation cannot complete', async () => {
+    mocks.signature.mockReturnValue({
+      type: 'refund.updated',
+      data: { object: { id: 're_current' } },
+    })
+    mocks.syncRefund.mockRejectedValue(new Error('Temporary provider failure'))
+    expect((await webhook(request({}))).status).toBe(500)
   })
 })
 

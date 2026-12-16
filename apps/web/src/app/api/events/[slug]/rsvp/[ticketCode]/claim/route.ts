@@ -11,6 +11,7 @@ import {
 import { sendHostedEventTicketEmail } from '@/lib/event-ticket-email'
 import { computePlatformFeeCents } from '@/lib/host-ops'
 import { checkApiRateLimit } from '@/lib/rate-limit'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 
 export const runtime = 'nodejs'
 
@@ -60,6 +61,10 @@ export async function POST(
 
     if (rsvp.status === 'CONFIRMED') {
       return { kind: 'already_confirmed' as const, event, rsvp }
+    }
+
+    if (hasHostedEventEnded(event, now)) {
+      return { kind: 'error' as const, status: 410, error: 'This session has ended. Registration is closed.' }
     }
 
     if (rsvp.status === 'PENDING_PAYMENT' && rsvp.expiresAt && rsvp.expiresAt > now) {

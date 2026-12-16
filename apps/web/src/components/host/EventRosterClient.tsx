@@ -78,6 +78,7 @@ interface EventRosterClientProps {
   groupLabels?: string[]
   publicPath: string
   waiverText?: string
+  requireEmergencyContact?: boolean
   initialDoorToken?: string | null
   initialBlasts?: HostBlastItem[]
   initialRsvps: RosterRsvpItem[]
@@ -103,6 +104,7 @@ export function EventRosterClient({
   groupLabels = [],
   publicPath,
   waiverText = '',
+  requireEmergencyContact = false,
   initialDoorToken = null,
   initialBlasts = [],
   initialRsvps,
@@ -126,6 +128,8 @@ export function EventRosterClient({
   const [walkInName, setWalkInName] = useState('')
   const [walkInEmail, setWalkInEmail] = useState('')
   const [walkInPhone, setWalkInPhone] = useState('')
+  const [walkInEmergencyName, setWalkInEmergencyName] = useState('')
+  const [walkInEmergencyPhone, setWalkInEmergencyPhone] = useState('')
   const [walkInGroup, setWalkInGroup] = useState(groupLabels[0] ?? '')
   const [walkInWaiver, setWalkInWaiver] = useState(false)
   const [walkInBusy, setWalkInBusy] = useState(false)
@@ -553,6 +557,13 @@ export function EventRosterClient({
       setWalkInError('Enter guest name and email.')
       return
     }
+    if (
+      requireEmergencyContact &&
+      (walkInEmergencyName.trim().length < 2 || walkInEmergencyPhone.trim().length < 6)
+    ) {
+      setWalkInError('Enter an emergency contact name and phone number.')
+      return
+    }
     if (!walkInWaiver) {
       setWalkInError('Guest must accept the liability waiver.')
       return
@@ -567,6 +578,8 @@ export function EventRosterClient({
           name: walkInName.trim(),
           email: walkInEmail.trim(),
           phone: walkInPhone.trim() || undefined,
+          emergencyContactName: walkInEmergencyName.trim() || undefined,
+          emergencyContactPhone: walkInEmergencyPhone.trim() || undefined,
           groupLabel: walkInGroup.trim() || undefined,
           waiverAccepted: true,
         }),
@@ -594,7 +607,12 @@ export function EventRosterClient({
       setRsvps((prev) => {
         const exists = prev.some((r) => r.id === added.id)
         return exists
-          ? prev.map((r) => (r.id === added.id ? { ...r, checkedInAt: added.checkedInAt } : r))
+          ? prev.map((r) => r.id === added.id ? {
+              ...r,
+              checkedInAt: added.checkedInAt,
+              emergencyContactName: added.emergencyContactName,
+              emergencyContactPhone: added.emergencyContactPhone,
+            } : r)
           : [added, ...prev]
       })
       toast.success(
@@ -605,6 +623,8 @@ export function EventRosterClient({
       setWalkInName('')
       setWalkInEmail('')
       setWalkInPhone('')
+      setWalkInEmergencyName('')
+      setWalkInEmergencyPhone('')
       setWalkInWaiver(false)
       setWalkInOpen(false)
     } catch {
@@ -945,6 +965,28 @@ export function EventRosterClient({
                   placeholder="Mobile (optional)"
                   value={walkInPhone}
                   onChange={(e) => setWalkInPhone(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  required={requireEmergencyContact}
+                  minLength={requireEmergencyContact ? 2 : undefined}
+                  maxLength={160}
+                  aria-label="Emergency contact name"
+                  placeholder={`Emergency contact name${requireEmergencyContact ? ' *' : ' (optional)'}`}
+                  value={walkInEmergencyName}
+                  onChange={(e) => setWalkInEmergencyName(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
+                />
+                <input
+                  type="tel"
+                  required={requireEmergencyContact}
+                  minLength={requireEmergencyContact ? 6 : undefined}
+                  maxLength={40}
+                  aria-label="Emergency contact phone"
+                  placeholder={`Emergency contact phone${requireEmergencyContact ? ' *' : ' (optional)'}`}
+                  value={walkInEmergencyPhone}
+                  onChange={(e) => setWalkInEmergencyPhone(e.target.value)}
                   className="h-10 w-full rounded-lg border border-[#E2DFD9] px-3 text-sm text-[#0A0A0A] placeholder:text-[#A8A29E] focus:border-[#0A0A0A] focus:outline-none"
                 />
                 {availableGroups.length > 0 && (

@@ -205,6 +205,9 @@ describe('Host utility wedge helpers', () => {
     expect(sanitizeAccountNextPath('/me?tab=profile')).toBe('/me?tab=profile')
     expect(sanitizeAccountNextPath('/host/new?autopublish=1')).toBe('/host/new?autopublish=1')
     expect(sanitizeAccountNextPath('https://evil.example')).toBe('/host/new')
+    expect(sanitizeAccountNextPath('/e/social-run-abcd/ticket/SB-12345678#feedback')).toBe('/e/social-run-abcd/ticket/SB-12345678#feedback')
+    expect(sanitizeAccountNextPath('/e/../../evil.example/ticket/SB-12345678')).toBe('/host/new')
+    expect(sanitizeAccountNextPath('//evil.example/e/run/ticket/SB-12345678')).toBe('/host/new')
 
     expect(slugifyHostHandle('@Marina Sunrise Crew!')).toBe('marina-sunrise-crew')
     expect(slugifyHostHandle('  ECP__Runners 2026 ')).toBe('ecp-runners-2026')

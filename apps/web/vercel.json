@@ -6,14 +6,24 @@
   "installCommand": "npm install",
   "buildCommand": "prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run db:migrate:deploy; fi && next build --webpack",
   "outputDirectory": ".next",
-  "crons": [
-    {
-      "path": "/api/cron/ingest-events",
-      "schedule": "0 22 * * *"
-    },
-    {
+  "schedules": {
+    "host-ops": {
+      "schedule": "*/15 * * * *",
+      "jitter": 15,
       "path": "/api/cron/host-ops",
-      "schedule": "0 0 * * *"
+      "requestMethod": "GET"
+    },
+    "ingest-events": {
+      "schedule": "0 22 * * *",
+      "jitter": 15,
+      "path": "/api/cron/ingest-events",
+      "requestMethod": "GET"
+    },
+    "ingest-telegram": {
+      "schedule": "30 22 * * *",
+      "jitter": 15,
+      "path": "/api/cron/ingest-telegram",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }

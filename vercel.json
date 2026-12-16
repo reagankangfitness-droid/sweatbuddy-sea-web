@@ -7,38 +7,24 @@
   "installCommand": "cd apps/web && npm install",
   "buildCommand": "cd apps/web && prisma generate && if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run db:migrate:deploy; fi && next build --webpack",
   "outputDirectory": "apps/web/.next",
-  "crons": [
-    {
+  "schedules": {
+    "host-ops": {
+      "schedule": "*/15 * * * *",
+      "jitter": 15,
+      "path": "/api/cron/host-ops",
+      "requestMethod": "GET"
+    },
+    "ingest-events": {
+      "schedule": "0 22 * * *",
+      "jitter": 15,
       "path": "/api/cron/ingest-events",
-      "schedule": "0 22 * * *"
+      "requestMethod": "GET"
     },
-    {
-      "path": "/api/cron/daily-jobs",
-      "schedule": "0 8 * * *"
-    },
-    {
-      "path": "/api/cron/process-event-reminders",
-      "schedule": "0 6 * * *"
-    },
-    {
-      "path": "/api/cron/process-reconfirmations",
-      "schedule": "0 7 * * *"
-    },
-    {
-      "path": "/api/cron/process-nudges",
-      "schedule": "0 1 * * *"
-    },
-    {
-      "path": "/api/cron/calculate-reliability",
-      "schedule": "0 3 * * 1"
-    },
-    {
-      "path": "/api/cron/generate-recurring-sessions",
-      "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/weekly-pulse",
-      "schedule": "0 0 * * 1"
+    "ingest-telegram": {
+      "schedule": "30 22 * * *",
+      "jitter": 15,
+      "path": "/api/cron/ingest-telegram",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }

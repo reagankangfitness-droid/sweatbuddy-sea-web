@@ -14,7 +14,7 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px] font-medium uppercase tracking-[0.08em] text-[#FAF9F5]/75">
-          <Link href="/" className="transition-colors hover:text-[#F4EB7A]">
+          <Link href="/map/live" className="transition-colors hover:text-[#F4EB7A]">
             Live Map
           </Link>
           <Link href="/this-week" className="transition-colors hover:text-[#F4EB7A]">

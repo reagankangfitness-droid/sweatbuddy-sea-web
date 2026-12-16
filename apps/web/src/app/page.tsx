@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { loadLiveDirectoryData } from '@/lib/live-home-data'
+import { HostLanding } from '@/components/directory/HostLanding'
 import { LiveRadarHome } from '@/components/directory/LiveRadarHome'
 import { JsonLd } from '@/components/seo/JsonLd'
 
@@ -43,6 +44,7 @@ export default async function HomePage() {
   return (
     <>
       <JsonLd data={HOME_JSON_LD} />
+      <HostLanding />
       <LiveRadarHome
         variant="home"
         liveEvents={data.liveEvents}

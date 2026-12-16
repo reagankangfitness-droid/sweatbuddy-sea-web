@@ -3,7 +3,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
@@ -332,7 +331,7 @@ export function LiveRadarHome({
     let weekend = 0
     for (const ev of eventsState) {
       if (category && ev.category !== category) continue
-      const info = getEventTimeInfo(ev.startsAtIso, nowMs)
+      const info = getEventTimeInfo(ev.startsAtIso, nowMs, ev.endsAtIso)
       if (info.isToday) today++
       if (info.isTomorrow) tomorrow++
       if (info.isWeekend) weekend++
@@ -347,7 +346,7 @@ export function LiveRadarHome({
       if (category && ev.category !== category) return false
       if (scrubberDate) {
         if (ev.date !== scrubberDate) return false
-      } else if (!matchesTimeFilter(ev.startsAtIso, timeFilter, nowMs)) {
+      } else if (!matchesTimeFilter(ev.startsAtIso, timeFilter, nowMs, ev.endsAtIso)) {
         return false
       }
       if (activeBounds && !isWithinBounds(ev.latitude, ev.longitude, activeBounds)) {
@@ -581,155 +580,7 @@ export function LiveRadarHome({
         </div>
       )}
 
-      {/* SECTION 1 (Host-First Home on BOTH Mobile & Desktop): Jet Black + Butter Yellow Hero Banner */}
-      {!isMapOnly && (
-        <section className="relative overflow-hidden bg-[#000000] text-[#F4EB7A]">
-          {/* Pure Achromatic Studio Gradient (zero brown/olive tint) */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_85%_65%_at_50%_-15%,rgba(255,255,255,0.13)_0%,rgba(24,24,27,0.65)_42%,rgba(0,0,0,1)_80%)]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/[0.04] via-transparent to-black"
-          />
-
-          {/* Floating Transparent Navigation */}
-          <SiteHeader variant="overlay" />
-
-          <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col items-center px-4 pb-12 pt-6 text-center sm:px-6 sm:pb-16 sm:pt-12 lg:px-8 lg:pb-20 lg:pt-14">
-            {/* Live Status Pill: directory facts only (sessions listed, crews mapped) + tap-to-peek breakdown */}
-            <div className="relative flex flex-col items-center">
-              <button
-                type="button"
-                onClick={() => setPulseCardOpen((prev) => !prev)}
-                aria-expanded={pulseCardOpen}
-                className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] lowercase text-[#F4EB7A]/95 backdrop-blur-md transition-colors hover:border-[#F4EB7A]/50 sm:px-3.5 sm:py-1.5 sm:text-xs"
-              >
-                <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                </span>
-                <span>
-                  <strong className="font-semibold text-[#F4EB7A]">{eventsState.length}</strong>{' '}
-                  sessions this week
-                  {communities.length > 0 && (
-                    <>
-                      {' · '}
-                      <strong className="font-mono font-semibold text-[#F4EB7A]">
-                        {communities.length}
-                      </strong>{' '}
-                      crews mapped
-                    </>
-                  )}
-                </span>
-              </button>
-
-              {pulseCardOpen && (
-                <div className="mt-2.5 w-full max-w-md rounded-2xl border border-white/15 bg-[#0A0A0A]/95 p-4 text-left text-white shadow-2xl backdrop-blur-xl">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#F4EB7A]">
-                      [ On the map right now ]
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setPulseCardOpen(false)}
-                      aria-label="Close area pulse"
-                      className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2.5">
-                    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-                      <p className="font-mono text-base font-bold text-[#F4EB7A]">
-                        {eventsState.length}
-                      </p>
-                      <p className="text-[11px] lowercase text-white/70">sessions this week</p>
-                    </div>
-                    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-                      <p className="font-mono text-base font-bold text-white">
-                        {communities.length}
-                      </p>
-                      <p className="text-[11px] lowercase text-white/70">crews mapped</p>
-                    </div>
-                    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-                      <p className="font-mono text-base font-bold text-white">
-                        {activityPulse.goingThisWeek}
-                      </p>
-                      <p className="text-[11px] lowercase text-white/70">rsvps this week</p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Full-Width Lowercase Sweatbuddies Banner Wordmark in Butter Yellow */}
-            <h1 className="mt-4 w-full text-center text-[clamp(2.9rem,12vw,9.25rem)] font-semibold lowercase leading-[0.9] tracking-[-0.055em] text-[#F4EB7A] sm:mt-6">
-              sweat<span className="font-normal italic text-[#F4EB7A]">buddies</span>
-            </h1>
-
-            {/* Prompt + two equal doors: joining and hosting, both above the fold */}
-            <p className="mt-5 max-w-xl text-balance text-lg font-medium lowercase leading-snug tracking-[-0.015em] text-white sm:mt-7 sm:text-2xl">
-              what experience are you creating today?
-            </p>
-            <p className="mt-2 max-w-[330px] text-balance text-xs lowercase leading-relaxed text-[#F4EB7A]/80 sm:max-w-md sm:text-sm">
-              {eventsState.length > 0
-                ? `join one of ${eventsState.length} sessions this week, or set up your own in seconds.`
-                : 'find a session to join, or set up your own in seconds.'}
-            </p>
-
-            <div className="mt-5 grid w-full max-w-sm grid-cols-2 gap-2.5 sm:mt-7 sm:max-w-md">
-              <Link
-                href="/map"
-                className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full border border-[#F4EB7A] bg-[#000000]/40 px-3 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:bg-[#F4EB7A] hover:text-[#000000] md:hidden"
-              >
-                <span>find a session</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <button
-                type="button"
-                onClick={scrollToMapStage}
-                className="hidden h-12 items-center justify-center gap-1.5 rounded-full border border-[#F4EB7A] bg-[#000000]/40 px-3 text-sm font-semibold lowercase text-[#F4EB7A] backdrop-blur-xs transition-colors hover:bg-[#F4EB7A] hover:text-[#000000] md:inline-flex"
-              >
-                <span>find a session</span>
-                <ArrowDown className="h-4 w-4" />
-              </button>
-              <Link
-                href="/host/new"
-                className="inline-flex h-12 items-center justify-center gap-1.5 rounded-full bg-[#F4EB7A] px-3 text-sm font-semibold lowercase text-[#000000] shadow-[0_6px_24px_rgba(0,0,0,0.4)] transition-colors hover:bg-[#EBE063]"
-              >
-                <span>host a session</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-
-            {/* 1-Tap Starter Chips (jump straight into /host/new pre-configured for that vibe) */}
-            <div className="mt-5 flex max-w-lg flex-wrap items-center justify-center gap-1.5 sm:mt-6 sm:gap-2">
-              <span className="w-full text-center font-mono text-[10px] uppercase tracking-[0.14em] text-white/50">
-                hosting? start with
-              </span>
-              {[
-                { label: 'run club', vibe: 'run' },
-                { label: 'padel / racquet', vibe: 'racquet' },
-                { label: 'mat pilates', vibe: 'pilates' },
-                { label: 'cold plunge', vibe: 'plunge' },
-                { label: 'social sweat', vibe: 'sweat' },
-              ].map((starter) => (
-                <Link
-                  key={starter.vibe}
-                  href={`/host/new?vibe=${starter.vibe}`}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-3.5 text-xs font-medium lowercase text-white/90 backdrop-blur-xs transition-colors hover:border-[#F4EB7A] hover:bg-[#F4EB7A]/15 hover:text-[#F4EB7A]"
-                >
-                  <span>+ {starter.label}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* SECTION 3: Interactive Live Map Stage (Always full-bleed on /map; Desktop/Tablet framed stage on /) */}
+      {/* The /map route is full-bleed on mobile. Home embeds the map from tablet width. */}
       <section
         id="live-map"
         className={
@@ -737,7 +588,7 @@ export function LiveRadarHome({
             ? 'fixed inset-0 z-50 flex flex-col bg-white'
             : isMapOnly
               ? 'fixed inset-0 z-10 flex flex-col overflow-hidden bg-[#0A0A0A] md:static md:z-auto md:mx-auto md:w-full md:max-w-[1440px] md:flex-1 md:overflow-visible md:bg-transparent md:px-6 md:pb-8 md:pt-6 lg:px-8'
-              : 'hidden md:mx-auto md:flex md:w-full md:max-w-[1440px] md:scroll-mt-6 md:flex-col md:overflow-visible md:bg-transparent md:px-6 md:pb-12 md:pt-14 lg:px-8'
+              : 'hidden md:mx-auto md:flex md:w-full md:max-w-[1440px] md:scroll-mt-6 md:flex-col md:overflow-visible md:bg-transparent md:px-6 md:pb-12 md:pt-5 lg:px-8'
         }
       >
         {isMapOnly && <h1 className="sr-only md:hidden">sweatbuddies live fitness sessions map</h1>}
@@ -1885,7 +1736,7 @@ export function LiveRadarHome({
               filteredEvents.length > 0 ? (
                 <div className="space-y-2.5">
                   {feedEvents.map((ev, feedIndex) => {
-                    const info = getEventTimeInfo(ev.startsAtIso, nowMs)
+                    const info = getEventTimeInfo(ev.startsAtIso, nowMs, ev.endsAtIso)
                     const isNative = Boolean(ev.hostedEventSlug)
                     const startsGroup =
                       feedIndex === 0 ||
@@ -2306,9 +2157,7 @@ export function LiveRadarHome({
               onFocusOnMap={handleFocusEventFromCards}
             />
           </div>
-          <div className="pb-24 md:pb-0">
-            <SiteFooter />
-          </div>
+          <SiteFooter />
         </>
       )}
     </div>
@@ -2383,7 +2232,7 @@ function SelectedLiveEventCard({
   onSubmitBeacon: (status: LiveBeaconStatus) => void
   onClose: () => void
 }) {
-  const info = getEventTimeInfo(event.startsAtIso, nowMs)
+  const info = getEventTimeInfo(event.startsAtIso, nowMs, event.endsAtIso)
   const totalGoing = event.confirmedRsvpCount + event.pulseCount
   const beaconMeta = event.latestBeacon ? formatBeaconMeta(event.latestBeacon, nowMs) : null
 

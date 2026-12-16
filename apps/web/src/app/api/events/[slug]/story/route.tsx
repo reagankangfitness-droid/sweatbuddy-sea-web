@@ -1,356 +1,299 @@
 import { ImageResponse } from 'next/og'
+import QRCode from 'qrcode'
 import { getCategoryLabel } from '@/lib/directory-constants'
 import {
   formatSgEventDateTime,
   formatSgd,
+  getAppBaseUrl,
   getPublicHostedEventBySlug,
 } from '@/lib/hosted-events'
+import { getInviteCoverDataUrl } from '@/lib/invite-cover'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 import { parsePosterCover } from '@/lib/poster-studio'
+import { invitationFromEvent } from '@/lib/session-invitation'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-function truncate(text: string, maxLen: number): string {
-  const clean = text.trim()
-  if (clean.length <= maxLen) return clean
-  return `${clean.slice(0, maxLen - 1).trimEnd()}…`
-}
+const yellow = '#F4EB7A'
+const black = '#11120F'
+const white = '#FAF9F6'
 
-export async function GET(
-  request: Request,
-  context: { params: Promise<{ slug: string }> },
-) {
+export async function GET(request: Request, context: { params: Promise<{ slug: string }> }) {
   const { slug } = await context.params
   const event = await getPublicHostedEventBySlug(slug)
-
-  if (!event) {
-    return new Response('Event not found', { status: 404 })
-  }
-
-  const url = new URL(request.url)
-  const isDownload = url.searchParams.get('download') === '1'
-
-  const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
-  const poster = parsePosterCover(event.coverImage)
-
-  const isLightInk = poster ? poster.theme.ink === 'light' : true
-  const isSwiss = poster?.theme.mode === 'swiss'
-  const background = poster
-    ? poster.theme.ogBackground
-    : 'linear-gradient(160deg, #1C1917 0%, #111113 55%, #09090B 100%)'
-
-  const inkColor = isLightInk ? '#FFFFFF' : '#0A0A0A'
-  const mutedInk = isLightInk ? 'rgba(255, 255, 255, 0.72)' : 'rgba(10, 10, 10, 0.68)'
-  const dividerColor = isLightInk ? 'rgba(255, 255, 255, 0.2)' : 'rgba(10, 10, 10, 0.14)'
-  const cardBg = isLightInk ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.65)'
-  const badgeBg = poster ? poster.theme.accentBadgeBg : 'rgba(255, 255, 255, 0.14)'
-  const badgeText = poster ? poster.theme.accentBadgeText : '#FFFFFF'
-
-  const fontFamily =
-    poster?.fontStyle === 'editorial'
-      ? 'serif'
-      : poster?.fontStyle === 'mono'
-        ? 'monospace'
-        : 'sans-serif'
-
-  const spotsBadge =
-    event.capacity === null
-      ? `${event.confirmedCount > 0 ? `${event.confirmedCount} going` : 'Open spots'}`
-      : event.isFull
-        ? 'Waitlist open'
-        : `${event.spotsLeft} spot${event.spotsLeft === 1 ? '' : 's'} left`
-
-  const priceBadge = formatSgd(event.priceCents)
-
+  if (!event || event.status !== 'PUBLISHED' || hasHostedEventEnded(event))
+    return new Response('Session unavailable', { status: 404 })
+  const invitation = invitationFromEvent(event)
+  const query = new URL(request.url).searchParams
+  const flyer = query.get('style') === 'flyer'
+  const poster = parsePosterCover(invitation.coverImage)
+  const url = getAppBaseUrl(request.url) + '/e/' + encodeURIComponent(event.slug)
+  const [photo, qr] = await Promise.all([
+    getInviteCoverDataUrl(invitation.coverImage),
+    QRCode.toDataURL(url, {
+      margin: 4,
+      width: 252,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#10110F', light: '#FFFFFF' },
+    }),
+  ])
+  const { dateLabel, timeLabel } = formatSgEventDateTime(invitation.startsAt, invitation.endsAt)
+  const title = invitation.title
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/([+&]) /g, '$1\u00a0')
+  const size = title.length > 70 ? 84 : title.length > 42 ? 102 : title.length > 26 ? 118 : 132
+  const light = flyer || poster?.theme.ink === 'dark'
+  const ink = light ? black : white
+  const accent = light ? black : yellow
+  const bg = flyer
+    ? yellow
+    : poster?.theme.ogBackground || 'linear-gradient(160deg,#3B5140 0%,#0F1914 70%,#0A100C 100%)'
+  const alt = invitation.isFull ? 'Join waitlist' : 'Scan to join'
+  const meta = getCategoryLabel(invitation.category) + '  ·  ' + formatSgd(invitation.priceCents)
   return new ImageResponse(
-    (
+    <div
+      style={{
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        width: 1080,
+        height: 1920,
+        background: bg,
+        color: ink,
+        overflow: 'hidden',
+        fontFamily: 'sans-serif',
+        letterSpacing: '-0.025em',
+      }}
+    >
+      {photo && (
+        <div
+          style={{
+            display: 'flex',
+            position: 'absolute',
+            inset: 0,
+            top: flyer ? 296 : 0,
+            left: 0,
+            width: 1080,
+            height: flyer ? 580 : 1920,
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            alt=""
+            src={photo}
+            width={1080}
+            height={flyer ? 580 : 1920}
+            style={{ objectFit: 'cover' }}
+          />
+          {!flyer && (
+            <div
+              style={{
+                position: 'absolute',
+                display: 'flex',
+                left: 0,
+                top: 0,
+                width: 1080,
+                height: 1920,
+                background:
+                  'linear-gradient(180deg,rgba(7,11,8,0.72) 0%,rgba(7,11,8,0.08) 24%,rgba(7,11,8,0.10) 35%,rgba(7,11,8,0.84) 63%,#090D0A 94%)',
+              }}
+            />
+          )}
+        </div>
+      )}
+      {!photo && (
+        <div
+          style={{
+            display: 'flex',
+            position: 'absolute',
+            top: 310,
+            left: 0,
+            width: 1080,
+            height: 570,
+            overflow: 'hidden',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: flyer ? black : 'transparent',
+          }}
+        >
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              style={{
+                position: 'absolute',
+                display: 'flex',
+                width: 810 - i * 68,
+                height: 360 - i * 42,
+                border: '9px solid ' + (flyer ? yellow : accent),
+                borderRadius: 600,
+                transform: 'rotate(-24deg)',
+                opacity: 0.84 - i * 0.09,
+              }}
+            />
+          ))}
+        </div>
+      )}
       <div
         style={{
-          width: '1080px',
-          height: '1920px',
           display: 'flex',
-          flexDirection: 'column',
+          position: 'absolute',
+          top: 185,
+          left: 68,
+          width: 944,
           justifyContent: 'space-between',
-          padding: '130px 84px 120px 84px',
-          background,
-          color: inkColor,
-          fontFamily: 'sans-serif',
-          position: 'relative',
+          alignItems: 'center',
         }}
       >
-        {isSwiss && (
-          <div
-            style={{
-              position: 'absolute',
-              top: '56px',
-              left: '44px',
-              right: '44px',
-              bottom: '56px',
-              border: `2px solid ${dividerColor}`,
-              borderRadius: '36px',
-              display: 'flex',
-            }}
-          />
-        )}
-
-        {/* Top Row: Category + Price + Live Spots */}
+        <div style={{ display: 'flex', fontSize: 54, letterSpacing: '-0.062em', lineHeight: 1 }}>
+          <span style={{ WebkitTextStroke: '1.5px ' + ink }}>sweat</span>
+          <span style={{ color: accent, marginLeft: -1, transform: 'skewX(-12deg)' }}>buddies</span>
+        </div>
         <div
           style={{
             display: 'flex',
-            flexDirection: 'column',
-            gap: '24px',
-            width: '100%',
+            fontSize: 32,
+            padding: '14px 26px',
+            lineHeight: 1,
+            borderRadius: 60,
+            background: light ? black : yellow,
+            color: light ? white : black,
+            letterSpacing: '-0.02em',
+            WebkitTextStroke: '0.5px ' + (light ? white : black),
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              width: '100%',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  padding: '14px 28px',
-                  borderRadius: '999px',
-                  backgroundColor: badgeBg,
-                  color: badgeText,
-                  fontSize: '26px',
-                  fontWeight: 700,
-                  letterSpacing: '0.08em',
-                  textTransform: 'uppercase',
-                }}
-              >
-                {getCategoryLabel(event.category)}
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  padding: '14px 28px',
-                  borderRadius: '999px',
-                  border: `2px solid ${dividerColor}`,
-                  fontSize: '26px',
-                  fontWeight: 600,
-                }}
-              >
-                {priceBadge}
-              </div>
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '14px',
-              alignSelf: 'flex-start',
-              padding: '14px 26px',
-              borderRadius: '999px',
-              backgroundColor: isLightInk
-                ? 'rgba(16, 185, 129, 0.22)'
-                : 'rgba(10, 10, 10, 0.08)',
-              fontSize: '26px',
-              fontWeight: 600,
-            }}
-          >
-            <div
-              style={{
-                width: '14px',
-                height: '14px',
-                borderRadius: '999px',
-                backgroundColor: event.isFull ? '#F59E0B' : '#10B981',
-                display: 'flex',
-              }}
-            />
-            <span>{spotsBadge}</span>
-          </div>
+          {meta}
         </div>
-
-        {/* Center Hero Title & Groups */}
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'absolute',
+          bottom: 310,
+          left: 0,
+          width: 1080,
+          padding: flyer ? '46px 68px 0' : '0 68px',
+          background: flyer ? yellow : 'transparent',
+        }}
+      >
         <div
           style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '36px',
-            width: '100%',
+            display: 'block',
+            fontSize: 43,
+            letterSpacing: '-0.018em',
+            WebkitTextStroke: '0.8px ' + accent,
+            color: accent,
+            marginBottom: 24,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              fontSize: event.title.length > 36 ? '88px' : '104px',
-              fontWeight: 700,
-              lineHeight: 1.04,
-              letterSpacing: poster?.fontStyle === 'mono' ? '0.01em' : '-0.035em',
-              fontFamily,
-              fontStyle: poster?.fontStyle === 'editorial' ? 'italic' : 'normal',
-              textTransform: poster?.fontStyle === 'mono' ? 'uppercase' : 'none',
-            }}
-          >
-            {truncate(event.title, 76)}
-          </div>
-
-          {event.groupBuckets.length > 0 && (
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '14px',
-              }}
-            >
-              {event.groupBuckets.slice(0, 4).map((bucket) => (
-                <div
-                  key={bucket.label}
-                  style={{
-                    display: 'flex',
-                    padding: '12px 24px',
-                    borderRadius: '18px',
-                    border: `1.5px solid ${dividerColor}`,
-                    backgroundColor: cardBg,
-                    fontSize: '26px',
-                    fontWeight: 600,
-                  }}
-                >
-                  {truncate(bucket.label, 28)}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Details Card */}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '20px',
-              padding: '38px 40px',
-              borderRadius: '30px',
-              border: `2px solid ${dividerColor}`,
-              backgroundColor: cardBg,
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: '20px',
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                  color: mutedInk,
-                }}
-              >
-                WHEN
-              </div>
-              <div style={{ display: 'flex', fontSize: '36px', fontWeight: 700 }}>
-                {`${dateLabel} · ${timeLabel}`}
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                height: '1.5px',
-                backgroundColor: dividerColor,
-                width: '100%',
-              }}
-            />
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: '20px',
-                  letterSpacing: '0.12em',
-                  textTransform: 'uppercase',
-                  color: mutedInk,
-                }}
-              >
-                MEETING SPOT
-              </div>
-              <div style={{ display: 'flex', fontSize: '34px', fontWeight: 600 }}>
-                {truncate(event.locationName, 54)}
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                height: '1.5px',
-                backgroundColor: dividerColor,
-                width: '100%',
-              }}
-            />
-
-            <div style={{ display: 'flex', fontSize: '26px', color: mutedInk }}>
-              {`Hosted by ${truncate(event.hostName, 36)}`}
-            </div>
-          </div>
+          {invitation.hostName}
         </div>
-
-        {/* Bottom Brand CTA Bar */}
+        <div
+          style={{
+            display: 'block',
+            fontSize: size,
+            lineHeight: 1.005,
+            letterSpacing: '-0.043em',
+            wordBreak: 'break-word',
+            overflow: 'hidden',
+            lineClamp: flyer ? 3 : 4,
+            WebkitTextStroke: (size < 100 ? '2px ' : '3px ') + ink,
+            ...(poster?.fontStyle === 'editorial' && !flyer ? { transform: 'skewX(-7deg)' } : {}),
+          }}
+        >
+          {title}
+        </div>
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderTop: `2px solid ${dividerColor}`,
-            paddingTop: '32px',
-            width: '100%',
+            marginTop: 46,
+            paddingTop: 36,
+            borderTop: '2px solid ' + (light ? 'rgba(17,18,15,0.48)' : 'rgba(255,255,255,0.52)'),
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', width: 660 }}>
             <div
               style={{
-                width: '54px',
-                height: '54px',
-                borderRadius: '16px',
-                backgroundColor: isLightInk ? '#FFFFFF' : '#0A0A0A',
-                color: isLightInk ? '#0A0A0A' : '#FFFFFF',
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '26px',
-                fontWeight: 800,
+                fontSize: 56,
+                lineHeight: 1.1,
+                letterSpacing: '-0.043em',
+                WebkitTextStroke: '1.4px ' + ink,
               }}
             >
-              S.
+              {dateLabel}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', fontSize: '30px', fontWeight: 700 }}>
-                sweatbuddies
-              </div>
-              <div style={{ display: 'flex', fontSize: '20px', color: mutedInk }}>
-                1-tap RSVP · Instant QR pass
-              </div>
+            <div
+              style={{
+                display: 'flex',
+                fontSize: 44,
+                lineHeight: 1.15,
+                marginTop: 7,
+                letterSpacing: '-0.027em',
+              }}
+            >
+              {timeLabel}
+            </div>
+            <div
+              style={{
+                display: 'block',
+                marginTop: 28,
+                fontSize: 40,
+                lineHeight: 1.18,
+                letterSpacing: '-0.023em',
+                wordBreak: 'break-word',
+                overflow: 'hidden',
+                lineClamp: 3,
+                color: accent,
+              }}
+            >
+              {invitation.locationName}
             </div>
           </div>
-
-          <div
-            style={{
-              display: 'flex',
-              padding: '16px 28px',
-              borderRadius: '999px',
-              backgroundColor: isLightInk ? '#FFFFFF' : '#0A0A0A',
-              color: isLightInk ? '#0A0A0A' : '#FFFFFF',
-              fontSize: '24px',
-              fontWeight: 700,
-            }}
-          >
-            Tap link to join
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                background: '#FFFFFF',
+                borderRadius: 22,
+                overflow: 'hidden',
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qr} alt="" width={224} height={224} />
+            </div>
+            <span
+              style={{
+                display: 'flex',
+                fontSize: 30,
+                letterSpacing: '-0.015em',
+                WebkitTextStroke: '0.55px ' + ink,
+              }}
+            >
+              {alt}
+            </span>
           </div>
         </div>
       </div>
-    ),
+    </div>,
     {
       width: 1080,
       height: 1920,
       headers: {
-        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
-        ...(isDownload
-          ? { 'Content-Disposition': `attachment; filename="${event.slug}-story.png"` }
+        'Cache-Control': 'private, no-store',
+        'X-Invite-Cover': photo ? 'photo' : poster ? 'poster' : 'fallback',
+        ...(query.get('download') === '1'
+          ? {
+              'Content-Disposition':
+                'attachment; filename="' + slug.replace(/[^a-z0-9-]/gi, '') + '-story.png"',
+            }
           : {}),
       },
     },

@@ -1,17 +1,9 @@
+import { sessionClubReturn } from '@/lib/club-navigation'
+import { discoveryPath, parseDiscovery } from '@/lib/explore-directory'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Calendar,
-  Clock,
-  CloudRain,
-  MapPin,
-  Route,
-  Sparkles,
-  Users,
-} from 'lucide-react'
+import { ArrowUpRight, CalendarDays, CloudRain, MapPin } from 'lucide-react'
 import { getCategoryLabel } from '@/lib/directory-constants'
 import { getCurrentHost } from '@/lib/host-auth'
 import {
@@ -22,8 +14,7 @@ import {
 } from '@/lib/hosted-events'
 import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
 import { isPosterCover } from '@/lib/poster-studio'
-import { SiteHeader } from '@/components/directory/SiteHeader'
-import { SiteFooter } from '@/components/directory/SiteFooter'
+import { GuestHeader } from '@/components/events/GuestHeader'
 import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { EventRsvpForm } from '@/components/events/EventRsvpForm'
 import {
@@ -39,7 +30,7 @@ export const dynamic = 'force-dynamic'
 
 interface PageProps {
   params: Promise<{ slug: string }>
-  searchParams: Promise<{ checkout?: string }>
+  searchParams: Promise<{ checkout?: string; from?: string; back?: string }>
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -113,19 +104,10 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
       ? `https://maps.google.com/?q=${event.latitude},${event.longitude}`
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.locationName} Singapore`)}`)
 
-  const capacityLabel =
-    event.capacity === null
-      ? `${event.confirmedCount} going · Open spots`
-      : event.isFull
-        ? event.waitlistCount > 0
-          ? `Full (${event.capacity}/${event.capacity}) · ${event.waitlistCount} on waitlist`
-          : `Full (${event.capacity}/${event.capacity}) · Waitlist open`
-        : `${event.spotsLeft} of ${event.capacity} spots left`
-
   const beaconMeta = event.latestBeacon
     ? event.latestBeacon.status === 'ON_DRY'
       ? {
-          label: 'Dry & On',
+          label: 'Session going ahead',
           tone: 'border-emerald-500/30 bg-emerald-50 text-emerald-950',
           dot: 'bg-emerald-500',
         }
@@ -136,20 +118,11 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
             dot: 'bg-amber-500',
           }
         : {
-            label: 'Delayed 15 mins',
+            label: 'Delayed by 15 minutes',
             tone: 'border-amber-500/35 bg-amber-50 text-amber-950',
             dot: 'bg-amber-500',
           }
     : null
-
-  const attendeeNamesSummary =
-    event.recentAttendees.length > 0
-      ? (() => {
-          const shown = event.recentAttendees.slice(0, 3).map((a) => a.firstName)
-          const remaining = Math.max(0, event.confirmedCount - shown.length)
-          return remaining > 0 ? `${shown.join(', ')} +${remaining} others` : shown.join(', ')
-        })()
-      : null
 
   const eventUrl = `${getAppBaseUrl()}/e/${event.slug}`
   const eventJsonLd: Record<string, unknown> = {
@@ -191,218 +164,303 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
       url: eventUrl,
       price: (event.priceCents / 100).toFixed(2),
       priceCurrency: (event.currency || 'SGD').toUpperCase(),
-      availability: event.isFull
-        ? 'https://schema.org/SoldOut'
-        : 'https://schema.org/InStock',
+      availability: event.isFull ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
     },
   }
 
+  const hostHref = event.hostHandle
+    ? `/h/${event.hostHandle}`
+    : event.communitySlug
+      ? `/communities/${event.communitySlug}`
+      : null
+  const cancelled = event.status === 'CANCELLED'
+  const closed = cancelled || hasHostedEventEnded(event)
+
+  const clubBack = query.from === 'club' && event.listedOnMap
+    ? sessionClubReturn(event.communitySlug, query.back)
+    : null
+  let backHref = '/map'
+  let backLabel = 'Explore'
+  if (clubBack) {
+    backHref = clubBack
+    backLabel = 'Club'
+  } else if (query.from === 'saved') {
+    backHref = query.back === '/saved?view=upcoming' ? query.back : '/saved'
+    backLabel = 'Saved'
+  } else if (query.from === 'profile' && event.hostHandle) {
+    backHref = `/h/${event.hostHandle}${closed ? '?view=past' : ''}`
+    backLabel = 'Profile'
+  } else if (
+    query.from === 'explore' &&
+    typeof query.back === 'string' &&
+    query.back.startsWith('/map?')
+  ) {
+    backHref = discoveryPath(parseDiscovery(query.back.slice(4)))
+  }
+  const attendees = event.recentAttendees.slice(0, 4)
+  const extraGuests = Math.max(0, event.confirmedCount - attendees.length)
+  const initials = ['bg-[#F4EB7A]', 'bg-[#DBE3CF]', 'bg-[#EED3BD]', 'bg-[#DDD9F1]']
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#0A0A0A]">
       <JsonLd data={eventJsonLd} />
-      <SiteHeader />
-
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-10">
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <Link
-            href="/map"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
+      <GuestHeader
+        backHref={backHref}
+        backLabel={backLabel}
+        shareSession={{ slug: event.slug, title: event.title }}
+      />
+      <main
+        className={`mx-auto w-full max-w-[640px] px-[5%] pt-5 [overflow-wrap:anywhere] sm:px-6 sm:pt-8 lg:max-w-[1120px] lg:px-10 lg:pb-16 lg:pt-12 ${closed ? 'pb-10' : 'pb-[calc(120px+env(safe-area-inset-bottom))]'}`}
+      >
+        {query.checkout === 'cancelled' && !closed && (
+          <p
+            role="status"
+            className="mb-5 rounded-2xl border border-black/10 bg-white px-4 py-3 text-sm"
           >
-            <ArrowLeft className="h-4 w-4" />
-            Live map
-          </Link>
-          <span className="font-mono text-[11px] uppercase tracking-wider text-[#737373]">
-            {getCategoryLabel(event.category)}
-          </span>
-        </div>
-
-        {query.checkout === 'cancelled' && (
-          <div className="mb-6 rounded-2xl border border-black/15 bg-[#F6F6F5] px-4 py-3 text-sm text-[#404040]">
-            Checkout was cancelled—no charge was made. You can reserve again below while spots last.
-          </div>
+            Checkout cancelled. You haven’t been charged. You can try again while spots are
+            available.
+          </p>
         )}
-
-        {beaconMeta && event.latestBeacon && (
+        {beaconMeta && event.latestBeacon && !closed && (
           <div
-            className={`mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${beaconMeta.tone}`}
+            className={`mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-4 py-3 text-sm ${beaconMeta.tone}`}
           >
-            <div className="flex items-center gap-2.5">
-              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${beaconMeta.dot}`} />
-              <span className="font-semibold">Live update: {beaconMeta.label}</span>
-              {event.latestBeacon.note && (
-                <span className="text-xs opacity-90">— {event.latestBeacon.note}</span>
-              )}
-            </div>
-            <span className="font-mono text-[11px] opacity-75">
-              {event.latestBeacon.reportedBy}
-            </span>
+            <span className={`size-2 shrink-0 rounded-full ${beaconMeta.dot}`} aria-hidden />
+            <strong className="font-semibold">{beaconMeta.label}</strong>
+            {event.latestBeacon.note && <span>{event.latestBeacon.note}</span>}
+            <span className="text-xs opacity-80">From {event.latestBeacon.reportedBy}</span>
           </div>
         )}
 
-        {/* Luma-Style 2-Column Layout: Sticky Left Poster & Social Proof / Right Details & RSVP */}
-        <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-12">
-          {/* LEFT COLUMN: Poster, Host, Attendee Stack, Mini Location Card */}
-          <div className="space-y-4 lg:sticky lg:top-24">
-            <div className="relative aspect-square w-full overflow-hidden rounded-3xl border border-black/10 bg-[#F6F6F5] shadow-[0_14px_40px_rgba(10,10,10,0.08)]">
+        <div className="grid items-start gap-y-5 sm:gap-y-6 lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)] lg:gap-x-12">
+          <div className="contents lg:block">
+            <div
+              className={`order-1 overflow-hidden rounded-3xl bg-black/5 lg:aspect-square ${isPoster ? 'aspect-square' : 'aspect-[1.75/1]'}`}
+            >
               <EventCoverVisual
                 coverImage={event.coverImage}
                 title={event.title}
                 category={event.category}
                 subtitle={event.locationName}
+                size="poster"
                 dateLabel={`${dateLabel} · ${timeLabel}`}
                 badgeLabel={formatSgd(event.priceCents)}
-                size="poster"
               />
-              {event.listedOnMap && !isPoster && (
-                <span className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#0A0A0A] backdrop-blur">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  On Live Map
-                </span>
-              )}
             </div>
-
-            {/* Hosted By + Verified Host Trust Proof */}
-            <div className="rounded-2xl border border-black/10 bg-white p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-                  Hosted by
-                </p>
-                <VerifiedHostBadge trust={event.hostTrust} size="sm" />
-              </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-xs font-bold text-[#F4EB7A]">
-                    {event.hostName.charAt(0).toUpperCase()}
-                  </span>
-                  {event.hostHandle ? (
-                    <Link
-                      href={`/h/${event.hostHandle}`}
-                      className="truncate text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
-                    >
-                      {event.hostName}
-                    </Link>
-                  ) : event.communitySlug ? (
-                    <Link
-                      href={`/communities/${event.communitySlug}`}
-                      className="truncate text-sm font-semibold text-[#0A0A0A] underline underline-offset-4"
-                    >
-                      {event.hostName}
-                    </Link>
-                  ) : (
-                    <span className="truncate text-sm font-semibold text-[#0A0A0A]">
-                      {event.hostName}
-                    </span>
+            <div className="order-3 min-w-0 lg:mt-5">
+              {event.confirmedCount > 0 && !cancelled && (
+                <div className="flex flex-wrap items-center gap-3">
+                  {attendees.length > 0 && (
+                    <div className="flex -space-x-2.5" aria-hidden>
+                      {attendees.map((guest, i) => (
+                        <span
+                          key={i}
+                          title={guest.firstName}
+                          className={`inline-flex size-9 items-center justify-center rounded-full border-2 border-[#FAF9F6] text-[13px] font-semibold ${initials[i]}`}
+                        >
+                          {guest.firstName.charAt(0).toUpperCase()}
+                        </span>
+                      ))}
+                      {extraGuests > 0 && (
+                        <span className="inline-flex h-9 min-w-9 items-center justify-center rounded-full border-2 border-[#FAF9F6] bg-[#22231E] px-1.5 text-[11px] font-medium text-white">
+                          +{extraGuests}
+                        </span>
+                      )}
+                    </div>
                   )}
+                  <div className="min-w-0 flex-1 text-[14px] leading-snug">
+                    <p className="font-semibold">
+                      {event.confirmedCount} {closed ? 'signed up' : 'going'}
+                      {event.soloCount > 0 && !closed && (
+                        <span className="font-normal text-[#585953]">
+                          {' '}
+                          · {event.soloCount} solo
+                        </span>
+                      )}
+                    </p>
+                    {attendees.length > 0 && (
+                      <p className="mt-0.5 text-[13px] text-[#585953]">
+                        {attendees.map((g) => g.firstName).join(', ')}
+                        {extraGuests > 0 ? ' and others' : ''}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                {event.soloFriendly && (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#F6F6F5] px-2.5 py-1 text-[10px] font-semibold text-[#404040]">
-                    <Sparkles className="h-3 w-3" />
-                    Solo-friendly
-                  </span>
-                )}
-              </div>
-
-              {(event.hostTrust?.instagram || event.hostTrust?.stravaUrl) && (
-                <div className="mt-3">
+              )}
+              {event.hostTrust && (
+                <div className="mt-4">
                   <HostSocialLinks
                     instagram={event.hostTrust.instagram}
                     stravaUrl={event.hostTrust.stravaUrl}
                     compact
                   />
+                  <HostTrustMetricsBar trust={event.hostTrust} />
                 </div>
               )}
-
-              <HostTrustMetricsBar trust={event.hostTrust} />
             </div>
+          </div>
 
-            {/* Live Attendee Social Proof (Luma Signature) */}
-            <div className="rounded-2xl border border-black/10 bg-[#F6F6F5]/70 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-                  <Users className="h-3.5 w-3.5 text-[#0A0A0A]" />
-                  {event.confirmedCount > 0 ? `${event.confirmedCount} Going` : 'Be the first to RSVP'}
-                </p>
-                {event.soloCount > 0 && (
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#0A0A0A]">
-                    {event.soloCount} going solo
-                  </span>
+          <div className="contents lg:block">
+            <section aria-labelledby="session-title" className="order-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 text-sm font-medium text-[#585953]">
+                <span>{getCategoryLabel(event.category)}</span>
+                {event.paceOrLevel && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span>{event.paceOrLevel}</span>
+                  </>
                 )}
               </div>
-
-              {event.recentAttendees.length > 0 ? (
-                <div className="mt-3">
-                  <div className="flex -space-x-2">
-                    {event.recentAttendees.slice(0, 6).map((attendee, idx) => (
-                      <span
-                        key={`${attendee.firstName}-${idx}`}
-                        title={attendee.goingSolo ? `${attendee.firstName} (going solo)` : attendee.firstName}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#0A0A0A] text-[11px] font-semibold text-white"
-                      >
-                        {attendee.firstName.charAt(0).toUpperCase()}
-                      </span>
-                    ))}
-                    {event.confirmedCount > 6 && (
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#E5E5E5] text-[10px] font-bold text-[#0A0A0A]">
-                        +{event.confirmedCount - 6}
-                      </span>
-                    )}
-                  </div>
-                  {attendeeNamesSummary && (
-                    <p className="mt-2 text-xs text-[#525252]">{attendeeNamesSummary}</p>
+              <h1
+                id="session-title"
+                className="mt-2 text-balance text-[clamp(32px,9vw,42px)] font-semibold leading-[1.02] tracking-[-0.055em] lg:text-[clamp(45px,4vw,54px)]"
+              >
+                {event.title}
+              </h1>
+              <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] text-[#555750] lg:mt-4">
+                <span>
+                  Hosted by{' '}
+                  {hostHref ? (
+                    <Link
+                      className="font-semibold text-[#151610] underline decoration-black/35 underline-offset-4 hover:decoration-black"
+                      href={hostHref}
+                    >
+                      {event.hostName}
+                    </Link>
+                  ) : (
+                    <span className="font-semibold text-[#151610]">{event.hostName}</span>
                   )}
+                </span>
+                {event.hostTrust?.isVerified && <VerifiedHostBadge trust={event.hostTrust} />}
+              </div>
+              <dl className="mt-5 grid gap-4 border-t border-black/10 pt-5 lg:mt-6 lg:gap-5 lg:pt-6">
+                <div className="flex items-start gap-3.5">
+                  <dt className="pt-0.5">
+                    <CalendarDays className="size-5" aria-hidden />
+                    <span className="sr-only">Date and time</span>
+                  </dt>
+                  <dd className="min-w-0 text-[16px] leading-snug lg:text-[17px]">
+                    <time dateTime={event.startsAt} className="font-semibold tracking-[-0.015em]">
+                      {dateLabel}
+                    </time>
+                    <p className="mt-0.5 text-[14px] text-[#595A54] lg:text-[15px]">{timeLabel}</p>
+                  </dd>
+                </div>
+                <div className="flex items-start gap-3.5">
+                  <dt className="pt-0.5">
+                    <MapPin className="size-5" aria-hidden />
+                    <span className="sr-only">Meeting spot</span>
+                  </dt>
+                  <dd className="min-w-0">
+                    <p className="text-[16px] font-semibold leading-snug tracking-[-0.015em] lg:text-[17px]">
+                      {event.locationName}
+                    </p>
+                    <div className="mt-0.5 flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-[#595A54] lg:text-[15px]">
+                      <a
+                        className="inline-flex items-center gap-1 underline decoration-black/30 underline-offset-4 hover:text-black"
+                        href={mapsHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open in Google Maps
+                        <ArrowUpRight className="size-3.5" aria-hidden />
+                      </a>
+                      {event.routeUrl && (
+                        <a
+                          className="inline-flex items-center gap-1 underline decoration-black/30 underline-offset-4 hover:text-black"
+                          href={event.routeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          View route
+                          <ArrowUpRight className="size-3.5" aria-hidden />
+                        </a>
+                      )}
+                    </div>
+                  </dd>
+                </div>
+              </dl>
+              {closed ? (
+                <div className="mt-5 rounded-2xl border border-black/10 bg-white p-5">
+                  <p className="text-lg font-semibold tracking-tight">
+                    {cancelled ? 'This session was cancelled' : 'This session has ended'}
+                  </p>
+                  <Link
+                    href="/map"
+                    className="mt-2 inline-flex items-center gap-1 text-sm font-medium underline underline-offset-4"
+                  >
+                    Find another session
+                    <ArrowUpRight className="size-4" aria-hidden />
+                  </Link>
                 </div>
               ) : (
-                <p className="mt-2 text-xs text-[#525252]">
-                  Confirmed guests get an instant QR ticket &amp; .ics calendar invite.
-                </p>
+                <EventRsvpForm
+                  slug={event.slug}
+                  title={event.title}
+                  dateLabel={dateLabel}
+                  timeLabel={timeLabel}
+                  coverImage={event.coverImage}
+                  category={event.category}
+                  priceCents={event.priceCents}
+                  waiverText={event.waiverText}
+                  spotsLeft={event.spotsLeft}
+                  isFull={event.isFull}
+                  waitlistCount={event.waitlistCount}
+                  isCancelled={cancelled}
+                  groupBuckets={event.groupBuckets}
+                  requireEmergencyContact={event.requireEmergencyContact}
+                  cancelCutoffHours={event.cancelCutoffHours}
+                  defaultAttendee={
+                    currentAccount
+                      ? {
+                          name: currentAccount.name,
+                          email: currentAccount.email,
+                          phone: currentAccount.phone,
+                        }
+                      : undefined
+                  }
+                />
               )}
-            </div>
-
-            {/* Meeting Spot Card */}
-            <a
-              href={mapsHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group block rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-[#0A0A0A]"
-            >
-              <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-[#0A0A0A]" />
-                  Meeting spot
-                </span>
-                <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-              </div>
-              <p className="mt-2 text-sm font-semibold text-[#0A0A0A]">{event.locationName}</p>
-              <p className="mt-1 text-xs text-[#525252]">
-                {event.latitude !== null && event.longitude !== null
-                  ? `${event.latitude.toFixed(4)}°N, ${event.longitude.toFixed(4)}°E · Open in Google Maps`
-                  : 'Open pin in Google Maps'}
-              </p>
-            </a>
-
-            {/* Strava / Route Map Card (when provided by host) */}
-            {event.routeUrl && (
-              <a
-                href={event.routeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group block rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-[#0A0A0A]"
-              >
-                <div className="flex items-center justify-between font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Route className="h-3.5 w-3.5 text-[#0A0A0A]" />
-                    Route preview
-                  </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                </div>
-                <p className="mt-2 text-sm font-semibold text-[#0A0A0A]">
-                  View Strava / GPX route map
-                </p>
-                <p className="mt-0.5 truncate text-xs text-[#525252]">{event.routeUrl}</p>
-              </a>
-            )}
-
-            <div className="flex items-center justify-between px-1 pt-1">
+            </section>
+            <div className="order-4 min-w-0 border-t border-black/10 pt-5 lg:mt-6 lg:pt-6">
+              {(event.description ||
+                event.sweatTags.length > 0 ||
+                event.soloFriendly ||
+                event.wetWeatherPlan) && (
+                <section aria-labelledby="about-title" className="mb-5">
+                  <h2 id="about-title" className="text-xl font-semibold tracking-[-0.035em]">
+                    About this session
+                  </h2>
+                  {event.description && (
+                    <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-[#40413D]">
+                      {event.description}
+                    </p>
+                  )}
+                  {(event.sweatTags.length > 0 || event.soloFriendly) && (
+                    <ul className="mt-3 flex flex-wrap items-center gap-2">
+                      {[...(event.soloFriendly ? ['Solo-friendly'] : []), ...event.sweatTags].map(
+                        (tag, i) => (
+                          <li
+                            key={i}
+                            className="rounded-full border border-black/15 px-3 py-1 text-[13px] font-medium text-[#40413D]"
+                          >
+                            {tag}
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  )}
+                  {event.wetWeatherPlan && (
+                    <div className="mt-4 flex items-start gap-2.5 text-sm leading-relaxed text-[#585953]">
+                      <CloudRain className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+                      <p>
+                        <strong className="font-semibold text-[#22231E]">Rain plan</strong> ·{' '}
+                        {event.wetWeatherPlan}
+                      </p>
+                    </div>
+                  )}
+                </section>
+              )}
               <SafetyReportButton
                 hostedEventId={event.id}
                 hostId={event.hostId}
@@ -411,120 +469,8 @@ export default async function PublicHostedEventPage({ params, searchParams }: Pa
               />
             </div>
           </div>
-
-          {/* RIGHT COLUMN: Title, Date/Time Capsule, Sweat Chips, RSVP Card, About */}
-          <div className="space-y-6">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-[#0A0A0A] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
-                  {getCategoryLabel(event.category)}
-                </span>
-                <span className="rounded-full bg-[#F6F6F5] px-3 py-1 text-xs font-semibold text-[#0A0A0A]">
-                  {formatSgd(event.priceCents)}
-                </span>
-                <span className="rounded-full border border-black/10 px-3 py-1 font-mono text-[11px] text-[#525252]">
-                  {capacityLabel}
-                </span>
-                {event.cancelCutoffHours && (
-                  <span className="rounded-full border border-black/10 px-3 py-1 font-mono text-[11px] text-[#525252]">
-                    {event.cancelCutoffHours}h cancel cutoff
-                  </span>
-                )}
-              </div>
-
-              <h1 className="mt-3.5 text-3xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-4xl">
-                {event.title}
-              </h1>
-
-              {/* Compact Luma Date & Time Strip */}
-              <div className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl border border-black/10 bg-[#F6F6F5]/55 px-4 py-3.5">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-black/10 bg-white">
-                    <Calendar className="h-4 w-4 text-[#0A0A0A]" />
-                  </span>
-                  <div>
-                    <p className="text-sm font-semibold text-[#0A0A0A]">{dateLabel}</p>
-                    <p className="flex items-center gap-1 text-xs text-[#525252]">
-                      <Clock className="h-3 w-3" />
-                      {timeLabel}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Sweat Chips (Pace, Logistics, Wet-Weather) */}
-              {(event.paceOrLevel || event.wetWeatherPlan || event.sweatTags.length > 0) && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {event.paceOrLevel && (
-                    <span className="rounded-full bg-[#0A0A0A] px-3 py-1 text-xs font-semibold text-white">
-                      ⚡ {event.paceOrLevel}
-                    </span>
-                  )}
-                  {event.wetWeatherPlan && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#F6F6F5] px-3 py-1 text-xs font-medium text-[#262626]">
-                      <CloudRain className="h-3.5 w-3.5 text-[#525252]" />
-                      {event.wetWeatherPlan}
-                    </span>
-                  )}
-                  {event.sweatTags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-black/10 bg-white px-3 py-1 text-xs font-medium text-[#404040]"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Registration / 1-Tap RSVP Card */}
-            {hasHostedEventEnded(event) && event.status !== 'CANCELLED' ? (
-              <div className="rounded-2xl border border-black/10 bg-[#F6F6F5] p-6 text-center">
-                <p className="text-base font-semibold text-[#0A0A0A]">This session has ended</p>
-                <p className="mt-1.5 text-sm text-[#525252]">
-                  Registration is closed. Browse the live map for upcoming sessions.
-                </p>
-              </div>
-            ) : (
-              <EventRsvpForm
-                slug={event.slug}
-                priceCents={event.priceCents}
-                waiverText={event.waiverText}
-                isFull={event.isFull}
-                waitlistCount={event.waitlistCount}
-                isCancelled={event.status === 'CANCELLED'}
-                groupBuckets={event.groupBuckets}
-                requireEmergencyContact={event.requireEmergencyContact}
-                cancelCutoffHours={event.cancelCutoffHours}
-                defaultAttendee={
-                  currentAccount
-                    ? {
-                        name: currentAccount.name,
-                        email: currentAccount.email,
-                        phone: currentAccount.phone,
-                      }
-                    : undefined
-                }
-              />
-            )}
-
-            {/* About Session */}
-            {event.description && (
-              <div className="border-t border-black/10 pt-6">
-                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
-                  About this session
-                </h2>
-                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#262626]">
-                  {event.description}
-                </p>
-              </div>
-            )}
-          </div>
         </div>
       </main>
-
-      <SiteFooter />
     </div>
   )
 }

@@ -1,89 +1,100 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
+import { getMyPasses } from '@/lib/my-passes'
+import { getAppBaseUrl } from '@/lib/hosted-events'
 import { getHostTrustSummary } from '@/lib/host-trust'
-import { SiteHeader } from '@/components/directory/SiteHeader'
 import { SiteFooter } from '@/components/directory/SiteFooter'
 import { HostLoginForm } from '@/components/host/HostLoginForm'
-import {
-  AccountHubClient,
-  type MyHostedItem,
-  type MyTicketItem,
-} from '@/components/account/AccountHubClient'
+import { AccountHubClient, type MyHostedItem } from '@/components/account/AccountHubClient'
+import { PassHeader } from '@/components/account/PassHeader'
+import { MyPasses } from '@/components/account/MyPasses'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'My SweatBuddies — Passes, Hosting & Profile',
-  description:
-    'Access your QR session passes, waitlist spots, hosted sessions, and public link-in-bio calendar page.',
+  title: 'My passes',
+  description: 'Open a QR pass, check your waitlist position or look back at past sessions.',
+  robots: { index: false, follow: false },
 }
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; error?: string }>
+  searchParams: Promise<{ tab?: string; error?: string; view?: string }>
 }
 
 export default async function MyAccountHubPage({ searchParams }: PageProps) {
   const [account, query] = await Promise.all([getCurrentHost(), searchParams])
-
+  const view = query.view === 'history' || query.view === 'waitlist' ? query.view : 'upcoming'
+  const settings = query.tab === 'hosting' || query.tab === 'profile'
   if (!account) {
+    const next = settings
+      ? '/me?tab=' + query.tab
+      : view === 'upcoming'
+        ? '/me'
+        : '/me?view=' + view
     return (
-      <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
-        <SiteHeader />
-
-        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-4 py-12 sm:px-6 sm:py-20">
-          <div className="mb-6">
-            <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-[28px]">
-              Sign in to SweatBuddies
-            </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
-              Your QR passes, hosted rosters, and public <span className="font-mono text-xs">/h/</span>{' '}
-              calendar — all under one email.
-            </p>
+      <div className="min-h-dvh bg-[#FAF9F6] text-[#10110F]">
+        <PassHeader />
+        <main className="mx-auto grid max-w-[510px] items-center gap-7 px-[5%] py-7 sm:px-6 md:min-h-[calc(100dvh-72px)] md:max-w-[1120px] md:grid-cols-[1.08fr_1fr] md:gap-12 md:px-[5%] lg:gap-20">
+          <div className="relative aspect-[1.95] overflow-hidden rounded-[24px] md:aspect-[0.85]">
+            <Image
+              src="/images/hero/run-club.jpg"
+              alt=""
+              priority
+              fill
+              sizes="(min-width: 768px) 450px, 92vw"
+              className="object-cover object-[52%_35%]"
+            />
           </div>
-
-          <HostLoginForm next="/me" variant="account" expiredError={query.error === 'expired'} />
-
-          <div className="mt-6 flex items-center justify-between border-t border-[#E8E5DF] pt-5 text-xs text-[#6B665E]">
-            <Link
-              href="/host/new"
-              className="inline-flex items-center gap-1 font-medium text-[#0A0A0A] hover:underline underline-offset-4"
-            >
-              Design an event without signing in
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <Link href="/saved" className="hover:text-[#0A0A0A] hover:underline underline-offset-4">
-              Saved clubs
-            </Link>
+          <div>
+            <h1 className="text-[clamp(36px,9.5vw,54px)] font-semibold leading-[1.04] tracking-[-0.055em]">
+              {settings ? 'Sign in' : 'My passes'}
+            </h1>
+            <p className="mt-3 text-balance text-base leading-relaxed text-[#54554F]">
+              {settings
+                ? 'Use your account email to open your profile and hosted sessions.'
+                : 'Enter the email you booked with to see your QR passes, waitlist and past sessions.'}
+            </p>
+            <HostLoginForm next={next} variant="passes" expiredError={query.error === 'expired'} />
+            <div className="mt-7 flex flex-wrap justify-between gap-3 border-t border-black/10 pt-4 text-[14px] font-medium">
+              <Link
+                href="/map"
+                className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+              >
+                Find a session
+              </Link>
+              <Link
+                href="/host/new"
+                className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+              >
+                Host a session
+              </Link>
+            </div>
           </div>
         </main>
-
-        <SiteFooter />
       </div>
     )
   }
 
-  const [rsvpRows, hostedRows, hostTrust, blockedRows] = await Promise.all([
-    prisma.eventRsvp.findMany({
-      where: {
-        email: { equals: account.email, mode: 'insensitive' },
-        status: { in: ['CONFIRMED', 'OFFERED', 'WAITLISTED', 'PENDING_PAYMENT'] },
-      },
-      include: {
-        feedback: {
-          select: { id: true, wouldJoinAgain: true },
-        },
-        hostedEvent: {
-          include: {
-            host: { select: { name: true, clubName: true } },
-          },
-        },
-      },
-      orderBy: [{ hostedEvent: { startsAt: 'asc' } }],
-      take: 60,
-    }),
+  if (query.tab !== 'hosting' && query.tab !== 'profile') {
+    const now = new Date()
+    const tickets = await getMyPasses(account.email, now)
+    return (
+      <div className="min-h-dvh bg-[#FAF9F6] text-[#10110F]">
+        <PassHeader account={account} />
+        <MyPasses
+          tickets={tickets}
+          serverNowMs={now.getTime()}
+          qrOrigin={getAppBaseUrl()}
+          initialView={view}
+        />
+      </div>
+    )
+  }
+
+  const [hostedRows, hostTrust, blockedRows] = await Promise.all([
     prisma.hostedEvent.findMany({
       where: { hostId: account.id },
       orderBy: [{ startsAt: 'desc' }, { createdAt: 'desc' }],
@@ -103,30 +114,6 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
       })
       .catch(() => []),
   ])
-
-  const tickets: MyTicketItem[] = rsvpRows.map((row) => ({
-    id: row.id,
-    ticketCode: row.ticketCode,
-    status: row.status,
-    amountCents: row.amountCents,
-    goingSolo: row.goingSolo,
-    expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
-    checkedInAt: row.checkedInAt ? row.checkedInAt.toISOString() : null,
-    hasFeedback: Boolean(row.feedback),
-    event: {
-      id: row.hostedEvent.id,
-      slug: row.hostedEvent.slug,
-      title: row.hostedEvent.title,
-      category: row.hostedEvent.category,
-      startsAt: row.hostedEvent.startsAt.toISOString(),
-      endsAt: row.hostedEvent.endsAt ? row.hostedEvent.endsAt.toISOString() : null,
-      locationName: row.hostedEvent.locationName,
-      coverImage: row.hostedEvent.coverImage,
-      status: row.hostedEvent.status,
-      hostName:
-        row.hostedEvent.host.clubName || row.hostedEvent.host.name || 'Community Host',
-    },
-  }))
 
   const blockedAttendees = blockedRows.map((b) => ({
     id: b.id,
@@ -155,21 +142,17 @@ export default async function MyAccountHubPage({ searchParams }: PageProps) {
     waitlistCount: event.rsvps.filter((r) => r.status === 'WAITLISTED').length,
   }))
 
-  const initialTab =
-    query.tab === 'hosting' || query.tab === 'profile' ? query.tab : 'going'
-
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
-      <SiteHeader />
+      <PassHeader account={account} />
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-20 pt-8 sm:px-6 lg:px-8 lg:pt-10">
         <AccountHubClient
           initialProfile={account}
           hostTrust={hostTrust}
           initialBlockedAttendees={blockedAttendees}
-          tickets={tickets}
           hostedEvents={hostedEvents}
-          initialTab={initialTab}
+          initialTab={query.tab}
         />
       </main>
 

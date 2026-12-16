@@ -170,7 +170,7 @@ function serializeCommunity(row: RawCommunityRow): DirectoryCommunity {
     scheduleDays: Array.isArray(row.scheduleDays) ? row.scheduleDays : [],
     scheduleTimeOfDay: Array.isArray(row.scheduleTimeOfDay) ? row.scheduleTimeOfDay : [],
     paceOrLevel: row.paceOrLevel?.trim() || null,
-    priceType: row.priceType?.trim() || 'free',
+    priceType: row.priceType?.trim() || 'unknown',
     priceDetails: row.priceDetails?.trim() || null,
     beginnerFriendly: Boolean(row.beginnerFriendly),
     soloFriendly: Boolean(row.soloFriendly),

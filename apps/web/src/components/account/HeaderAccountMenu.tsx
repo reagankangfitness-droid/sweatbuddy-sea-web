@@ -297,7 +297,7 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
                       onClick={() => setAuthModalOpen(false)}
                       className="font-semibold text-[#0A0A0A] underline underline-offset-4"
                     >
-                      Open /me hub
+                      Open my passes
                     </Link>
                   </div>
                 </form>
@@ -361,7 +361,7 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
               className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[#0A0A0A] transition-colors hover:bg-[#F6F6F5]"
             >
               <Ticket className="h-4 w-4 text-[#525252]" />
-              My Passes &amp; Hub
+              My passes
             </Link>
             <Link
               href="/host"

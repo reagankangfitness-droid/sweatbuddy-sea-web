@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { parsePosterCover } from '@/lib/poster-studio'
 import { getHostTrustSummary, type HostTrustSummary } from '@/lib/host-trust'
 import { getAuthOrigin } from '@/lib/auth-origin'
+import { hasApprovedCommunityOwnership } from '@/lib/community-ownership'
 
 export const PENDING_HOLD_MINUTES = 15
 export const PENDING_HOLD_MS = PENDING_HOLD_MINUTES * 60 * 1000
@@ -447,7 +448,7 @@ export async function getPublicHostedEventBySlug(
   if (!event || event.status === 'ARCHIVED') return null
 
   const sixHoursAgo = new Date(now.getTime() - 6 * 60 * 60 * 1000)
-  const [latestBeaconRow, hostTrust] = await Promise.all([
+  const [latestBeaconRow, hostTrust, approvedClub] = await Promise.all([
     prisma.sessionStatusBeacon
       .findFirst({
         where: {
@@ -463,7 +464,10 @@ export async function getPublicHostedEventBySlug(
         },
       })
       .catch(() => null),
-    getHostTrustSummary(event.hostId).catch(() => null),
+    getHostTrustSummary(event.hostId, { publicOnly: true }).catch(() => null),
+    event.communitySlug
+      ? hasApprovedCommunityOwnership(event.host, event.communitySlug).catch(() => false)
+      : false,
   ])
 
   const confirmedRows = event.rsvps.filter((r) => r.status === 'CONFIRMED')
@@ -490,7 +494,7 @@ export async function getPublicHostedEventBySlug(
     title: event.title,
     description: event.description,
     category: event.category,
-    communitySlug: event.communitySlug,
+    communitySlug: approvedClub ? event.communitySlug : null,
     startsAt: event.startsAt.toISOString(),
     endsAt: event.endsAt ? event.endsAt.toISOString() : null,
     locationName: event.locationName,

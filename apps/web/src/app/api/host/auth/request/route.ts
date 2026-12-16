@@ -63,6 +63,14 @@ export async function POST(request: NextRequest) {
     ? `Hi ${escapeHtml(parsed.data.name.trim())},`
     : 'Hi there,'
 
+  const publishing = nextPath.startsWith('/host/new?autopublish=1&draft=')
+  const passes =
+    nextPath === '/me' || nextPath.startsWith('/me?view=') || nextPath.startsWith('/e/')
+  const passesMessage =
+    'Open this link to see your QR passes, waitlist and past sessions. The link expires in 20 minutes.'
+  const publishMessage =
+    'Open this link in the same browser and on the same device where you reviewed your draft. It will sign you in and publish the session you reviewed. The link expires in 20 minutes.'
+
   const html = `<!doctype html>
 <html>
   <body style="margin:0;padding:24px;background:#F6F6F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0A0A0A;">
@@ -70,17 +78,17 @@ export async function POST(request: NextRequest) {
       <tr>
         <td style="padding:28px 28px 20px;background:#000000;border-bottom:1px solid rgba(255,255,255,0.1);">
           <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.12em;text-transform:lowercase;color:#F4EB7A;font-family:monospace;">sweatbuddies</p>
-          <h1 style="margin:0;font-size:22px;line-height:1.25;letter-spacing:-0.02em;color:#F4EB7A;">Your sign-in link</h1>
+          <h1 style="margin:0;font-size:22px;line-height:1.25;letter-spacing:-0.02em;color:#F4EB7A;">${publishing ? 'Publish your session' : 'Your sign-in link'}</h1>
         </td>
       </tr>
       <tr>
         <td style="padding:24px 28px 28px;">
           <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#262626;">${greetingName}</p>
           <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#404040;">
-            Tap the button below to open your SweatBuddies passes, hosted events, and check-in roster. This link expires in 20 minutes.
+            ${publishing ? publishMessage : passes ? passesMessage : 'Tap the button below to open your SweatBuddies passes, hosted events, and check-in roster. This link expires in 20 minutes.'}
           </p>
           <a href="${escapeHtml(verifyUrl)}" style="display:inline-block;padding:12px 24px;background:#F4EB7A;color:#000000;text-decoration:none;border-radius:999px;font-size:14px;font-weight:700;">
-            Sign in to sweatbuddies
+            ${publishing ? 'Sign in and publish' : passes ? 'Open my passes' : 'Sign in to SweatBuddies'}
           </a>
           <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#737373;">
             If you didn't request this link, you can safely ignore this email.
@@ -92,9 +100,17 @@ export async function POST(request: NextRequest) {
 </html>`
 
   const text = [
-    'SweatBuddies Host Sign-In',
+    publishing
+      ? 'Publish your SweatBuddies session'
+      : passes
+        ? 'Your SweatBuddies passes'
+        : 'SweatBuddies Host Sign-In',
     '',
-    'Open this link to sign in to your SweatBuddies host workspace (expires in 20 minutes):',
+    publishing
+      ? publishMessage
+      : passes
+        ? passesMessage
+        : 'Use this link to sign in to your SweatBuddies host workspace. It expires in 20 minutes.',
     verifyUrl,
     '',
     'If you did not request this link, you can safely ignore this email.',
@@ -102,7 +118,11 @@ export async function POST(request: NextRequest) {
 
   const emailResult = await sendEmail({
     to: email,
-    subject: 'Sign in to SweatBuddies Host',
+    subject: publishing
+      ? 'Publish your SweatBuddies session'
+      : passes
+        ? 'Open your SweatBuddies passes'
+        : 'Sign in to SweatBuddies Host',
     html,
     text,
     tags: [{ name: 'type', value: 'host_magic_link' }],

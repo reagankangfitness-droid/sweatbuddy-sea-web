@@ -92,7 +92,7 @@ export function HostStackSection({
             Joining a session instead?
           </h3>
           <Link
-            href="/map"
+            href="/map/live"
             className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-5 text-xs font-semibold lowercase text-[#000000] transition-colors hover:bg-[#EBE063]"
           >
             <span>open live map</span>

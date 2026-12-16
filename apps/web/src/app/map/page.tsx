@@ -1,33 +1,18 @@
 import type { Metadata } from 'next'
 import { loadLiveDirectoryData } from '@/lib/live-home-data'
-import { LiveRadarHome } from '@/components/directory/LiveRadarHome'
+import { ExploreDirectory } from '@/components/directory/ExploreDirectory'
 
 export const revalidate = 30
-
 export const metadata: Metadata = {
-  title: 'Live Map',
+  title: 'Explore Singapore',
   description:
-    'Explore today’s live runs, padel mixers, outdoor Pilates, and social fitness sessions on the interactive SweatBuddies map.',
-  alternates: {
-    canonical: '/map',
-  },
+    'Find a run, racquet game, fitness session or Pilates class in Singapore. Browse upcoming dates and discover clubs near you.',
+  alternates: { canonical: '/map' },
 }
 
-// URL filters (?q=, ?category= ...) are applied in the browser by LiveRadarHome, so this page
-// has no per-request input: it renders once per revalidate window and is served from the edge cache.
-export default async function LiveMapPage() {
+export default async function ExplorePage() {
   const data = await loadLiveDirectoryData()
-
   return (
-    <>
-      <LiveRadarHome
-        variant="map"
-        liveEvents={data.liveEvents}
-        scrubberDays={data.scrubberDays}
-        communities={data.communities}
-        serverNowMs={data.nowMs}
-        initialActivityPulse={data.initialActivityPulse}
-      />
-    </>
+    <ExploreDirectory events={data.liveEvents} clubs={data.communities} serverNowMs={data.nowMs} />
   )
 }

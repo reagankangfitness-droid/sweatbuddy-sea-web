@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { ArrowLeft, ArrowUpRight, Pencil } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCurrentHost } from '@/lib/host-auth'
 import {
@@ -13,11 +13,14 @@ import {
   type PublicHostedEventBeacon,
 } from '@/lib/hosted-events'
 import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
-import { SiteHeader } from '@/components/directory/SiteHeader'
-import { SiteFooter } from '@/components/directory/SiteFooter'
+import { SessionInvite } from '@/components/host/SessionInvite'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
+import { invitationFromEvent } from '@/lib/session-invitation'
+import { getPublicHostedEventBySlug } from '@/lib/hosted-events'
+import { HostWorkspaceHeader } from '@/components/host/HostWorkspaceHeader'
+import { SessionMenu } from '@/components/host/WorkspaceMenu'
 import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { EventRosterClient, type RosterRsvpItem } from '@/components/host/EventRosterClient'
-import { DuplicateEventButton } from '@/components/host/DuplicateEventButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +30,7 @@ export const metadata: Metadata = {
 
 interface PageProps {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ created?: string }>
+  searchParams: Promise<{ created?: string; checkin?: string; invite?: string }>
 }
 
 async function getLatestHostedBeacon(eventId: string): Promise<PublicHostedEventBeacon | null> {
@@ -60,8 +63,18 @@ async function getLatestHostedBeacon(eventId: string): Promise<PublicHostedEvent
 export default async function HostEventRosterPage({ params, searchParams }: PageProps) {
   const [{ id }, query, host] = await Promise.all([params, searchParams, getCurrentHost()])
 
+  const view =
+    query.checkin === '1'
+      ? 'checkin'
+      : query.created === '1'
+        ? 'created'
+        : query.invite === '1'
+          ? 'invite'
+          : null
   if (!host) {
-    redirect(`/host?next=${encodeURIComponent(`/host/events/${id}`)}`)
+    redirect(
+      `/host?next=${encodeURIComponent(`/host/events/${id}${view ? '?' + view + '=1' : ''}`)}`,
+    )
   }
 
   const event = await prisma.hostedEvent.findUnique({
@@ -70,6 +83,25 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
 
   if (!event || event.hostId !== host.id) {
     notFound()
+  }
+
+  // An invitation only needs guest-facing details. Keep roster data out of its payload.
+  if (
+    (view === 'created' || view === 'invite') &&
+    event.status === 'PUBLISHED' &&
+    !hasHostedEventEnded(event)
+  ) {
+    const publicEvent = await getPublicHostedEventBySlug(event.slug)
+    if (publicEvent?.id === event.id && publicEvent.status === 'PUBLISHED') {
+      return (
+        <SessionInvite
+          session={invitationFromEvent(publicEvent)}
+          justCreated={view === 'created'}
+          origin={getAppBaseUrl()}
+          rosterHref={`/host/events/${event.id}`}
+        />
+      )
+    }
   }
 
   // Expire any stale unpaid holds/offers and auto-promote waitlisted guests before loading roster
@@ -169,70 +201,45 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
-      <SiteHeader />
-
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-        <div className="mb-5">
+      <HostWorkspaceHeader host={host} roster />
+      <main className="mx-auto w-full max-w-[640px] px-[5%] pb-16 pt-5 sm:px-6 sm:pt-8 lg:max-w-[1120px] lg:px-10 lg:pt-9">
+        <div className="relative mb-5 flex items-center gap-3 sm:gap-5 lg:mb-7">
+          <div className="size-[72px] shrink-0 overflow-hidden rounded-2xl bg-black/5 max-[360px]:size-14 sm:size-24 lg:size-[108px]">
+            <EventCoverVisual
+              coverImage={event.coverImage}
+              title={event.title}
+              category={event.category}
+              size="thumb"
+            />
+          </div>
+          <div className="min-w-0 flex-1">
+            {event.status === 'CANCELLED' && (
+              <p className="mb-1 text-sm font-semibold text-red-700">Session cancelled</p>
+            )}
+            <h1 className="text-balance max-sm:pr-8 text-[clamp(22px,6vw,34px)] leading-[1.1] font-semibold tracking-[-0.045em] [overflow-wrap:anywhere]">
+              {event.title}
+            </h1>
+            <p className="mt-1.5 text-[13px] font-medium text-[#464740] sm:text-[15px]">
+              {dateLabel}
+              <span className="hidden sm:inline"> · </span>
+              <span className="max-sm:block">{timeLabel}</span>
+            </p>
+            <p className="mt-0.5 text-balance text-[13px] text-[#5D5E57] sm:text-[15px]">
+              {event.locationName} · {formatSgd(event.priceCents)}
+            </p>
+          </div>
           <Link
-            href="/host"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B665E] transition-colors hover:text-[#0A0A0A]"
+            href={`/e/${event.slug}`}
+            target="_blank"
+            className="hidden min-h-11 items-center gap-2 rounded-full border border-black/20 px-5 text-sm font-medium hover:border-black lg:inline-flex"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Host workspace
+            View session
+            <ArrowUpRight className="size-4" aria-hidden />
           </Link>
-        </div>
-
-        {/* Quiet Luma-style Event Header */}
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3.5">
-            <div className="h-13 w-13 shrink-0 overflow-hidden rounded-xl border border-[#E8E5DF] bg-[#F5F3EE]">
-              <EventCoverVisual
-                coverImage={event.coverImage}
-                title={event.title}
-                category={event.category}
-                size="thumb"
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-xl font-semibold tracking-[-0.025em] text-[#0A0A0A] sm:text-2xl">
-                  {event.title}
-                </h1>
-                {event.status === 'CANCELLED' ? (
-                  <span className="shrink-0 text-xs font-medium text-red-700">Cancelled</span>
-                ) : event.listedOnMap ? (
-                  <span
-                    title="Live on map"
-                    className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
-                  />
-                ) : null}
-              </div>
-              <p className="mt-0.5 truncate text-xs text-[#6B665E]">
-                {dateLabel} · {timeLabel} · {event.locationName} · {formatSgd(event.priceCents)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-            <Link
-              href={`/e/${event.slug}`}
-              target="_blank"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2DFD9] bg-white px-2.5 text-xs font-medium text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
-            >
-              Event page
-              <ArrowUpRight className="h-3.5 w-3.5 text-[#6B665E]" />
-            </Link>
-            <Link
-              href={`/host/events/${event.id}/edit`}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2DFD9] bg-white px-2.5 text-xs font-medium text-[#0A0A0A] transition-colors hover:border-[#0A0A0A]"
-            >
-              <Pencil className="h-3.5 w-3.5 text-[#6B665E]" />
-              Edit
-            </Link>
-            <DuplicateEventButton eventId={event.id} label="Clone +7d" compact />
+          <div className="-mr-2 self-start max-sm:absolute max-sm:right-0 max-sm:-top-2 lg:self-center">
+            <SessionMenu id={event.id} slug={event.slug} title={event.title} />
           </div>
         </div>
-
         <EventRosterClient
           eventId={event.id}
           slug={event.slug}
@@ -260,11 +267,12 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
           initialRsvps={serializedRsvps}
           initialBlockedEmails={blockedEmails}
           initialBeacon={latestBeacon}
-          justCreated={query.created === '1'}
+          asOf={new Date().toISOString()}
+          initialCheckIn={query.checkin === '1'}
+          isCancelled={event.status === 'CANCELLED'}
+          canInvite={event.status === 'PUBLISHED' && !hasHostedEventEnded(event)}
         />
       </main>
-
-      <SiteFooter />
     </div>
   )
 }

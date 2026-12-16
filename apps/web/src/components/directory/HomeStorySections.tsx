@@ -139,7 +139,7 @@ export function HomeStorySections({
 
             <div className="no-scrollbar mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 pt-1">
               {cards.map((ev) => {
-                const info = getEventTimeInfo(ev.startsAtIso, nowMs)
+                const info = getEventTimeInfo(ev.startsAtIso, nowMs, ev.endsAtIso)
                 const activityTag = getActivityShortLabel({
                   category: ev.category,
                   title: ev.title,

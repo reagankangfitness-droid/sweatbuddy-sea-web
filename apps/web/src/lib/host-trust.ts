@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 import {
   getVibeTagLabel,
   type HostTrustSummary,
@@ -20,7 +21,11 @@ const VERIFICATION_LABELS: Record<Exclude<HostVerificationReason, null>, string>
  * - Public "Would join again" percentage + top vibe tags are derived strictly
  *   from check-in-gated EventFeedback rows.
  */
-export async function getHostTrustSummary(hostId: string): Promise<HostTrustSummary | null> {
+export async function getHostTrustSummary(
+  hostId: string,
+  { publicOnly = false }: { publicOnly?: boolean } = {},
+): Promise<HostTrustSummary | null> {
+  const eventFilter = { status: 'PUBLISHED', ...(publicOnly && { listedOnMap: true }) }
   const host = await prisma.host.findUnique({
     where: { id: hostId },
     select: {
@@ -30,7 +35,7 @@ export async function getHostTrustSummary(hostId: string): Promise<HostTrustSumm
       isVerified: true,
       stripeChargesEnabled: true,
       events: {
-        where: { status: 'PUBLISHED' },
+        where: eventFilter,
         select: {
           id: true,
           startsAt: true,
@@ -45,7 +50,9 @@ export async function getHostTrustSummary(hostId: string): Promise<HostTrustSumm
         },
       },
       feedbacks: {
+        ...(publicOnly && { where: { hostedEvent: eventFilter } }),
         select: {
+          hostedEventId: true,
           wouldJoinAgain: true,
           vibeTags: true,
         },
@@ -59,27 +66,36 @@ export async function getHostTrustSummary(hostId: string): Promise<HostTrustSumm
 
   if (!host) return null
 
-  const sessionsHosted = host.events.length
+  const completedPublicIds = new Set<string>()
   let completedSessionsWithCheckins = 0
   let totalCheckedIn = 0
   const now = new Date()
   for (const ev of host.events) {
-    // Events without an end time finish two hours after their start.
-    const completedAt = ev.endsAt ?? new Date(ev.startsAt.getTime() + 2 * 60 * 60 * 1000)
-    if (completedAt > now) continue
+    if (publicOnly) {
+      if (!hasHostedEventEnded(ev, now)) continue
+      completedPublicIds.add(ev.id)
+    } else {
+      // Preserve the account dashboard's existing two-hour attendance window.
+      const completedAt = ev.endsAt ?? new Date(ev.startsAt.getTime() + 2 * 60 * 60 * 1000)
+      if (completedAt > now) continue
+    }
     const count = ev.rsvps.length
     if (count > 0) completedSessionsWithCheckins++
     totalCheckedIn += count
   }
 
+  const sessionsHosted = publicOnly ? completedPublicIds.size : host.events.length
+  const feedbacks = publicOnly
+    ? host.feedbacks.filter((fb) => completedPublicIds.has(fb.hostedEventId))
+    : host.feedbacks
   const openSafetyReports = host.safetyReports.length
-  const feedbackCount = host.feedbacks.length
-  const positiveCount = host.feedbacks.filter((f) => f.wouldJoinAgain).length
+  const feedbackCount = feedbacks.length
+  const positiveCount = feedbacks.filter((f) => f.wouldJoinAgain).length
   const wouldJoinAgainPct =
     feedbackCount > 0 ? Math.round((positiveCount / feedbackCount) * 100) : null
 
   const tagCounts = new Map<string, number>()
-  for (const fb of host.feedbacks) {
+  for (const fb of feedbacks) {
     for (const tag of fb.vibeTags) {
       tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
     }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -12,9 +13,7 @@ import {
   ExternalLink,
   Pencil,
   Plus,
-  QrCode,
   ShieldBan,
-  ThumbsUp,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
@@ -48,29 +47,6 @@ export interface BlockedAttendeeItem {
   createdAt: string
 }
 
-export interface MyTicketItem {
-  id: string
-  ticketCode: string
-  status: string
-  amountCents: number
-  goingSolo: boolean
-  expiresAt: string | null
-  checkedInAt: string | null
-  hasFeedback?: boolean
-  event: {
-    id: string
-    slug: string
-    title: string
-    category: string
-    startsAt: string
-    endsAt: string | null
-    locationName: string
-    coverImage: string | null
-    status: string
-    hostName: string
-  }
-}
-
 export interface MyHostedItem {
   id: string
   slug: string
@@ -93,9 +69,8 @@ interface AccountHubClientProps {
   initialProfile: AccountProfileData
   hostTrust?: HostTrustSummary | null
   initialBlockedAttendees?: BlockedAttendeeItem[]
-  tickets: MyTicketItem[]
   hostedEvents: MyHostedItem[]
-  initialTab: 'going' | 'hosting' | 'profile'
+  initialTab: 'hosting' | 'profile'
 }
 
 const SG_HOME_AREAS = [
@@ -114,12 +89,11 @@ export function AccountHubClient({
   initialProfile,
   hostTrust = null,
   initialBlockedAttendees = [],
-  tickets,
   hostedEvents,
   initialTab,
 }: AccountHubClientProps) {
   const router = useRouter()
-  const [tab, setTab] = useState<'going' | 'hosting' | 'profile'>(initialTab)
+  const [tab, setTab] = useState<'hosting' | 'profile'>(initialTab)
   const [profile, setProfile] = useState<AccountProfileData>(initialProfile)
   const [blockedList, setBlockedList] = useState<BlockedAttendeeItem[]>(initialBlockedAttendees)
   const [unblockingEmail, setUnblockingEmail] = useState<string | null>(null)
@@ -144,19 +118,12 @@ export function AccountHubClient({
     Boolean(initialProfile.stripeAccountId && !initialProfile.stripeChargesEnabled),
   )
 
-  const [nowMs] = useState(() => Date.now())
-  const upcomingTickets = tickets.filter(
-    (t) => new Date(t.event.startsAt).getTime() >= nowMs - 3 * 60 * 60 * 1000,
-  )
-  const pastTickets = tickets.filter(
-    (t) => new Date(t.event.startsAt).getTime() < nowMs - 3 * 60 * 60 * 1000,
-  )
-
+  const [now] = useState(() => new Date())
   const upcomingHosted = hostedEvents.filter(
-    (e) => new Date(e.startsAt).getTime() >= nowMs - 3 * 60 * 60 * 1000,
+    (e) => !hasHostedEventEnded(e, now),
   )
   const pastHosted = hostedEvents.filter(
-    (e) => new Date(e.startsAt).getTime() < nowMs - 3 * 60 * 60 * 1000,
+    (e) => hasHostedEventEnded(e, now),
   )
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -357,15 +324,14 @@ export function AccountHubClient({
               {copiedPublicLink ? 'Copied' : 'Share /h/'}
             </button>
           )}
-          <HostSignOutButton />
+          <HostSignOutButton returnTo="/me" />
         </div>
       </div>
 
-      {/* Luma-Style Underline Tab Bar */}
       <div className="mt-7 flex items-center gap-6 border-b border-[#E8E5DF]">
+        <Link href="/me" className="pb-3 text-sm font-medium text-[#625F5A] hover:text-black">My passes</Link>
         {(
           [
-            { id: 'going', label: 'Passes', count: upcomingTickets.length },
             { id: 'hosting', label: 'Hosting', count: hostedEvents.length },
             { id: 'profile', label: 'Profile', count: null },
           ] as const
@@ -375,7 +341,10 @@ export function AccountHubClient({
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                setTab(item.id)
+                window.history.replaceState(null, '', '/me?tab=' + item.id)
+              }}
               className={`relative pb-3 text-sm font-medium transition-colors ${
                 active ? 'text-[#0A0A0A]' : 'text-[#78736A] hover:text-[#0A0A0A]'
               }`}
@@ -393,172 +362,6 @@ export function AccountHubClient({
           )
         })}
       </div>
-
-      {/* TAB 1: PASSES */}
-      {tab === 'going' && (
-        <div className="mt-6 space-y-6">
-          {upcomingTickets.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#DFDCD5] bg-white/60 px-6 py-12 text-center">
-              <p className="text-sm font-medium text-[#0A0A0A]">No upcoming passes</p>
-              <p className="mx-auto mt-1 max-w-sm text-xs text-[#6B665E]">
-                Sessions you RSVP to with {profile.email} will show up here with instant QR entry.
-              </p>
-              <Link
-                href="/"
-                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-4 text-xs font-medium text-white hover:bg-[#262626]"
-              >
-                Explore Live Map
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          ) : (
-            <div className="divide-y divide-[#ECE9E2] overflow-hidden rounded-xl border border-[#E8E5DF] bg-white">
-              {upcomingTickets.map((item) => {
-                const { dateLabel, timeLabel } = formatSgEventDateTime(
-                  item.event.startsAt,
-                  item.event.endsAt,
-                )
-                const isOffered = item.status === 'OFFERED'
-                const isWaitlisted = item.status === 'WAITLISTED'
-                const isConfirmed = item.status === 'CONFIRMED'
-
-                return (
-                  <div
-                    key={item.id}
-                    className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAF9F6]/60 sm:flex-row sm:items-center sm:justify-between sm:px-5"
-                  >
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[#E8E5DF] bg-[#F5F3EE]">
-                        <EventCoverVisual
-                          coverImage={item.event.coverImage}
-                          title={item.event.title}
-                          category={item.event.category}
-                          size="thumb"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <Link
-                            href={`/e/${item.event.slug}`}
-                            className="truncate text-sm font-semibold text-[#0A0A0A] hover:underline underline-offset-4"
-                          >
-                            {item.event.title}
-                          </Link>
-                          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium">
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                isConfirmed
-                                  ? 'bg-emerald-500'
-                                  : isOffered
-                                    ? 'bg-amber-500'
-                                    : 'bg-[#A8A29E]'
-                              }`}
-                            />
-                            <span
-                              className={
-                                isConfirmed
-                                  ? 'text-emerald-800'
-                                  : isOffered
-                                    ? 'text-amber-800'
-                                    : 'text-[#6B665E]'
-                              }
-                            >
-                              {isConfirmed
-                                ? item.checkedInAt
-                                  ? 'Checked in'
-                                  : 'Confirmed'
-                                : isOffered
-                                  ? 'Spot offered'
-                                  : isWaitlisted
-                                    ? 'Waitlist'
-                                    : 'Pending'}
-                            </span>
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-[#6B665E]">
-                          {dateLabel} · {timeLabel} · {item.event.locationName}
-                          <span className="ml-2 font-mono text-[11px] text-[#8A847A]">
-                            {item.ticketCode}
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2 sm:pl-4">
-                      {isOffered ? (
-                        <Link
-                          href={`/e/${item.event.slug}/ticket/${item.ticketCode}`}
-                          className="inline-flex h-8 items-center rounded-lg bg-amber-600 px-3 text-xs font-medium text-white hover:bg-amber-700"
-                        >
-                          Claim spot
-                        </Link>
-                      ) : (
-                        <Link
-                          href={`/e/${item.event.slug}/ticket/${item.ticketCode}`}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A0A0A] px-3 text-xs font-medium text-white hover:bg-[#262626]"
-                        >
-                          <QrCode className="h-3.5 w-3.5" />
-                          {isWaitlisted ? 'Status' : 'QR pass'}
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {pastTickets.length > 0 && (
-            <div>
-              <h2 className="mb-2.5 text-xs font-medium text-[#6B665E]">
-                Past ({pastTickets.length})
-              </h2>
-              <div className="divide-y divide-[#ECE9E2] overflow-hidden rounded-xl border border-[#E8E5DF] bg-white">
-                {pastTickets.map((item) => {
-                  const { dateLabel } = formatSgEventDateTime(
-                    item.event.startsAt,
-                    item.event.endsAt,
-                  )
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-4 px-4 py-3 text-sm"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-[#0A0A0A]">{item.event.title}</p>
-                        <p className="text-xs text-[#78736A]">
-                          {dateLabel} · {item.event.locationName}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {item.checkedInAt && (
-                          <Link
-                            href={`/e/${item.event.slug}/ticket/${item.ticketCode}#feedback`}
-                            className={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
-                              item.hasFeedback
-                                ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                                : 'bg-[#F4EB7A] text-[#000000] hover:bg-[#EBE063]'
-                            }`}
-                          >
-                            <ThumbsUp className="h-3 w-3" />
-                            {item.hasFeedback ? 'Rated' : 'Vibe check'}
-                          </Link>
-                        )}
-                        <Link
-                          href={`/e/${item.event.slug}`}
-                          className="shrink-0 text-xs font-medium text-[#6B665E] hover:text-[#0A0A0A] hover:underline underline-offset-4"
-                        >
-                          View
-                        </Link>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* TAB 2: HOSTING (Cal.com-style Connected Hairline List) */}
       {tab === 'hosting' && (

@@ -4,13 +4,18 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Map, Plus, Ticket } from 'lucide-react'
 
-const HIDDEN_PREFIXES = ['/e/', '/door/', '/host/new', '/admin', '/communities/']
+const HIDDEN_PREFIXES = ['/e/', '/h/', '/door/', '/host/', '/admin', '/communities/']
 
 export function MobileBottomNav() {
   const pathname = usePathname()
 
   if (
     !pathname ||
+    pathname === '/' ||
+    pathname === '/map' ||
+    pathname === '/me' ||
+    pathname === '/saved' ||
+    pathname === '/host' ||
     HIDDEN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix))
   ) {
     return null
@@ -18,9 +23,7 @@ export function MobileBottomNav() {
 
   const isMap = pathname === '/map' || pathname.startsWith('/map/')
   const isPasses =
-    pathname.startsWith('/me') ||
-    pathname.startsWith('/host') ||
-    pathname.startsWith('/saved')
+    pathname.startsWith('/me') || pathname.startsWith('/host')
 
   return (
     <div
@@ -32,7 +35,7 @@ export function MobileBottomNav() {
         className="pointer-events-auto grid w-full max-w-[292px] grid-cols-3 items-center gap-1.5 rounded-full border border-white/15 bg-[#0A0A0A]/95 p-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.48)] backdrop-blur-xl"
       >
         <Link
-          href="/map"
+          href="/map?layout=map"
           className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[10px] font-medium lowercase transition-colors ${
             isMap ? 'bg-white/15 text-[#F4EB7A]' : 'text-white/70 active:text-white'
           }`}

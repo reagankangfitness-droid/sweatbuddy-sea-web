@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { LogOut } from 'lucide-react'
 
-export function HostSignOutButton() {
+export function HostSignOutButton({ returnTo = '/host' }: { returnTo?: '/host' | '/me' }) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
 
@@ -12,7 +12,7 @@ export function HostSignOutButton() {
     setLoading(true)
     try {
       await fetch('/api/host/auth/logout', { method: 'POST' })
-      router.push('/host')
+      router.replace(returnTo)
       router.refresh()
     } finally {
       setLoading(false)

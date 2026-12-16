@@ -17,7 +17,7 @@ vi.mock('@/lib/rate-limit', () => ({ checkApiRateLimit: mocks.limit }))
 vi.mock('@/lib/host-auth', () => ({
   getCurrentHost: mocks.host,
   createHostMagicToken: () => 'signed-test-link',
-  sanitizeAccountNextPath: () => '/host/new',
+  sanitizeAccountNextPath: (next?: string) => next ?? '/host/new',
 }))
 vi.mock('@/lib/email', () => ({ sendEmail: mocks.send }))
 vi.mock('@/lib/admin-auth', () => ({
@@ -33,7 +33,7 @@ vi.mock('uploadthing/server', () => ({
   },
 }))
 
-const linkRequest = () =>
+const linkRequest = (next?: string) =>
   new NextRequest('https://www.sweatbuddies.co/api/host/auth/request', {
     method: 'POST',
     headers: {
@@ -41,7 +41,7 @@ const linkRequest = () =>
       'x-forwarded-host': 'untrusted.invalid',
       host: 'untrusted.invalid',
     },
-    body: JSON.stringify({ email: 'host@example.invalid' }),
+    body: JSON.stringify({ email: 'host@example.invalid', next }),
   })
 const uploadRequest = (file: File) => {
   const form = new FormData()
@@ -106,6 +106,27 @@ describe('authentication and upload access controls', () => {
     )
     expect(mocks.send.mock.calls[0][0].text).not.toContain('untrusted.invalid')
     expect(await response.json()).not.toHaveProperty('devLoginUrl')
+  })
+
+  it('explains that a publish link will publish the reviewed session in the same browser', async () => {
+    await requestLink(linkRequest('/host/new?autopublish=1&draft=review-a'))
+    const publish = mocks.send.mock.calls[0][0]
+    expect(publish.subject).toContain('Publish')
+    expect(publish.html).toContain('Sign in and publish')
+    expect(publish.text).toContain('same browser')
+    expect(publish.text).toContain('20 minutes')
+    await requestLink(linkRequest('/host/new'))
+    expect(mocks.send.mock.calls[1][0].html).not.toContain('Sign in and publish')
+  })
+
+  it('identifies pass sign-in links without suggesting a guest needs to host', async () => {
+    await requestLink(linkRequest('/me?view=waitlist'))
+    const email = mocks.send.mock.calls[0][0]
+    expect(email.subject).toBe('Open your SweatBuddies passes')
+    expect(email.html).toContain('Open my passes')
+    expect(email.text).toContain('waitlist')
+    expect(email.text).toContain('20 minutes')
+    expect(email.text).not.toContain('host workspace')
   })
 
   it('uses a safe production fallback and rejects insecure configured email origins', () => {

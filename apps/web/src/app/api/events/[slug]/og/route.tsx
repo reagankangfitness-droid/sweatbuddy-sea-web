@@ -1,282 +1,222 @@
 import { ImageResponse } from 'next/og'
 import { getCategoryLabel } from '@/lib/directory-constants'
-import {
-  formatSgEventDateTime,
-  formatSgd,
-  getPublicHostedEventBySlug,
-} from '@/lib/hosted-events'
+import { formatSgEventDateTime, formatSgd, getPublicHostedEventBySlug } from '@/lib/hosted-events'
+import { getInviteCoverDataUrl } from '@/lib/invite-cover'
 import { parsePosterCover } from '@/lib/poster-studio'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-function truncate(text: string, maxLen: number): string {
-  const clean = text.trim()
-  if (clean.length <= maxLen) return clean
-  return `${clean.slice(0, maxLen - 1).trimEnd()}…`
+function trimLabel(value: string, max: number) {
+  const letters = Array.from(value.trim().replace(/\s+/g, ' '))
+  return letters.length <= max
+    ? letters.join('')
+    : letters
+        .slice(0, max - 1)
+        .join('')
+        .trimEnd() + '…'
 }
 
-export async function GET(
-  _request: Request,
-  context: { params: Promise<{ slug: string }> },
-) {
+export async function GET(_request: Request, context: { params: Promise<{ slug: string }> }) {
   const { slug } = await context.params
   const event = await getPublicHostedEventBySlug(slug)
-
-  if (!event) {
+  if (!event || (event.status !== 'PUBLISHED' && event.status !== 'CANCELLED')) {
     return new Response('Event not found', { status: 404 })
   }
 
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
   const poster = parsePosterCover(event.coverImage)
+  const photo = await getInviteCoverDataUrl(event.coverImage)
+  const light = poster?.theme.ink !== 'dark'
+  const ink = light ? '#FAF9F6' : '#11120F'
+  const accent = light ? '#F4EB7A' : '#303D2D'
+  const background = poster?.theme.ogBackground || '#10110F'
+  const title = trimLabel(event.title, 120).replace(/([+&]) /g, '$1\u00a0')
+  const size = photo
+    ? title.length > 36
+      ? 54
+      : title.length > 25
+        ? 68
+        : 78
+    : title.length > 50
+      ? 68
+      : 88
+  const category = event.status === 'CANCELLED' ? 'Cancelled' : getCategoryLabel(event.category)
+  const labelWidth = photo ? 563 : 1080
 
-  const isLightInk = poster ? poster.theme.ink === 'light' : true
-  const isSwiss = poster?.theme.mode === 'swiss'
-  const background = poster
-    ? poster.theme.ogBackground
-    : 'linear-gradient(135deg, #1C1917 0%, #111113 52%, #09090B 100%)'
-
-  const inkColor = isLightInk ? '#FFFFFF' : '#0A0A0A'
-  const mutedInk = isLightInk ? 'rgba(255, 255, 255, 0.72)' : 'rgba(10, 10, 10, 0.68)'
-  const dividerColor = isLightInk ? 'rgba(255, 255, 255, 0.18)' : 'rgba(10, 10, 10, 0.14)'
-  const badgeBg = poster ? poster.theme.accentBadgeBg : 'rgba(255, 255, 255, 0.14)'
-  const badgeText = poster ? poster.theme.accentBadgeText : '#FFFFFF'
-
-  const fontFamily =
-    poster?.fontStyle === 'editorial'
-      ? 'serif'
-      : poster?.fontStyle === 'mono'
-        ? 'monospace'
-        : 'sans-serif'
-
-  const spotsBadge =
-    event.capacity === null
-      ? `${event.confirmedCount > 0 ? `${event.confirmedCount} going` : 'Open spots'}`
-      : event.isFull
-        ? 'Waitlist open'
-        : `${event.spotsLeft} spot${event.spotsLeft === 1 ? '' : 's'} left`
-
-  const priceBadge = formatSgd(event.priceCents)
-  const groupsSummary =
-    event.groupBuckets.length > 0
-      ? truncate(
-          event.groupBuckets.map((g) => g.label).join(' · '),
-          64,
-        )
-      : null
-
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          width: '1200px',
-          height: '630px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          padding: '56px 64px',
-          background,
-          color: inkColor,
-          fontFamily: 'sans-serif',
-          position: 'relative',
-        }}
-      >
-        {isSwiss && (
+  const cache = event.listedOnMap
+    ? 'public, max-age=60, s-maxage=300, stale-while-revalidate=600'
+    : 'private, no-store'
+  const card = new ImageResponse(
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        width: 1200,
+        height: 630,
+        position: 'relative',
+        background,
+        color: ink,
+        padding: '46px 55px 48px',
+        fontFamily: 'sans-serif',
+        justifyContent: 'space-between',
+        overflow: 'hidden',
+      }}
+    >
+      {photo && (
+        <div
+          style={{
+            display: 'flex',
+            position: 'absolute',
+            right: 0,
+            top: 0,
+            width: 740,
+            height: 630,
+          }}
+        >
+          {/* next/og consumes the embedded image directly. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img alt="" src={photo} width={740} height={630} style={{ objectFit: 'cover' }} />
           <div
             style={{
-              position: 'absolute',
-              top: '24px',
-              left: '24px',
-              right: '24px',
-              bottom: '24px',
-              border: `2px solid ${dividerColor}`,
-              borderRadius: '20px',
               display: 'flex',
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: 740,
+              height: 630,
+              background:
+                'linear-gradient(90deg, #10110F 0%, rgba(16,17,15,0.88) 10%, rgba(16,17,15,0) 47%)',
             }}
           />
-        )}
+        </div>
+      )}
+      {poster?.theme.mode === 'swiss' && (
+        <div
+          style={{
+            display: 'flex',
+            position: 'absolute',
+            top: 20,
+            left: 20,
+            width: 1160,
+            height: 590,
+            border: '2px solid #11120F',
+            borderRadius: 24,
+          }}
+        />
+      )}
 
-        {/* Top badges */}
+      <div style={{ display: 'flex', fontSize: 38, letterSpacing: '-0.055em', lineHeight: 1 }}>
+        <span style={{ WebkitTextStroke: '1px ' + ink }}>sweat</span>
+        <span style={{ color: accent, marginLeft: -2, transform: 'skewX(-12deg)' }}>buddies</span>
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          position: 'absolute',
+          right: 55,
+          ...(photo ? { bottom: 48 } : { top: 46 }),
+          backgroundColor: poster?.theme.accentBadgeBg || '#F4EB7A',
+          color: poster?.theme.accentBadgeText || '#11120F',
+          fontSize: 24,
+          letterSpacing: '-0.02em',
+          padding: '10px 21px',
+          borderRadius: 60,
+          fontWeight: 700,
+        }}
+      >
+        {event.status === 'CANCELLED' ? category : category + '  ·  ' + formatSgd(event.priceCents)}
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', width: labelWidth, gap: 19 }}>
+        <div style={{ display: 'flex', fontSize: 27, letterSpacing: '-0.025em', color: accent }}>
+          {dateLabel + '  ·  ' + timeLabel}
+        </div>
+        <div
+          style={{
+            display: 'block',
+            overflow: 'hidden',
+            lineClamp: 3,
+            fontSize: size,
+            lineHeight: 1.025,
+            letterSpacing: '-0.038em',
+            fontWeight: 700,
+            WebkitTextStroke: '2px ' + ink,
+            wordBreak: 'break-word',
+            ...(poster?.fontStyle === 'editorial' ? { transform: 'skewX(-8deg)' } : {}),
+            textTransform: poster?.fontStyle === 'mono' ? 'uppercase' : 'none',
+          }}
+        >
+          {title}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: labelWidth }}>
+        <div
+          style={{
+            display: 'flex',
+            fontSize: 30,
+            letterSpacing: '-0.032em',
+            WebkitTextStroke: '0.45px ' + ink,
+            overflow: 'hidden',
+            whiteSpace: 'nowrap',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {'Hosted by ' + trimLabel(event.hostName, 40)}
+        </div>
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            width: '100%',
+            gap: 9,
+            fontSize: 25,
+            letterSpacing: '-0.02em',
+            opacity: 0.88,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                padding: '10px 20px',
-                borderRadius: '999px',
-                backgroundColor: badgeBg,
-                color: badgeText,
-                fontSize: '20px',
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-              }}
-            >
-              {getCategoryLabel(event.category)}
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                padding: '10px 20px',
-                borderRadius: '999px',
-                border: `1.5px solid ${dividerColor}`,
-                color: inkColor,
-                fontSize: '20px',
-                fontWeight: 600,
-              }}
-            >
-              {priceBadge}
-            </div>
-          </div>
-
-          <div
+          <svg
+            width="25"
+            height="25"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke={ink}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          <span
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '10px 20px',
-              borderRadius: '999px',
-              backgroundColor: isLightInk ? 'rgba(16, 185, 129, 0.2)' : 'rgba(10, 10, 10, 0.08)',
-              color: inkColor,
-              fontSize: '20px',
-              fontWeight: 600,
+              maxWidth: labelWidth - 38,
+              overflow: 'hidden',
+              whiteSpace: 'nowrap',
+              textOverflow: 'ellipsis',
             }}
           >
-            <div
-              style={{
-                width: '10px',
-                height: '10px',
-                borderRadius: '999px',
-                backgroundColor: event.isFull ? '#F59E0B' : '#10B981',
-                display: 'flex',
-              }}
-            />
-            <span>{spotsBadge}</span>
-          </div>
-        </div>
-
-        {/* Main display title */}
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '18px',
-            marginTop: '12px',
-            marginBottom: '12px',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              fontSize: event.title.length > 42 ? '58px' : '70px',
-              fontWeight: 700,
-              lineHeight: 1.06,
-              letterSpacing: poster?.fontStyle === 'mono' ? '0.01em' : '-0.03em',
-              fontFamily,
-              fontStyle: poster?.fontStyle === 'editorial' ? 'italic' : 'normal',
-              textTransform: poster?.fontStyle === 'mono' ? 'uppercase' : 'none',
-            }}
-          >
-            {truncate(event.title, 74)}
-          </div>
-
-          {groupsSummary && (
-            <div
-              style={{
-                display: 'flex',
-                fontSize: '24px',
-                color: mutedInk,
-                fontWeight: 500,
-              }}
-            >
-              {groupsSummary}
-            </div>
-          )}
-        </div>
-
-        {/* Footer metadata */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'space-between',
-            borderTop: `1.5px solid ${dividerColor}`,
-            paddingTop: '24px',
-            width: '100%',
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', fontSize: '26px', fontWeight: 700 }}>
-              {`${dateLabel} · ${timeLabel}`}
-            </div>
-            <div style={{ display: 'flex', fontSize: '22px', color: mutedInk }}>
-              {truncate(`${event.locationName} · Hosted by ${event.hostName}`, 62)}
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-            }}
-          >
-            <div
-              style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '999px',
-                backgroundColor: isLightInk ? '#FFFFFF' : '#0A0A0A',
-                color: isLightInk ? '#0A0A0A' : '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '20px',
-                fontWeight: 800,
-              }}
-            >
-              S.
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              <div style={{ display: 'flex', fontSize: '22px', fontWeight: 700 }}>
-                sweatbuddies
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  fontSize: '13px',
-                  letterSpacing: '0.14em',
-                  color: mutedInk,
-                  textTransform: 'uppercase',
-                }}
-              >
-                LIVE SESSIONS
-              </div>
-            </div>
-          </div>
+            {trimLabel(event.locationName, 64)}
+          </span>
         </div>
       </div>
-    ),
+    </div>,
     {
       width: 1200,
       height: 630,
       headers: {
-        'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+        'Cache-Control': cache,
       },
     },
   )
+
+  if (!photo) return card
+  // Compress the large, photographic PNG for mobile chat previews.
+  const { default: sharp } = await import('sharp')
+  const jpeg = await sharp(await card.arrayBuffer())
+    .jpeg({ quality: 88, mozjpeg: true })
+    .toBuffer()
+  return new Response(new Uint8Array(jpeg), {
+    headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': cache },
+  })
 }

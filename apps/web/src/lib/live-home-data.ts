@@ -1,7 +1,8 @@
 import { prisma } from '@/lib/prisma'
+import { computeGroupBucketStats, parseEventGroupBuckets } from '@/lib/hosted-events'
 import { getPublishedCommunities } from '@/lib/directory'
 import { getLiveScheduleRows } from '@/lib/session-store'
-import { getUpcomingSessions } from '@/lib/weekly-sessions'
+import { getUpcomingSessions, type ScheduleRow } from '@/lib/weekly-sessions'
 import { getAreaActivityPulse } from '@/lib/site-presence'
 import { communityOwnershipKey, getApprovedCommunityOwnershipKeys } from '@/lib/community-ownership'
 import {
@@ -12,7 +13,10 @@ import {
   type RawUpcomingHostedEvent,
 } from '@/lib/live-map'
 
-async function getUpcomingHostedEvents(now: Date): Promise<RawUpcomingHostedEvent[]> {
+export async function getUpcomingHostedEvents(
+  now: Date,
+  club?: { slug: string; approvedEmails: string[] },
+): Promise<RawUpcomingHostedEvent[]> {
   try {
     const windowStart = new Date(now.getTime() - 60 * 60 * 1000)
     const windowEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000)
@@ -21,10 +25,35 @@ async function getUpcomingHostedEvents(now: Date): Promise<RawUpcomingHostedEven
       where: {
         status: 'PUBLISHED',
         listedOnMap: true,
-        startsAt: { gte: windowStart, lte: windowEnd },
+        ...(club
+          ? {
+              communitySlug: club.slug,
+              host: { email: { in: club.approvedEmails, mode: 'insensitive' as const } },
+            }
+          : { startsAt: { lte: windowEnd } }),
+        OR: [{ endsAt: { gt: now } }, { endsAt: null, startsAt: { gt: windowStart } }],
       },
-      include: {
-        host: { select: { name: true, clubName: true, email: true } },
+      select: {
+        id: true,
+        status: true,
+        listedOnMap: true,
+        slug: true,
+        title: true,
+        category: true,
+        communitySlug: true,
+        startsAt: true,
+        endsAt: true,
+        locationName: true,
+        latitude: true,
+        longitude: true,
+        coverImage: true,
+        paceOrLevel: true,
+        sweatTags: true,
+        soloFriendly: true,
+        capacity: true,
+        priceCents: true,
+        groupBuckets: true,
+        host: { select: { name: true, clubName: true, email: true, handle: true } },
         rsvps: {
           where: {
             OR: [
@@ -33,42 +62,56 @@ async function getUpcomingHostedEvents(now: Date): Promise<RawUpcomingHostedEven
               { status: { in: ['PENDING_PAYMENT', 'OFFERED'] }, expiresAt: { gt: now } },
             ],
           },
-          select: { status: true },
+          select: { status: true, groupLabel: true, expiresAt: true },
         },
       },
       orderBy: { startsAt: 'asc' },
-      take: 60,
+      take: club ? 6 : 60,
     })
 
-    const ownershipKeys = await getApprovedCommunityOwnershipKeys(rows.map((row) => row.host.email))
+    const ownershipKeys = club
+      ? new Set(club.approvedEmails.map((email) => communityOwnershipKey(email, club.slug)))
+      : await getApprovedCommunityOwnershipKeys(rows.map((row) => row.host.email))
 
-    return rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      title: row.title,
-      category: row.category,
-      communitySlug:
-        row.communitySlug &&
-        ownershipKeys.has(communityOwnershipKey(row.host.email, row.communitySlug))
-          ? row.communitySlug
-          : null,
-      startsAt: row.startsAt,
-      endsAt: row.endsAt,
-      locationName: row.locationName,
-      latitude: row.latitude,
-      longitude: row.longitude,
-      coverImage: row.coverImage,
-      paceOrLevel: row.paceOrLevel,
-      sweatTags: row.sweatTags,
-      soloFriendly: row.soloFriendly,
-      capacity: row.capacity,
-      priceCents: row.priceCents,
-      hostName: row.host.clubName || row.host.name || 'Community Host',
-      confirmedCount: row.rsvps.filter((r) => r.status === 'CONFIRMED').length,
-      pendingCount: row.rsvps.filter((r) => r.status === 'PENDING_PAYMENT').length,
-      offeredCount: row.rsvps.filter((r) => r.status === 'OFFERED').length,
-      waitlistCount: row.rsvps.filter((r) => r.status === 'WAITLISTED').length,
-    }))
+    return rows.map((row) => {
+      const groups = computeGroupBucketStats(
+        parseEventGroupBuckets(row.groupBuckets),
+        row.rsvps,
+        now,
+      )
+      return {
+        id: row.id,
+        status: row.status,
+        listedOnMap: row.listedOnMap,
+        hostHandle: row.host.handle,
+        groupCount: groups.length,
+        allGroupsFull: groups.length > 0 && groups.every((group) => group.isFull),
+        slug: row.slug,
+        title: row.title,
+        category: row.category,
+        communitySlug:
+          row.communitySlug &&
+          ownershipKeys.has(communityOwnershipKey(row.host.email, row.communitySlug))
+            ? row.communitySlug
+            : null,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        locationName: row.locationName,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        coverImage: row.coverImage,
+        paceOrLevel: row.paceOrLevel,
+        sweatTags: row.sweatTags,
+        soloFriendly: row.soloFriendly,
+        capacity: row.capacity,
+        priceCents: row.priceCents,
+        hostName: row.host.clubName || row.host.name || 'Community Host',
+        confirmedCount: row.rsvps.filter((r) => r.status === 'CONFIRMED').length,
+        pendingCount: row.rsvps.filter((r) => r.status === 'PENDING_PAYMENT').length,
+        offeredCount: row.rsvps.filter((r) => r.status === 'OFFERED').length,
+        waitlistCount: row.rsvps.filter((r) => r.status === 'WAITLISTED').length,
+      }
+    })
   } catch (error) {
     console.error('[live-home-data] Failed to load upcoming hosted events:', error)
     return []
@@ -147,6 +190,26 @@ async function getLivePulsesAndBeacons(
   }
 }
 
+export function expandDirectorySchedule(scheduleRows: ScheduleRow[], now: Date) {
+  // Expand from yesterday to include long and overnight sessions. The schedule
+  // helper drops starts more than an hour before its anchor, so apply actual
+  // end times in buildLiveMapEvents and keep the date strip anchored to today.
+  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+  const schedule = getUpcomingSessions(scheduleRows, yesterday, 8)
+  const upcomingDays = schedule.slice(1)
+  // The shared schedule helper checks date cancellations on recurring rows only.
+  const cancellations = new Set(
+    scheduleRows
+      .filter((row) => row.kind === 'CANCELLATION' && row.targetId && row.eventDate)
+      .map((row) => row.targetId + '|' + row.eventDate),
+  )
+  const occurrences = schedule
+    .flatMap((day) => day.sessions)
+    .filter((occ) => occ.kind !== 'ONE_OFF' || !cancellations.has(occ.id + '|' + occ.date))
+
+  return { upcomingDays, occurrences }
+}
+
 export async function loadLiveDirectoryData() {
   const now = new Date()
   const [communities, scheduleRows, hostedEvents, initialActivityPulse] = await Promise.all([
@@ -156,8 +219,7 @@ export async function loadLiveDirectoryData() {
     getAreaActivityPulse(),
   ])
 
-  const upcomingDays = getUpcomingSessions(scheduleRows, now, 7)
-  const occurrences = upcomingDays.flatMap((day) => day.sessions)
+  const { upcomingDays, occurrences } = expandDirectorySchedule(scheduleRows, now)
 
   const candidateKeys = [
     ...occurrences.map((occ) => `${occ.id}-${occ.date}`),
@@ -167,6 +229,7 @@ export async function loadLiveDirectoryData() {
   const { pulsesByKey, beaconsByKey } = await getLivePulsesAndBeacons(candidateKeys, now)
 
   const liveEvents = buildLiveMapEvents({
+    now,
     occurrences,
     communities,
     hostedEvents,

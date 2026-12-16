@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   rsvp: vi.fn(),
   feedback: vi.fn(),
   cutoff: vi.fn(),
+  reconcile: vi.fn(),
+  position: vi.fn(),
 }))
 vi.mock('@/lib/prisma', () => ({
   prisma: { eventRsvp: { findUnique: mocks.rsvp }, eventFeedback: { findUnique: mocks.feedback } },
@@ -17,8 +19,8 @@ vi.mock('@/lib/hosted-events', () => ({
   getAppBaseUrl: () => 'https://example.com',
 }))
 vi.mock('@/lib/hosted-event-waitlist', () => ({
-  getWaitlistPosition: vi.fn(),
-  reconcileAndBackfillEvent: vi.fn(),
+  getWaitlistPosition: mocks.position,
+  reconcileAndBackfillEvent: mocks.reconcile,
 }))
 vi.mock('@/components/directory/SiteHeader', () => ({ SiteHeader: () => null }))
 vi.mock('@/components/directory/SiteFooter', () => ({ SiteFooter: () => null }))
@@ -45,6 +47,7 @@ beforeEach(() => {
     amountCents: 0,
     hostedEvent: {
       id: 'event-1',
+      status: 'PUBLISHED',
       slug: 'test-run',
       startsAt: new Date(),
       endsAt: null,
@@ -98,5 +101,95 @@ describe('ticket refund integration', () => {
     expect(output).toContain('"refundPending":true')
     expect(output).toContain('"refundStatus":"failed"')
     expect(output).toContain('"isPastCancelCutoff":false')
+  })
+})
+
+describe('ticket detail timing', () => {
+  it('keeps a long session active until the explicit end time', async () => {
+    const ticket = await mocks.rsvp()
+    mocks.rsvp.mockResolvedValue({
+      ...ticket,
+      checkedInAt: null,
+      hostedEvent: {
+        ...ticket.hostedEvent,
+        startsAt: new Date(Date.now() - 4 * 3600_000),
+        endsAt: new Date(Date.now() + 3600_000),
+      },
+    })
+    const output = serialize(await TicketPage(context))
+    expect(output).toContain('You’re in!')
+    expect(output).toContain('"passesHref":"/me"')
+    expect(output).toContain('"sessionEnded":false')
+    expect(output).toContain('https://example.com/e/test-run/ticket/SB-ROSTER')
+  })
+
+  it('retains the owner’s feedback and receipt when the default one-hour session ends', async () => {
+    mocks.account.mockResolvedValue({ email: 'GUEST@example.com' })
+    const ticket = await mocks.rsvp()
+    mocks.rsvp.mockResolvedValue({
+      ...ticket,
+      hostedEvent: { ...ticket.hostedEvent, startsAt: new Date(Date.now() - 3600_000) },
+    })
+    const output = serialize(await TicketPage(context))
+    expect(output).toContain('You attended')
+    expect(output).toContain('PRIVATE-ATTENDEE-NOTE')
+    expect(output).toContain('Ticket price')
+    expect(output).toContain('"sessionEnded":true')
+    expect(output).toContain('"passesHref":"/me?view=history"')
+    expect(output).toContain('"qrValue":""')
+    expect(output).not.toContain('Get directions')
+  })
+
+  it('does not backfill or look up a past waitlist when reading its history', async () => {
+    const ticket = await mocks.rsvp()
+    mocks.rsvp.mockResolvedValue({
+      ...ticket,
+      status: 'WAITLISTED',
+      checkedInAt: null,
+      hostedEvent: { ...ticket.hostedEvent, startsAt: new Date(Date.now() - 7200_000) },
+    })
+    const output = serialize(await TicketPage(context))
+    expect(output).toContain('Session ended')
+    expect(output).toContain('"passesHref":"/me?view=history"')
+    expect(mocks.reconcile).not.toHaveBeenCalled()
+    expect(mocks.position).not.toHaveBeenCalled()
+  })
+
+  it('returns an active waiting guest to the waitlist', async () => {
+    const ticket = await mocks.rsvp()
+    mocks.rsvp.mockResolvedValue({ ...ticket, status: 'WAITLISTED', checkedInAt: null })
+    mocks.position.mockResolvedValue(2)
+    const output = serialize(await TicketPage(context))
+    expect(output).toContain('"passesHref":"/me?view=waitlist"')
+    expect(output).toContain('"waitlistPosition":2')
+    expect(mocks.reconcile).toHaveBeenCalledOnce()
+  })
+
+  it('does not admit guests to an archived future session', async () => {
+    const ticket = await mocks.rsvp()
+    mocks.rsvp.mockResolvedValue({
+      ...ticket,
+      checkedInAt: null,
+      hostedEvent: { ...ticket.hostedEvent, status: 'ARCHIVED' },
+    })
+    const output = serialize(await TicketPage(context))
+    expect(output).toContain('Session unavailable')
+    expect(output).toContain('"qrValue":""')
+    expect(output).toContain('"passesHref":"/me?view=history"')
+    expect(output).not.toContain('Get directions')
+  })
+
+  it('closes a stale offer when reconciliation returns no valid deadline', async () => {
+    const ticket = await mocks.rsvp()
+    mocks.rsvp.mockResolvedValue({
+      ...ticket,
+      checkedInAt: null,
+      status: 'OFFERED',
+      expiresAt: null,
+    })
+    const output = serialize(await TicketPage(context))
+    expect(output).toContain('Your hold expired')
+    expect(output).toContain('"status":"EXPIRED"')
+    expect(output).toContain('"passesHref":"/me?view=history"')
   })
 })

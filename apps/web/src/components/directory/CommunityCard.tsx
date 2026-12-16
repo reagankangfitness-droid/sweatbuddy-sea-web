@@ -2,14 +2,13 @@
 
 import Link from 'next/link'
 import { Bookmark, Clock, MapPin } from 'lucide-react'
-import { toast } from 'sonner'
 import type { DirectoryCommunity } from '@/lib/directory'
 import {
   formatPriceBadge,
   getCategoryLabel,
   getRegionLabel,
 } from '@/lib/directory-constants'
-import { useSavedCommunities } from '@/lib/saved-communities'
+import { useClubBookmarks } from './club-bookmarks'
 import { CommunityCover } from '@/components/directory/CommunityCover'
 
 interface CommunityCardProps {
@@ -25,14 +24,13 @@ export function CommunityCard({
   onMouseEnter,
   onMouseLeave,
 }: CommunityCardProps) {
-  const { isSaved, toggleSaved } = useSavedCommunities()
+  const { isSaved, toggleClub } = useClubBookmarks()
   const saved = isSaved(community.slug)
 
   function handleBookmark(event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault()
     event.stopPropagation()
-    const nextSaved = toggleSaved(community.slug)
-    toast(nextSaved ? `Saved ${community.name}` : `Removed ${community.name}`)
+    toggleClub(community.slug, community.name)
   }
 
   return (
@@ -44,7 +42,7 @@ export function CommunityCard({
       }`}
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#F6F6F5]">
-        <Link href={`/communities/${community.slug}`} className="block h-full w-full">
+        <Link href={`/communities/${community.slug}`} className="relative block h-full w-full">
           <CommunityCover
             src={community.coverImage}
             name={community.name}

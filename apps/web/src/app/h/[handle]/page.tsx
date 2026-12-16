@@ -1,335 +1,206 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Calendar,
-  MapPin,
-  Sparkles,
-} from 'lucide-react'
-import { prisma } from '@/lib/prisma'
-import { getCategoryLabel } from '@/lib/directory-constants'
-import { computeCapacityStats, formatSgEventDateTime, formatSgd } from '@/lib/hosted-events'
+import { ArrowDown, MapPin, ThumbsUp } from 'lucide-react'
+import { getPublicHostProfile } from '@/lib/public-host-profile'
 import { getHostTrustSummary } from '@/lib/host-trust'
-import { SiteHeader } from '@/components/directory/SiteHeader'
-import { SiteFooter } from '@/components/directory/SiteFooter'
-import { EventCoverVisual } from '@/components/events/EventCoverVisual'
-import { CopyHostCalendarButton } from '@/components/account/CopyHostCalendarButton'
-import {
-  HostSocialLinks,
-  HostTrustMetricsBar,
-  VerifiedHostBadge,
-} from '@/components/trust/VerifiedHostBadge'
+import { getAppBaseUrl } from '@/lib/hosted-events'
+import { GuestHeader } from '@/components/events/GuestHeader'
+import { ProfileGallery } from '@/components/host/ProfileGallery'
+import { ProfileSessions } from '@/components/host/ProfileSessions'
+import { HostSocialLinks, VerifiedHostBadge } from '@/components/trust/VerifiedHostBadge'
 import { SafetyReportButton } from '@/components/trust/SafetyReportButton'
 import { JsonLd } from '@/components/seo/JsonLd'
 
 export const dynamic = 'force-dynamic'
 
-interface PageProps {
+interface Props {
   params: Promise<{ handle: string }>
+  searchParams: Promise<{ view?: string }>
 }
 
-async function getHostByHandle(handle: string) {
-  const normalized = handle.trim().toLowerCase()
-  if (!normalized) return null
-
-  return prisma.host.findUnique({
-    where: { handle: normalized },
-    include: {
-      events: {
-        where: { status: 'PUBLISHED' },
-        orderBy: { startsAt: 'asc' },
-        include: {
-          rsvps: {
-            select: { status: true, expiresAt: true },
-          },
-        },
-      },
-    },
-  })
-}
-
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { handle } = await params
-  const host = await getHostByHandle(handle)
-  if (!host) return { title: 'Host not found' }
-  const displayName = host.clubName || host.name || `@${host.handle}`
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const host = await getPublicHostProfile((await params).handle)
+  if (!host) return { title: 'Host not found', robots: { index: false } }
+  const title = host.displayName
+  const description = host.bio || `See upcoming fitness sessions with ${title} on SweatBuddies.`
+  const url = `/h/${host.handle}`
+  const lead = host.photos[0]
+  const images = lead ? [{ url: lead.src, alt: lead.title }] : undefined
   return {
-    title: displayName,
-    description:
-      host.bio ||
-      `Upcoming fitness sessions hosted by ${displayName}. 1-tap RSVP, liability waivers, and QR passes on SweatBuddies.`,
-    alternates: {
-      canonical: `/h/${host.handle}`,
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, type: 'website', images },
+    twitter: {
+      title,
+      description,
+      card: lead ? 'summary_large_image' : 'summary',
+      images: lead ? [lead.src] : undefined,
     },
   }
 }
 
-export default async function PublicHostCalendarPage({ params }: PageProps) {
-  const { handle } = await params
-  const host = await getHostByHandle(handle)
-
-  if (!host || !host.handle) {
-    notFound()
-  }
-
-  const now = new Date()
-  const cutoff = new Date(now.getTime() - 2 * 60 * 60 * 1000)
-  const upcomingEvents = host.events.filter((e) => e.startsAt >= cutoff)
-  const pastEvents = host.events.filter((e) => e.startsAt < cutoff).reverse()
-
-  const displayName = host.clubName || host.name || `@${host.handle}`
-  const initials = displayName.trim().slice(0, 2).toUpperCase() || 'SB'
-  const hostTrust = await getHostTrustSummary(host.id).catch(() => null)
-
-  const hostJsonLd: Record<string, unknown> = {
+export default async function PublicHostPage({ params, searchParams }: Props) {
+  const [{ handle }, query] = await Promise.all([params, searchParams])
+  const host = await getPublicHostProfile(handle)
+  if (!host) notFound()
+  const trust = await getHostTrustSummary(host.id, { publicOnly: true }).catch(() => null)
+  const path = `/h/${host.handle}`
+  const sameAs = [
+    host.instagram ? `https://www.instagram.com/${host.instagram}/` : null,
+    host.stravaUrl,
+  ].filter(Boolean)
+  const feedback =
+    trust && trust.feedbackCount > 0 && trust.wouldJoinAgainPct !== null ? trust : null
+  const responseLabel = feedback?.feedbackCount === 1 ? 'response' : 'responses'
+  const byline = host.organizer
+    ? `Hosted by ${host.organizer}`
+    : host.displayName !== `@${host.handle}`
+      ? `@${host.handle}`
+      : null
+  const profileJson = {
     '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: displayName,
-    url: `https://www.sweatbuddies.co/h/${host.handle}`,
+    '@type': host.isClub ? 'Organization' : 'Person',
+    name: host.displayName,
+    url: getAppBaseUrl() + path,
     ...(host.bio ? { description: host.bio } : {}),
-    ...(host.instagram || host.stravaUrl
-      ? {
-          sameAs: [
-            ...(host.instagram
-              ? [`https://www.instagram.com/${host.instagram.replace(/^@/, '')}/`]
-              : []),
-            ...(host.stravaUrl ? [host.stravaUrl] : []),
-          ],
-        }
-      : {}),
+    ...(sameAs.length ? { sameAs } : {}),
+    ...(host.photos.length ? { image: new URL(host.photos[0].src, getAppBaseUrl()).href } : {}),
   }
-
   return (
-    <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
-      <JsonLd data={hostJsonLd} />
-      <SiteHeader />
-
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pb-24 pt-7 sm:px-6 lg:px-8 lg:pt-12">
-        <div className="mb-7 flex items-center justify-between gap-4">
-          <Link
-            href="/map"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Live map
-          </Link>
-          <CopyHostCalendarButton handle={host.handle} />
-        </div>
-
-        {/* Luma-Style Public Host Header */}
-        <div className="rounded-3xl border border-black/10 bg-[#F6F6F5]/65 p-6 sm:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex items-start gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#0A0A0A] text-xl font-bold tracking-tight text-white">
-                {initials}
-              </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-mono text-[11px] font-semibold text-[#737373]">
-                    /h/{host.handle}
-                  </p>
-                  <VerifiedHostBadge trust={hostTrust} size="md" />
-                </div>
-                <h1 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[#0A0A0A] sm:text-3xl">
-                  {displayName}
-                </h1>
-                {host.name && host.clubName && host.name !== host.clubName && (
-                  <p className="mt-0.5 text-xs text-[#525252]">Hosted by {host.name}</p>
-                )}
-              </div>
+    <div className="min-h-screen bg-[#FAF9F6] text-[#10110F]">
+      <JsonLd data={profileJson} />
+      <GuestHeader
+        backHref="/map"
+        backLabel="Explore"
+        shareProfile={{ handle: host.handle, title: host.displayName }}
+      />
+      <main className="mx-auto w-full max-w-[640px] pb-12 [overflow-wrap:anywhere] sm:px-6 sm:pt-7 lg:max-w-[1200px] lg:px-10 lg:pt-8">
+        <ProfileGallery photos={host.photos}>
+          {trust?.isVerified && (
+            <div className="mb-2">
+              <VerifiedHostBadge trust={trust} size="md" />
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
+          )}
+          <h1 className="max-w-4xl text-balance text-[clamp(34px,10vw,54px)] font-semibold leading-[1.02] tracking-[-0.055em] lg:text-[clamp(54px,5vw,72px)]">
+            {host.displayName}
+          </h1>
+          {(host.homeArea || byline) && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-medium leading-snug tracking-[-0.01em] text-white/95 lg:mt-3 lg:gap-x-3 lg:text-[17px]">
               {host.homeArea && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs font-medium text-[#404040]">
-                  <MapPin className="h-3.5 w-3.5 text-[#737373]" />
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="size-4 shrink-0 text-[#F4EB7A] lg:size-[18px]" aria-hidden />
                   {host.homeArea}
                 </span>
               )}
+              {byline && host.homeArea && <span aria-hidden>·</span>}
+              {byline && <span>{byline}</span>}
+            </div>
+          )}
+        </ProfileGallery>
+        <div className="mx-[5%] mt-5 grid min-w-0 gap-x-12 gap-y-4 sm:mx-0 sm:mt-7 lg:mt-9 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] xl:gap-x-16 xl:grid-cols-[minmax(0,1fr)_336px]">
+          <section
+            aria-label="About the host"
+            className={`min-w-0 lg:col-start-2 lg:row-start-1 lg:pt-3 ${!host.bio && !feedback && !host.instagram && !host.stravaUrl ? 'max-lg:hidden' : ''}`}
+          >
+            {(host.bio || host.instagram || host.stravaUrl) && (
+              <h2 className="mb-3 hidden text-[20px] font-semibold tracking-[-0.035em] lg:block">
+                About
+              </h2>
+            )}
+            {host.bio && (
+              <p className="whitespace-pre-line text-[16px] leading-[1.48] tracking-[-0.012em] text-[#353630]">
+                {host.bio}
+              </p>
+            )}
+            {feedback && (
+              <a
+                href="#guest-feedback"
+                className="mt-1 inline-flex min-h-11 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-semibold tracking-[-0.01em] hover:underline lg:hidden"
+              >
+                <ThumbsUp className="mr-0.5 size-4" aria-hidden />
+                {feedback.wouldJoinAgainPct}% would join again{' '}
+                <span className="font-normal text-[#60615B]">
+                  ({feedback.feedbackCount} {responseLabel})
+                </span>
+                <ArrowDown className="size-3.5" aria-hidden />
+              </a>
+            )}
+            <div
+              className={`flex flex-wrap items-center gap-2 text-sm text-[#5B5D55] [&_a]:min-h-10 [&_a]:max-w-full ${host.bio ? 'lg:mt-3' : ''}`}
+            >
+              {host.organizer && <span className="hidden lg:block">@{host.handle}</span>}
               <HostSocialLinks instagram={host.instagram} stravaUrl={host.stravaUrl} />
             </div>
+          </section>
+          <div className="min-w-0 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+            <ProfileSessions
+              path={path}
+              upcoming={host.upcoming}
+              past={host.past}
+              showPast={query.view === 'past'}
+            />
           </div>
-
-          {host.bio && (
-            <p className="mt-5 max-w-2xl text-sm leading-relaxed text-[#262626]">{host.bio}</p>
-          )}
-
-          <HostTrustMetricsBar trust={hostTrust} />
-
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-4">
-            <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#525252]">
-              <span>
-                <strong className="text-[#0A0A0A]">{upcomingEvents.length}</strong> upcoming
-              </span>
-              <span>·</span>
-              <span>
-                <strong className="text-[#0A0A0A]">{host.events.length}</strong> sessions hosted on
-                SweatBuddies
-              </span>
+          <div className="min-w-0 lg:col-start-2 lg:row-start-2">
+            {feedback && (
+              <section
+                id="guest-feedback"
+                aria-labelledby="feedback-heading"
+                className="scroll-mt-6 border-t border-black/15 pt-5 lg:mt-1"
+              >
+                <h2 id="feedback-heading" className="text-xl font-semibold tracking-[-0.035em]">
+                  Guest feedback
+                </h2>
+                <div className="mt-4 flex items-center gap-3.5">
+                  <p className="shrink-0 whitespace-nowrap text-[40px] max-[355px]:text-[34px] font-semibold leading-none tracking-[-0.055em]">
+                    {feedback.wouldJoinAgainPct}%
+                  </p>
+                  <p className="text-[15px] font-medium leading-snug tracking-tight">
+                    would join again
+                    <span className="block text-[13px] font-normal text-[#62635D]">
+                      {feedback.feedbackCount} {responseLabel} from checked-in guests
+                    </span>
+                  </p>
+                </div>
+                {feedback.topVibeTags.length > 0 && (
+                  <ul className="mt-5 space-y-3.5">
+                    {feedback.topVibeTags.map((tag) => (
+                      <li
+                        key={tag.slug}
+                        className="flex items-center justify-between gap-3 text-[14px]"
+                      >
+                        <span className="min-w-0 flex-1">{tag.label}</span>
+                        <span
+                          className="h-[5px] w-[34%] overflow-hidden rounded-full bg-black/10"
+                          aria-hidden
+                        >
+                          <span
+                            className="block h-full rounded-full bg-[#494F39]"
+                            style={{
+                              width:
+                                Math.min(100, (100 * tag.count) / feedback.feedbackCount) + '%',
+                            }}
+                          />
+                        </span>
+                        <span className="w-6 text-right text-[13px] font-medium tabular-nums">
+                          {tag.count}
+                          <span className="sr-only"> responses</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+            <div
+              className={`flex flex-wrap items-center justify-between gap-x-3 border-t border-black/10 pt-3 text-[13px] text-[#66675F] [&_button]:min-h-11 ${feedback ? 'mt-6' : ''}`}
+            >
+              {host.organizer && <span className="lg:hidden">@{host.handle}</span>}
+              <SafetyReportButton hostId={host.id} targetLabel={host.displayName} />
             </div>
-            <SafetyReportButton hostId={host.id} targetLabel={displayName} />
           </div>
         </div>
-
-        {/* Upcoming Sessions */}
-        <section className="mt-10">
-          <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
-            Upcoming sessions ({upcomingEvents.length})
-          </h2>
-
-          {upcomingEvents.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-black/15 bg-[#F6F6F5]/50 px-6 py-12 text-center">
-              <p className="text-sm font-semibold text-[#0A0A0A]">
-                No upcoming sessions posted yet
-              </p>
-              <p className="mt-1 text-xs text-[#525252]">
-                Check back soon or browse what&apos;s happening live today.
-              </p>
-              <Link
-                href="/"
-                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-white hover:bg-[#262626]"
-              >
-                Explore Live Map
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-4">
-              {upcomingEvents.map((event) => {
-                const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
-                const confirmedCount = event.rsvps.filter((r) => r.status === 'CONFIRMED').length
-                const pendingCount = event.rsvps.filter(
-                  (r) =>
-                    (r.status === 'PENDING_PAYMENT' || r.status === 'OFFERED') &&
-                    r.expiresAt &&
-                    r.expiresAt > now,
-                ).length
-                const { spotsLeft, isFull } = computeCapacityStats(
-                  event.capacity,
-                  confirmedCount + pendingCount,
-                )
-
-                return (
-                  <Link
-                    key={event.id}
-                    href={`/e/${event.slug}`}
-                    className="group flex flex-col gap-4 rounded-2xl border border-black/10 bg-white p-4 transition-all hover:border-[#0A0A0A] sm:flex-row sm:items-center sm:justify-between sm:p-5"
-                  >
-                    <div className="flex min-w-0 items-start gap-4">
-                      <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-[#F6F6F5]">
-                        <EventCoverVisual
-                          coverImage={event.coverImage}
-                          title={event.title}
-                          category={event.category}
-                          size="thumb"
-                          className="transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded-full bg-[#0A0A0A] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-white">
-                            {getCategoryLabel(event.category)}
-                          </span>
-                          <span className="rounded-full bg-[#F6F6F5] px-2.5 py-0.5 text-xs font-semibold text-[#0A0A0A]">
-                            {formatSgd(event.priceCents)}
-                          </span>
-                          {event.soloFriendly && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F5] px-2 py-0.5 text-[10px] font-semibold text-[#404040]">
-                              <Sparkles className="h-2.5 w-2.5" />
-                              Solo-friendly
-                            </span>
-                          )}
-                        </div>
-
-                        <h3 className="mt-2 text-lg font-semibold tracking-[-0.02em] text-[#0A0A0A] group-hover:underline group-hover:underline-offset-4">
-                          {event.title}
-                        </h3>
-
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#525252]">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Calendar className="h-3.5 w-3.5 text-[#737373]" />
-                            {dateLabel} · {timeLabel}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-[#737373]" />
-                            {event.locationName}
-                          </span>
-                        </div>
-
-                        {(event.paceOrLevel || event.sweatTags.length > 0) && (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {event.paceOrLevel && (
-                              <span className="rounded-full border border-black/10 px-2 py-0.5 text-[11px] font-medium text-[#404040]">
-                                ⚡ {event.paceOrLevel}
-                              </span>
-                            )}
-                            {event.sweatTags.slice(0, 3).map((tag) => (
-                              <span
-                                key={tag}
-                                className="rounded-full border border-black/10 px-2 py-0.5 text-[11px] text-[#525252]"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:flex-col sm:items-end">
-                      <span className="font-mono text-xs text-[#525252]">
-                        {isFull
-                          ? 'Waitlist open'
-                          : spotsLeft !== null
-                            ? `${spotsLeft} spots left`
-                            : `${confirmedCount} going`}
-                      </span>
-                      <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 text-xs font-semibold text-white transition-colors group-hover:bg-[#262626]">
-                        {isFull ? 'Join waitlist' : 'RSVP'}
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Past Sessions Archive */}
-        {pastEvents.length > 0 && (
-          <section className="mt-12 border-t border-black/10 pt-8">
-            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
-              Past sessions ({pastEvents.length})
-            </h2>
-            <div className="mt-3 divide-y divide-black/10 rounded-2xl border border-black/10 bg-white">
-              {pastEvents.slice(0, 12).map((event) => {
-                const { dateLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
-                return (
-                  <Link
-                    key={event.id}
-                    href={`/e/${event.slug}`}
-                    className="flex items-center justify-between gap-4 px-4 py-3 text-sm transition-colors hover:bg-[#F6F6F5]/60"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-[#0A0A0A]">{event.title}</p>
-                      <p className="text-xs text-[#737373]">
-                        {dateLabel} · {event.locationName}
-                      </p>
-                    </div>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-[#737373]" />
-                  </Link>
-                )
-              })}
-            </div>
-          </section>
-        )}
       </main>
-
-      <SiteFooter />
     </div>
   )
 }

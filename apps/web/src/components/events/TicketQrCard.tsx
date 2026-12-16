@@ -4,14 +4,27 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { QRCodeSVG } from 'qrcode.react'
-import { CalendarPlus, CheckCircle2, Clock, Loader2, Lock, Sparkles, XCircle } from 'lucide-react'
+import {
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  History,
+  Loader2,
+  Lock,
+  ScanLine,
+  XCircle,
+} from 'lucide-react'
 import { toast } from 'sonner'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 import { formatSgd } from '@/lib/hosted-events'
 
 interface TicketQrCardProps {
   slug: string
   ticketCode: string
   status: string
+  sessionCancelled?: boolean
+  sessionEnded?: boolean
+  timing?: { startsAt: Date | string; endsAt: Date | string | null }
   attendeeName: string
   groupLabel?: string | null
   qrValue: string
@@ -34,10 +47,46 @@ function formatRemaining(expiresAtIso: string | null, nowMs: number): string | n
   return `${mins}:${String(secs).padStart(2, '0')}`
 }
 
+function bookingHistory(status: string, checkedInAt: string | null) {
+  switch (status) {
+    case 'CONFIRMED': {
+      if (!checkedInAt)
+        return { label: 'Past booking', message: 'No check-in was recorded for this session.' }
+      const checkIn = new Date(checkedInAt).toLocaleTimeString('en-SG', {
+        timeZone: 'Asia/Singapore',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      })
+      return { label: 'Checked in', message: `You checked in at ${checkIn} SGT.` }
+    }
+    case 'WAITLISTED':
+      return {
+        label: 'Waitlist closed',
+        message: 'The session ended before a spot opened for you.',
+      }
+    case 'PENDING_PAYMENT':
+      return {
+        label: 'Payment unconfirmed',
+        message: 'If you paid but didn’t receive confirmation, contact the host with your receipt.',
+      }
+    case 'CANCELLED':
+      return { label: 'Spot released', message: 'Your booking was cancelled.' }
+    default:
+      return {
+        label: 'Hold expired',
+        message: 'Your reservation expired without a confirmed spot.',
+      }
+  }
+}
+
 export function TicketQrCard({
   slug,
   ticketCode,
   status,
+  sessionCancelled = false,
+  sessionEnded = false,
+  timing,
   attendeeName,
   groupLabel = null,
   qrValue,
@@ -53,41 +102,63 @@ export function TicketQrCard({
 }: TicketQrCardProps) {
   const router = useRouter()
   const [polls, setPolls] = useState(0)
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  const [nowMs, setNowMs] = useState<number | null>(null)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [claiming, setClaiming] = useState(false)
 
+  const [endedWhileOpen, setEndedWhileOpen] = useState(false)
+  const ended = sessionEnded || endedWhileOpen
+  const inactive = sessionCancelled || ended
+
+  // A pass left open overnight should turn into a receipt, even before a refresh completes.
+  useEffect(() => {
+    if (inactive || !timing) return
+    function checkEnd() {
+      if (!timing || !hasHostedEventEnded(timing)) return
+      setEndedWhileOpen(true)
+      router.refresh()
+    }
+    checkEnd()
+    const timer = window.setInterval(checkEnd, 30_000)
+    document.addEventListener('visibilitychange', checkEnd)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', checkEnd)
+    }
+  }, [timing, inactive, router])
+
   // If user just returned from Stripe/PayNow and webhook is still settling, poll gently
   useEffect(() => {
-    if (status !== 'PENDING_PAYMENT' || polls >= 10) return
+    if (inactive || status !== 'PENDING_PAYMENT' || polls >= 10) return
     const timer = window.setTimeout(() => {
       setPolls((n) => n + 1)
       router.refresh()
     }, 3000)
     return () => window.clearTimeout(timer)
-  }, [status, polls, router])
+  }, [inactive, status, polls, router])
 
   // Live 1-second countdown while OFFERED
   useEffect(() => {
-    if (status !== 'OFFERED' || !expiresAt) return
+    if (inactive || status !== 'OFFERED' || !expiresAt) return
     const interval = window.setInterval(() => {
       const current = Date.now()
       setNowMs(current)
       if (current >= new Date(expiresAt).getTime()) {
+        window.clearInterval(interval)
         router.refresh()
       }
     }, 1000)
     return () => window.clearInterval(interval)
-  }, [status, expiresAt, router])
+  }, [inactive, status, expiresAt, router])
 
-  const isConfirmed = status === 'CONFIRMED'
-  const isPending = status === 'PENDING_PAYMENT'
-  const isWaitlisted = status === 'WAITLISTED'
-  const isOffered = status === 'OFFERED'
+  const isConfirmed = !inactive && status === 'CONFIRMED'
+  const isPending = !inactive && status === 'PENDING_PAYMENT'
+  const isWaitlisted = !inactive && status === 'WAITLISTED'
+  const isOffered = !inactive && status === 'OFFERED'
   const refundNeedsAttention =
     refundPending && (refundStatus === 'failed' || refundStatus === 'canceled')
-  const remainingLabel = isOffered ? formatRemaining(expiresAt, nowMs) : null
+  const remainingLabel = isOffered && nowMs !== null ? formatRemaining(expiresAt, nowMs) : null
 
   async function handleReleaseSpot() {
     setCancelling(true)
@@ -156,255 +227,282 @@ export function TicketQrCard({
       setClaiming(false)
     }
   }
+  const inProgress = claiming || cancelling
+  const primary =
+    'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-5 py-3 text-[15px] font-semibold tracking-[-0.015em] text-[#0A0A0A] transition-colors hover:bg-[#EDE264] disabled:opacity-60'
+  const quiet =
+    'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full px-2 text-sm font-medium text-[#585953] underline-offset-4 hover:text-black hover:underline disabled:opacity-60'
+  const history =
+    status === 'UNAVAILABLE'
+      ? {
+          label: 'Session unavailable',
+          message: 'Contact the host if you have questions about this booking.',
+        }
+      : ended && !sessionCancelled
+        ? bookingHistory(status, checkedInAt)
+        : null
+  const statusTitle =
+    history?.label ??
+    (isConfirmed
+      ? checkedInAt
+        ? 'Checked in'
+        : promotedFromWaitlist
+          ? 'Confirmed from waitlist'
+          : 'Entry pass'
+      : isOffered
+        ? 'Spot on hold'
+        : isWaitlisted
+          ? 'Waitlist'
+          : isPending
+            ? 'Payment pending'
+            : sessionCancelled
+              ? 'Session cancelled'
+              : status === 'EXPIRED'
+                ? 'Hold expired'
+                : 'Spot released')
+  const Icon = history
+    ? status === 'CONFIRMED' && checkedInAt
+      ? CheckCircle2
+      : History
+    : isConfirmed
+      ? checkedInAt
+        ? CheckCircle2
+        : ScanLine
+      : isOffered || isWaitlisted
+        ? Clock
+        : isPending
+          ? Loader2
+          : XCircle
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-black/15 bg-white shadow-[0_12px_40px_rgba(10,10,10,0.08)]">
-      <div className="flex items-center justify-between border-b border-black/10 bg-[#0A0A0A] px-6 py-4 text-white">
-        <div className="flex items-center gap-2 text-xs font-semibold">
-          {isConfirmed ? (
-            <>
-              <CheckCircle2 className="h-4 w-4" />
-              <span>
-                {checkedInAt
-                  ? 'Checked in'
-                  : promotedFromWaitlist
-                    ? 'Confirmed from waitlist'
-                    : 'Spot confirmed'}
-                {groupLabel ? ` · ${groupLabel}` : ''}
-              </span>
-            </>
-          ) : isOffered ? (
-            <>
-              <Sparkles className="h-4 w-4" />
-              <span>Spot held for you{remainingLabel ? ` · ${remainingLabel} left` : ''}</span>
-            </>
-          ) : isWaitlisted ? (
-            <>
-              <Clock className="h-4 w-4" />
-              <span>Waitlist {waitlistPosition ? `#${waitlistPosition}` : 'active'}</span>
-            </>
-          ) : isPending ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Confirming payment...</span>
-            </>
-          ) : (
-            <>
-              <XCircle className="h-4 w-4" />
-              <span>{status === 'EXPIRED' ? 'Hold expired' : 'Spot released'}</span>
-            </>
-          )}
+    <section
+      aria-label="Your reservation"
+      className="min-w-0 overflow-hidden rounded-[24px] border border-black/10 bg-white shadow-[0_6px_26px_#18191a09] [overflow-wrap:anywhere]"
+    >
+      <header className="flex items-center justify-between gap-4 bg-[#0A0A0A] px-5 py-[15px] text-white sm:px-6">
+        <div className="flex min-w-0 items-center gap-2 text-[14px] font-medium">
+          <Icon
+            className={`size-[18px] shrink-0 text-[#F4EB7A] ${isPending ? 'motion-safe:animate-spin' : ''}`}
+            aria-hidden
+          />
+          {statusTitle}
         </div>
-        <span className="font-mono text-xs font-bold tracking-wider">{ticketCode}</span>
-      </div>
+        <span className="shrink-0 font-mono text-[13px] font-medium tracking-wider">
+          {ticketCode}
+        </span>
+      </header>
 
-      <div className="flex flex-col items-center px-6 py-8 text-center">
+      <div className="px-5 pb-3 pt-5 text-center sm:px-6 sm:pt-6">
         {isConfirmed ? (
           <>
-            <div className="rounded-2xl border border-black/10 bg-white p-4 shadow-sm">
-              <QRCodeSVG value={qrValue} size={196} level="M" bgColor="#FFFFFF" fgColor="#0A0A0A" />
+            <p className="text-[17px] font-semibold leading-snug tracking-tight">{attendeeName}</p>
+            {groupLabel && <p className="mt-1 text-sm text-[#585953]">{groupLabel}</p>}
+            <div className="mx-auto flex w-fit max-w-full justify-center p-4 sm:p-5">
+              <QRCodeSVG
+                role="img"
+                aria-label={`Check-in QR code for ${attendeeName}`}
+                value={qrValue}
+                size={200}
+                className="h-auto w-[170px] max-w-full sm:w-[200px]"
+                level="M"
+                bgColor="#FFFFFF"
+                fgColor="#0A0A0A"
+              />
             </div>
-            <p className="mt-4 font-mono text-sm font-bold tracking-widest text-[#0A0A0A]">
-              {ticketCode}
+            <p className="text-[13px] leading-relaxed text-[#585953] sm:text-sm">
+              {checkedInAt
+                ? 'Your host has checked you in.'
+                : 'Show your host this code at check-in.'}
             </p>
-            <p className="mt-1 text-sm text-[#525252]">
-              Show this QR code to the host at check-in ({attendeeName})
-            </p>
+            <div
+              aria-hidden
+              className="relative -mx-5 my-4 border-t border-dashed border-black/20 before:absolute before:-left-2 before:-top-2 before:size-4 before:rounded-full before:border before:border-black/10 before:bg-[#FAF9F6] after:absolute after:-right-2 after:-top-2 after:size-4 after:rounded-full after:border after:border-black/10 after:bg-[#FAF9F6] sm:-mx-6 sm:my-5"
+            />
+            <a
+              href={`/api/events/${encodeURIComponent(slug)}/ics`}
+              download={`${slug}.ics`}
+              className={primary}
+            >
+              <CalendarPlus className="size-[18px]" aria-hidden /> Add to calendar
+            </a>
           </>
         ) : isOffered ? (
-          <div className="w-full py-2">
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full bg-[#F6F6F5] px-4 py-1.5 font-mono text-xs font-semibold text-[#0A0A0A]">
-              <Clock className="h-3.5 w-3.5" />
-              {remainingLabel ? `Expires in ${remainingLabel}` : '15-minute exclusive hold'}
-            </div>
-            <h2 className="mt-4 text-xl font-semibold tracking-tight text-[#0A0A0A]">
-              A spot just opened for you!
-            </h2>
-            <p className="mx-auto mt-2 max-w-xs text-sm text-[#525252]">
-              Complete payment via Card or PayNow before the timer ends, or the spot passes
-              automatically to the next person in line.
+          <>
+            <p className="font-mono text-[34px] font-semibold leading-none tracking-tight tabular-nums">
+              {remainingLabel ?? 'Spot held'}
             </p>
-
-            <button
-              type="button"
-              onClick={handleClaimOffer}
-              disabled={claiming}
-              className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-85 disabled:opacity-50"
-            >
-              <Lock className="h-4 w-4" />
-              {claiming
-                ? 'Opening Stripe Checkout...'
-                : `Claim & Pay ${formatSgd(priceCents)} · Card or PayNow`}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleReleaseSpot}
-              disabled={cancelling}
-              className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-full border border-black/15 px-4 text-xs font-semibold text-[#525252] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-50"
-            >
-              {cancelling ? 'Passing spot...' : "Can't make it — pass to next person"}
-            </button>
-          </div>
-        ) : isWaitlisted ? (
-          <div className="w-full py-3">
-            <p className="font-mono text-4xl font-bold tracking-tight text-[#0A0A0A]">
-              #{waitlistPosition ?? '—'}
-            </p>
-            <p className="mt-2 text-base font-semibold text-[#0A0A0A]">
-              You&apos;re on the auto-waitlist
-            </p>
-            <p className="mx-auto mt-1.5 max-w-xs text-sm text-[#525252]">
+            <p className="mt-3 text-sm leading-relaxed text-[#585953]">
               {priceCents > 0
-                ? "If a spot opens, we'll email you a private 15-minute link to claim and pay."
-                : "If anyone releases their spot, we'll confirm you automatically and email your QR ticket."}
-            </p>
-            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-              <button
-                type="button"
-                onClick={() => router.refresh()}
-                className="inline-flex h-10 items-center justify-center rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:bg-[#262626]"
-              >
-                Refresh status
-              </button>
-              <button
-                type="button"
-                onClick={handleReleaseSpot}
-                disabled={cancelling}
-                className="inline-flex h-10 items-center justify-center rounded-full border border-black/15 px-5 text-xs font-semibold text-[#525252] hover:border-[#0A0A0A] hover:text-[#0A0A0A] disabled:opacity-50"
-              >
-                {cancelling ? 'Leaving...' : 'Leave waitlist'}
-              </button>
-            </div>
-          </div>
-        ) : isPending ? (
-          <div className="py-6">
-            <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#0A0A0A]" />
-            <p className="mt-4 text-base font-semibold text-[#0A0A0A]">
-              Waiting for payment confirmation
-            </p>
-            <p className="mt-1.5 max-w-xs text-sm text-[#525252]">
-              PayNow and card confirmations usually finish within a few seconds. This page updates
-              automatically.
+                ? 'Pay by card or PayNow before your hold ends to confirm your spot.'
+                : 'Claim the spot before your hold ends.'}{' '}
+              After that, it goes to the next guest.
             </p>
             <button
               type="button"
               onClick={handleClaimOffer}
-              disabled={claiming}
-              className="mt-5 inline-flex h-11 items-center justify-center rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white disabled:opacity-50"
+              disabled={inProgress || remainingLabel === '0:00'}
+              className={`mt-6 ${primary}`}
             >
-              {claiming ? 'Opening checkout...' : 'Continue payment'}
+              {priceCents > 0 && <Lock className="size-4" aria-hidden />}
+              {claiming
+                ? 'Claiming…'
+                : priceCents > 0
+                  ? `Claim and pay ${formatSgd(priceCents)}`
+                  : 'Claim my spot'}
             </button>
-            <button
-              type="button"
-              onClick={() => router.refresh()}
-              className="mt-5 rounded-full border border-black/15 px-4 py-2 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
-            >
+          </>
+        ) : isWaitlisted ? (
+          <>
+            {waitlistPosition !== null && (
+              <p className="text-[16px] font-medium">
+                Your position{' '}
+                <span className="mt-1 block text-5xl font-semibold tracking-[-0.055em]">
+                  #{waitlistPosition}
+                </span>
+              </p>
+            )}
+            <p className="mx-auto mt-3 text-sm leading-relaxed text-[#585953]">
+              {priceCents > 0
+                ? 'If a spot opens, we’ll email you a link. You’ll have 15 minutes to pay and confirm.'
+                : 'If a spot opens, we’ll confirm it automatically and email you a QR ticket.'}
+            </p>
+            <button type="button" onClick={() => router.refresh()} className={`mt-5 ${primary}`}>
               Refresh status
             </button>
-          </div>
-        ) : (
-          <div className="py-6">
-            <p className="text-base font-semibold text-[#0A0A0A]">
-              {refundNeedsAttention
-                ? 'Your refund needs attention'
-                : refundPending
-                  ? 'Your refund is pending'
-                : status === 'CANCELLED'
-                  ? 'Your spot has been released'
-                  : 'This hold has expired'}
+          </>
+        ) : isPending ? (
+          <>
+            <p className="text-sm leading-relaxed text-[#585953]" role="status">
+              {polls < 10
+                ? 'We’re checking for your payment. Your QR ticket will appear here once it’s confirmed.'
+                : 'Still waiting for confirmation. If you already paid, refresh to check the latest status.'}
             </p>
-            <p className="mt-1.5 max-w-xs text-sm text-[#525252]">
+            <button
+              type="button"
+              onClick={handleClaimOffer}
+              disabled={claiming}
+              className={`mt-5 ${primary}`}
+            >
+              {claiming ? 'Opening checkout…' : 'Continue payment'}
+            </button>
+            <button type="button" onClick={() => router.refresh()} className={quiet}>
+              Refresh status
+            </button>
+          </>
+        ) : (
+          <div className="pb-2">
+            {refundPending && (
+              <h2 className="mb-2 text-lg font-semibold leading-tight tracking-tight">
+                {refundNeedsAttention ? 'Your refund needs attention' : 'Your refund is pending'}
+              </h2>
+            )}
+            <p className="text-sm leading-relaxed text-[#585953]">
               {refundNeedsAttention
-                ? 'Your spot is released, but the refund did not complete. Retry your refund below. If it still fails, contact the host for help.'
+                ? 'The refund did not go through. Try again below or contact the host if you need help.'
                 : refundPending
-                  ? 'Your spot is released and your refund is being processed. Check its status below.'
-                : status === 'CANCELLED'
-                ? 'Thanks for letting the crew know early—if anyone was on the waitlist, they were notified automatically.'
-                : 'Your reservation hold ended. Head back to the event page to grab an open spot or rejoin the waitlist. A payment completed after the hold ends will be refunded.'}
+                  ? 'Your refund is being processed. You can check its progress here.'
+                  : refundStatus === 'succeeded'
+                    ? 'Your refund has been issued to your original payment method.'
+                    : sessionCancelled
+                      ? 'The host cancelled this session. This pass is no longer valid.'
+                      : history
+                        ? history.message
+                        : status === 'CANCELLED'
+                          ? 'Your booking was cancelled. You can return to the session page to check availability.'
+                          : 'Return to the session page to check for open spots or join the waitlist. Payments completed after the hold expires will be refunded.'}
             </p>
             {refundPending && (
               <button
                 type="button"
                 onClick={handleReleaseSpot}
                 disabled={cancelling}
-                className="mt-4 rounded-full bg-[#0A0A0A] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                className={`mt-5 ${primary}`}
               >
                 {cancelling
-                  ? 'Checking refund...'
+                  ? 'Checking refund…'
                   : refundNeedsAttention || !refundStatus
                     ? 'Retry refund'
                     : 'Check refund status'}
               </button>
             )}
-            <Link
-              href={`/e/${slug}`}
-              className="mt-5 inline-flex h-10 items-center justify-center rounded-full bg-[#0A0A0A] px-5 text-xs font-semibold text-white hover:bg-[#262626]"
-            >
-              Back to event page
-            </Link>
+            {history && status === 'CONFIRMED' && checkedInAt ? (
+              <a href="#feedback" className={`mt-5 ${primary}`}>
+                Session feedback
+              </a>
+            ) : (
+              <Link
+                href={history ? '/me?view=history' : `/e/${slug}`}
+                className={refundPending ? quiet : `mt-5 ${primary}`}
+              >
+                {history ? 'Past bookings' : 'Back to session'}
+              </Link>
+            )}
           </div>
         )}
 
-        {isConfirmed && (
-          <div className="mt-6 w-full space-y-3 border-t border-black/10 pt-5">
-            <a
-              href={`/api/events/${encodeURIComponent(slug)}/ics`}
-              download={`${slug}.ics`}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0A0A0A] px-5 text-sm font-semibold text-white transition-opacity hover:opacity-85"
-            >
-              <CalendarPlus className="h-4 w-4" />
-              Add to calendar (.ics)
-            </a>
-
-            {!checkedInAt &&
-              (isPastCancelCutoff && priceCents > 0 ? (
-                <p className="rounded-xl border border-black/10 bg-[#F6F6F5] px-3.5 py-2.5 text-center text-xs text-[#525252]">
-                  The {cancelCutoffHours}h cancellation cutoff has passed for paid tickets. Message
-                  the host if you can&apos;t attend.
-                </p>
-              ) : !confirmCancel ? (
+        {((isConfirmed && !checkedInAt) || isOffered || isWaitlisted) &&
+          (isConfirmed && isPastCancelCutoff && priceCents > 0 ? (
+            <p className="my-3 text-[13px] leading-relaxed text-[#585953]">
+              The {cancelCutoffHours ? `${cancelCutoffHours}-hour ` : ''}cancellation deadline has
+              passed. Contact your host if you can’t attend.
+            </p>
+          ) : confirmCancel ? (
+            <div className="mb-2 mt-4 rounded-2xl bg-[#FAF9F6] p-4 text-left">
+              <p className="text-sm font-semibold">
+                {isWaitlisted
+                  ? 'Leave the waitlist?'
+                  : isOffered
+                    ? 'Pass this spot to the next person?'
+                    : 'Release your spot?'}
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#585953]">
+                {isWaitlisted
+                  ? 'You’ll lose your current position.'
+                  : 'Another guest may take your place.'}
+                {isConfirmed &&
+                  priceCents > 0 &&
+                  ' Eligible refunds go back to your original payment method.'}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => setConfirmCancel(true)}
-                  className="inline-flex h-10 w-full items-center justify-center rounded-full border border-black/15 px-4 text-xs font-semibold text-[#525252] transition-colors hover:border-[#0A0A0A] hover:text-[#0A0A0A]"
+                  onClick={() => setConfirmCancel(false)}
+                  disabled={inProgress}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[#0A0A0A] px-3 text-sm font-semibold text-white disabled:opacity-60"
                 >
-                  Can&apos;t make it? Release my spot
+                  {isWaitlisted ? 'Stay on list' : 'Keep spot'}
                 </button>
-              ) : (
-                <div className="rounded-2xl border border-black/15 bg-[#F6F6F5] p-4 text-left">
-                  <p className="text-xs font-semibold text-[#0A0A0A]">
-                    Release your spot for the next person on the waitlist?
-                  </p>
-                  {priceCents > 0 && (
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#525252]">
-                      Releasing immediately opens your spot to the waitlist. Reach out to the host
-                      if a refund applies under their policy.
-                    </p>
-                  )}
-                  <div className="mt-3 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleReleaseSpot}
-                      disabled={cancelling}
-                      className="inline-flex h-9 flex-1 items-center justify-center rounded-full bg-[#0A0A0A] px-3 text-xs font-semibold text-white hover:bg-[#262626] disabled:opacity-50"
-                    >
-                      {cancelling ? 'Releasing...' : 'Yes, release spot'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmCancel(false)}
-                      disabled={cancelling}
-                      className="inline-flex h-9 items-center justify-center rounded-full border border-black/15 bg-white px-4 text-xs font-semibold text-[#0A0A0A]"
-                    >
-                      Keep spot
-                    </button>
-                  </div>
-                </div>
-              ))}
-          </div>
-        )}
+                <button
+                  type="button"
+                  onClick={handleReleaseSpot}
+                  disabled={inProgress}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full border border-black/15 bg-white px-3 text-sm font-medium disabled:opacity-60"
+                >
+                  {cancelling
+                    ? 'Updating…'
+                    : isWaitlisted
+                      ? 'Yes, leave'
+                      : isOffered
+                        ? 'Pass spot'
+                        : 'Release spot'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={inProgress}
+              className={`mt-1 ${quiet}`}
+              onClick={() => setConfirmCancel(true)}
+            >
+              {isWaitlisted
+                ? 'Leave waitlist'
+                : isOffered
+                  ? 'Pass to the next guest'
+                  : 'Release my spot'}
+            </button>
+          ))}
       </div>
-    </div>
+    </section>
   )
 }

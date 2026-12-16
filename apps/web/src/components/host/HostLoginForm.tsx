@@ -6,15 +6,17 @@ import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react'
 interface HostLoginFormProps {
   next?: string
   expiredError?: boolean
-  variant?: 'account' | 'host'
+  variant?: 'account' | 'host' | 'passes' | 'organiser'
+  initialEmail?: string
 }
 
 export function HostLoginForm({
   next = '/host/new',
   expiredError = false,
   variant = 'host',
+  initialEmail = '',
 }: HostLoginFormProps) {
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [name, setName] = useState('')
   const [clubName, setClubName] = useState('')
   const [showOptionalDetails, setShowOptionalDetails] = useState(false)
@@ -29,11 +31,16 @@ export function HostLoginForm({
     event.preventDefault()
     setError(null)
 
+    if (submitting) return
     if (!email.trim()) {
       setError('Enter your email address to continue.')
       return
     }
 
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+      setError('Enter a valid email address.')
+      return
+    }
     setSubmitting(true)
     try {
       const response = await fetch('/api/host/auth/request', {
@@ -70,7 +77,14 @@ export function HostLoginForm({
 
   if (sentEmail) {
     return (
-      <div className="rounded-xl border border-[#E8E5DF] bg-white p-6 shadow-[0_1px_2px_rgba(10,10,10,0.03)] sm:p-7">
+      <div
+        role="status"
+        className={
+          variant === 'passes'
+            ? 'mt-6 rounded-[20px] border border-black/10 bg-white p-5 [overflow-wrap:anywhere]'
+            : 'rounded-xl border border-[#E8E5DF] bg-white p-6 shadow-[0_1px_2px_rgba(10,10,10,0.03)] sm:p-7'
+        }
+      >
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0A0A0A] text-white">
           <CheckCircle2 className="h-4 w-4" />
         </div>
@@ -105,6 +119,48 @@ export function HostLoginForm({
           Use a different email
         </button>
       </div>
+    )
+  }
+
+  if (variant === 'passes' || variant === 'organiser') {
+    return (
+      <form onSubmit={handleSubmit} noValidate className="mt-6">
+        <label htmlFor="pass-email" className="text-sm font-semibold">
+          {variant === 'organiser' ? 'Organiser email' : 'Booking email'}
+        </label>
+        <input
+          id="pass-email"
+          type="email"
+          autoComplete="email"
+          required
+          maxLength={160}
+          placeholder="you@example.com"
+          value={email}
+          aria-invalid={!!error}
+          aria-describedby={error ? 'pass-email-error' : undefined}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            setError(null)
+          }}
+          className="mt-2 h-[52px] w-full rounded-[15px] border border-black/20 bg-white px-4 text-base text-black placeholder:text-[#74756C] focus:border-black focus:outline-none focus:ring-1 focus:ring-black"
+        />
+        {error && (
+          <p role="alert" id="pass-email-error" className="mt-2 text-sm text-[#A03921]">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={submitting}
+          className="mt-4 inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#F4EB7A] px-4 font-semibold tracking-tight text-black hover:bg-[#EBE063] disabled:opacity-60"
+        >
+          {submitting ? 'Sending link…' : 'Send sign-in link'}
+          {!submitting && <ArrowRight aria-hidden className="size-[18px]" />}
+        </button>
+        <p className="mt-3 text-sm text-[#5D5F58]">
+          We&apos;ll email you a 1-tap sign-in link. No password needed.
+        </p>
+      </form>
     )
   }
 

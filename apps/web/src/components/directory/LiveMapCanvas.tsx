@@ -1,13 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
+import * as Dialog from '@radix-ui/react-dialog'
 import maplibregl, {
   LngLatBounds,
   Map as MapLibreMap,
   Marker,
   NavigationControl,
 } from 'maplibre-gl'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { ChevronRight, Loader2, MapPin, RefreshCw, X } from 'lucide-react'
 import type { DirectoryCommunity } from '@/lib/directory'
 import { SINGAPORE_CENTER } from '@/lib/directory-constants'
 import {
@@ -53,6 +54,7 @@ interface LiveMapCanvasProps {
   userLocation: UserCoordinates | null
   flyToUserKey: number
   flyToTarget: MapCameraTarget | null
+  discovery?: boolean
   disableAutoFit?: boolean
   isSingleDayView?: boolean
   nowMs: number
@@ -195,7 +197,11 @@ function applyDaylightEditorialStyle(map: MapLibreMap) {
       }
 
       if (layer.type === 'symbol') {
-        if (lower.includes('shield') || lower.includes('motorway_ref') || lower.includes('road_ref')) {
+        if (
+          lower.includes('shield') ||
+          lower.includes('motorway_ref') ||
+          lower.includes('road_ref')
+        ) {
           map.setLayoutProperty(id, 'visibility', 'none')
           continue
         }
@@ -231,11 +237,292 @@ function applyDaylightEditorialStyle(map: MapLibreMap) {
   }
 }
 
-function getCameraPadding() {
+// The discovery map sits beside the feed. Keep its camera clear of the
+// overlaid search button and, once selected, the preview at the bottom.
+function getCameraPadding(map: MapLibreMap, discovery: boolean, selected = false) {
+  if (discovery) {
+    const { clientWidth: w, clientHeight: h } = map.getContainer()
+    return {
+      top: Math.min(60, Math.floor(h * 0.23)),
+      right: Math.min(64, Math.floor(w * 0.19)),
+      bottom: Math.min(selected ? 184 : 54, Math.floor(h * 0.52)),
+      left: Math.min(40, Math.floor(w * 0.16)),
+    }
+  }
   if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
     return { top: 112, right: 64, bottom: 96, left: 430 }
   }
   return { top: 94, right: 44, bottom: 48, left: 44 }
+}
+
+// MapLibre retains easeTo/flyTo padding, which would apply the preview inset
+// a second time when a later filter change calls fitBounds.
+function getCameraFocus(map: MapLibreMap, discovery: boolean, selected = false) {
+  const padding = getCameraPadding(map, discovery, selected)
+  if (!discovery) return { padding }
+  const { left, right, top, bottom } = padding
+  const offset: [number, number] = [(left - right) / 2, (top - bottom) / 2]
+  return { offset }
+}
+
+type MapListing = {
+  id: string
+  title: string
+  place: string
+  details: string
+  photo: string | null
+  latitude: number
+  longitude: number
+}
+
+type PinGroup = { x: number; y: number; items: MapListing[] }
+
+function groupPins(map: MapLibreMap, listings: MapListing[]) {
+  const groups: PinGroup[] = []
+  const { clientWidth, clientHeight } = map.getContainer()
+  for (const listing of listings) {
+    const { x, y } = map.project([listing.longitude, listing.latitude])
+    if (x < 0 || x > clientWidth || y < 0 || y > clientHeight) continue
+    // Keep the pin on a real venue, not on a fictitious midpoint. Recompute
+    // after zooming so venues split apart as soon as their targets fit.
+    const match = groups.find((point) => Math.hypot(point.x - x, point.y - y) < 53)
+    if (match) match.items.push(listing)
+    else groups.push({ x, y, items: [listing] })
+  }
+  return groups
+}
+
+function PinPhoto({ item }: { item: MapListing }) {
+  return (
+    <span className="relative grid size-full place-items-center overflow-hidden rounded-[inherit] bg-[#354738] text-white">
+      <MapPin aria-hidden className="size-[18px]" />
+      {item.photo && !isPosterCover(item.photo) && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          key={item.photo}
+          src={item.photo}
+          alt=""
+          decoding="async"
+          onError={(event) => {
+            event.currentTarget.hidden = true
+          }}
+          className="absolute inset-0 size-full object-cover"
+        />
+      )}
+    </span>
+  )
+}
+
+function LocationChoice({
+  items,
+  mode,
+  trigger,
+  onSelect,
+}: {
+  items: MapListing[]
+  mode: LiveMapCanvasProps['mode']
+  trigger: ReactElement
+  onSelect: LiveMapCanvasProps['onSelect']
+}) {
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[75] bg-black/55" />
+        <Dialog.Content className="fixed inset-x-0 bottom-0 z-[76] mx-auto flex max-h-[82dvh] w-full max-w-lg flex-col rounded-t-[26px] bg-[#FAF9F6] px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 text-[#10110F] shadow-xl sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-[26px] sm:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <Dialog.Title className="text-[21px] font-semibold leading-tight tracking-[-0.04em]">
+              {items.length} {mode === 'live' ? 'sessions' : 'clubs'} here
+            </Dialog.Title>
+            <Dialog.Close
+              aria-label="Close map results"
+              className="-mr-2 inline-flex size-11 items-center justify-center rounded-full hover:bg-black/5"
+            >
+              <X aria-hidden className="size-5" />
+            </Dialog.Close>
+          </div>
+          <Dialog.Description className="pb-4 text-sm text-[#565851]">
+            Choose {mode === 'live' ? 'a session' : 'a club'} to see its details.
+          </Dialog.Description>
+          <ul className="min-h-0 divide-y divide-black/10 overflow-y-auto overscroll-contain border-t border-black/10">
+            {items.map((item) => (
+              <li key={item.id}>
+                <Dialog.Close asChild>
+                  <button
+                    onClick={() => onSelect(item.id)}
+                    type="button"
+                    className="flex min-h-[76px] w-full items-center gap-3 py-3 text-left hover:bg-black/[0.03] focus-visible:outline-offset-[-2px]"
+                  >
+                    <span className="size-14 shrink-0 rounded-xl">
+                      <PinPhoto item={item} />
+                    </span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                      <span className="block text-[13px] text-[#62635B]">{item.details}</span>
+                      <span className="block text-[16px] font-semibold leading-tight tracking-tight">
+                        {item.title}
+                      </span>
+                      <span className="mt-1 block text-[13px] text-[#555650]">{item.place}</span>
+                    </span>
+                    <ChevronRight aria-hidden className="size-4 shrink-0" />
+                  </button>
+                </Dialog.Close>
+              </li>
+            ))}
+          </ul>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+type DiscoveryPinProps = Pick<
+  LiveMapCanvasProps,
+  'mode' | 'selectedId' | 'hoveredId' | 'onSelect' | 'onHover'
+> & { listings: MapListing[] }
+
+function DiscoveryPins({
+  map,
+  listings,
+  mode,
+  selectedId,
+  hoveredId,
+  onSelect,
+  onHover,
+}: DiscoveryPinProps & { map: MapLibreMap }) {
+  const [groups, setGroups] = useState<PinGroup[]>([])
+  useEffect(() => {
+    const render = () => setGroups(groupPins(map, listings))
+    render()
+    map.on('move', render)
+    map.on('resize', render)
+    return () => {
+      map.off('move', render)
+      map.off('resize', render)
+    }
+  }, [map, listings])
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 z-[1] overflow-hidden"
+      role="group"
+      aria-label={mode === 'live' ? 'Session locations' : 'Club locations'}
+    >
+      {groups.map(({ x, y, items }) => {
+        const selected = items.find((item) => item.id === selectedId)
+        const hovered = items.find((item) => item.id === hoveredId)
+        const item = selected || hovered || items[0]
+        const cluster = items.length > 1
+        const key = items[0].id
+        const label = cluster
+          ? items.length +
+            ' ' +
+            (mode === 'live' ? 'sessions' : 'clubs') +
+            ' near ' +
+            items[0].place
+          : [item.title, item.details, item.place].join(' · ')
+        const trigger = (
+          <button
+            type="button"
+            title={label}
+            aria-label={label}
+            aria-pressed={cluster ? undefined : !!selected}
+            className={`pointer-events-auto absolute size-11 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] shadow-[0_2px_9px_#0004] transition-[border-color,scale] hover:z-10 hover:scale-110 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${selected || hovered ? 'z-[2] scale-110 border-[#F4EB7A] ring-2 ring-[#161713]' : 'border-white hover:border-[#F4EB7A]'}`}
+            style={{ left: x, top: y }}
+            onMouseEnter={() => onHover?.(item.id)}
+            onMouseLeave={() => onHover?.(null)}
+            onClick={cluster ? undefined : () => onSelect(item.id)}
+          >
+            <PinPhoto item={item} />
+            {cluster && (
+              <span className="absolute -right-2 -top-2 inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-white bg-[#11120E] px-1 text-xs font-semibold tabular-nums text-white">
+                {items.length}
+              </span>
+            )}
+          </button>
+        )
+        return cluster ? (
+          <LocationChoice
+            key={key}
+            mode={mode}
+            items={items}
+            trigger={trigger}
+            onSelect={onSelect}
+          />
+        ) : (
+          <Fragment key={key}>{trigger}</Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
+function VenueFallback({
+  listings,
+  mode,
+  selectedId,
+  onSelect,
+  onRetry,
+}: Omit<DiscoveryPinProps, 'hoveredId' | 'onHover'> & { onRetry: () => void }) {
+  const venues = new Map<string, MapListing[]>()
+  for (const item of listings) {
+    const bucket = venues.get(item.place)
+    if (bucket) bucket.push(item)
+    else venues.set(item.place, [item])
+  }
+  return (
+    <div
+      className={`h-full overflow-y-auto overscroll-contain bg-[#FAF9F6] px-5 pt-16 text-[#10110F] ${selectedId ? 'pb-40' : 'pb-6'}`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-[20px] font-semibold leading-tight tracking-tight">Browse by venue</h3>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-black/20 px-3 text-[13px] font-medium hover:border-black"
+        >
+          <RefreshCw aria-hidden className="size-3.5" />
+          Retry map
+        </button>
+      </div>
+      <p role="status" className="mt-1 text-[14px] text-[#5D5E57]">
+        The street map couldn’t load. You can still explore these locations.
+      </p>
+      <ul className="mt-4 divide-y divide-black/10 border-y border-black/10">
+        {Array.from(venues, ([place, items]) => {
+          const cluster = items.length > 1
+          const active = items.some((item) => item.id === selectedId)
+          const trigger = (
+            <button
+              type="button"
+              onClick={cluster ? undefined : () => onSelect(items[0].id)}
+              className={`flex min-h-[72px] w-full items-center gap-3 py-3 text-left hover:bg-black/[0.03] ${active ? 'bg-[#F4EB7A]/30' : ''}`}
+            >
+              <span className="size-11 shrink-0 rounded-xl">
+                <PinPhoto item={items[0]} />
+              </span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <span className="block text-[15px] font-semibold tracking-tight">{place}</span>
+                <span className="mt-0.5 block text-[13px] text-[#5D5E57]">
+                  {cluster
+                    ? items.length + ' ' + (mode === 'live' ? 'sessions' : 'clubs')
+                    : items[0].title}
+                </span>
+              </span>
+              <ChevronRight aria-hidden className="size-4 shrink-0" />
+            </button>
+          )
+          return (
+            <li key={place}>
+              {cluster ? (
+                <LocationChoice mode={mode} items={items} trigger={trigger} onSelect={onSelect} />
+              ) : (
+                trigger
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
 }
 
 export function LiveMapCanvas({
@@ -251,6 +538,7 @@ export function LiveMapCanvas({
   userLocation,
   flyToUserKey,
   flyToTarget,
+  discovery = false,
   disableAutoFit = false,
   isSingleDayView = false,
   nowMs,
@@ -277,7 +565,36 @@ export function LiveMapCanvas({
   const onViewportRef = useRef(onUserViewportChange)
   const programmaticMoveRef = useRef(false)
   const zoomedInRef = useRef(false)
-  const [mapReady, setMapReady] = useState(false)
+  const [readyMap, setReadyMap] = useState<MapLibreMap | null>(null)
+  const mapReady = readyMap !== null
+  const listings = useMemo<MapListing[]>(
+    () =>
+      !discovery
+        ? []
+        : mode === 'live'
+          ? liveEvents.map((event) => ({
+              id: event.id,
+              title: event.title,
+              place: event.place || event.clubName,
+              photo: event.coverImage,
+              details: [
+                event.clubName,
+                getEventTimeInfo(event.startsAtIso, nowMs, event.endsAtIso).relativeLabel,
+              ].join(' · '),
+              latitude: event.latitude,
+              longitude: event.longitude,
+            }))
+          : communities.map((club) => ({
+              id: club.slug,
+              title: club.name,
+              place: club.meetingPoint || club.usualArea,
+              photo: club.coverImage,
+              details: club.usualSchedule,
+              latitude: club.latitude,
+              longitude: club.longitude,
+            })),
+    [discovery, mode, liveEvents, communities, nowMs],
+  )
   const [mapError, setMapError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -289,7 +606,7 @@ export function LiveMapCanvas({
   // Initialize MapLibre once
   useEffect(() => {
     const container = containerRef.current
-    if (!container || mapRef.current) return
+    if (!container || mapRef.current || mapError) return
 
     let map: MapLibreMap
     try {
@@ -298,9 +615,16 @@ export function LiveMapCanvas({
         style: STYLE_URL,
         center: [SINGAPORE_CENTER.lng, SINGAPORE_CENTER.lat],
         zoom: 11.4,
-        minZoom: 10.3,
+        minZoom: discovery ? 8.6 : 10.3,
         maxZoom: 17.5,
-        maxBounds: SINGAPORE_BOUNDS,
+        // A tight maxBounds forces portrait maps to zoom in until markers
+        // near the east and west coasts are outside the phone's viewport.
+        maxBounds: discovery
+          ? [
+              [102.8, 0.35],
+              [104.9, 2.3],
+            ]
+          : SINGAPORE_BOUNDS,
         attributionControl: false,
       })
     } catch (error) {
@@ -309,16 +633,46 @@ export function LiveMapCanvas({
     }
 
     mapRef.current = map
-    map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right')
+    map.addControl(
+      new NavigationControl({ showCompass: false }),
+      discovery ? 'top-right' : 'bottom-right',
+    )
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left')
 
+    let styleReady = false
+    let failedTiles = 0
+    let receivedTile = false
+    function fallback() {
+      if (mapRef.current !== map) return
+      setReadyMap(null)
+      setMapError('The street map could not load.')
+    }
+    const deadline = window.setTimeout(fallback, 10000)
     map.on('style.load', () => {
+      styleReady = true
       applyDaylightEditorialStyle(map)
     })
-
+    map.on('sourcedata', (event) => {
+      if (event.tile && event.sourceDataType === 'content') receivedTile = true
+    })
+    map.on('error', (event) => {
+      // A single failed symbol or glyph shouldn't take a working map offline.
+      if (!styleReady) {
+        fallback()
+        return
+      }
+      if ('tile' in event || 'sourceId' in event) failedTiles++
+      if (!receivedTile && failedTiles >= 4) fallback()
+    })
+    map.on('webglcontextlost', fallback)
     map.on('load', () => {
-      applyDaylightEditorialStyle(map)
-      setMapReady(true)
+      if (mapRef.current !== map) return
+      window.clearTimeout(deadline)
+      if (failedTiles > 0 && !receivedTile) {
+        fallback()
+        return
+      }
+      setReadyMap(map)
     })
 
     map.on('click', (event) => {
@@ -338,9 +692,9 @@ export function LiveMapCanvas({
       }
     }
 
-    const emitBoundsIfUser = () => {
+    const emitBoundsIfUser = (e: { originalEvent?: unknown }) => {
       syncZoomClasses()
-      if (programmaticMoveRef.current) {
+      if (discovery ? !e.originalEvent : programmaticMoveRef.current) {
         programmaticMoveRef.current = false
         return
       }
@@ -363,6 +717,8 @@ export function LiveMapCanvas({
     resizeObserver.observe(container)
 
     return () => {
+      window.clearTimeout(deadline)
+      mapRef.current = null
       resizeObserver.disconnect()
       for (const entry of markers.values()) {
         entry.marker.remove()
@@ -371,9 +727,8 @@ export function LiveMapCanvas({
       userMarkerRef.current?.remove()
       userMarkerRef.current = null
       map.remove()
-      mapRef.current = null
     }
-  }, [])
+  }, [mapError, discovery])
 
   // Stable key for marker DOM rebuild (includes live headcounts/beacons + day view mode)
   const pinDataSignature = useMemo(() => {
@@ -410,12 +765,18 @@ export function LiveMapCanvas({
     const bounds = new LngLatBounds()
     let count = 0
 
-    if (mode === 'live') {
+    if (discovery) {
+      if (disableAutoFit || userLocation) lastFittedIdsRef.current = ''
+      for (const item of listings) {
+        bounds.extend([item.longitude, item.latitude])
+        count++
+      }
+    } else if (mode === 'live') {
       const isZoomed = map.getZoom() >= 13.4
       zoomedInRef.current = isZoomed
 
       for (const item of liveEvents) {
-        const info = getEventTimeInfo(item.startsAtIso, nowMs)
+        const info = getEventTimeInfo(item.startsAtIso, nowMs, item.endsAtIso)
         const sport = getSportVisualMeta(item.category)
         const activityTag = getActivityShortLabel({
           category: item.category,
@@ -424,8 +785,7 @@ export function LiveMapCanvas({
         })
         const timeText = isSingleDayView ? info.singleDayTimeLabel : info.compactPinLabel
         const totalGoing = item.confirmedRsvpCount + item.pulseCount
-        const hasUrgentSpots =
-          item.spotsLeft !== null && item.spotsLeft > 0 && item.spotsLeft <= 5
+        const hasUrgentSpots = item.spotsLeft !== null && item.spotsLeft > 0 && item.spotsLeft <= 5
         const isAmberBeacon =
           item.latestBeacon?.status === 'SHELTERED' || item.latestBeacon?.status === 'DELAYED'
 
@@ -581,19 +941,19 @@ export function LiveMapCanvas({
         map.easeTo({
           center: [center.lng, center.lat],
           zoom: 13.6,
-          padding: getCameraPadding(),
+          ...getCameraFocus(map, discovery),
           duration: 450,
         })
       } else {
         map.fitBounds(bounds, {
-          padding: getCameraPadding(),
+          padding: getCameraPadding(map, discovery),
           maxZoom: 13.4,
           duration: 500,
         })
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapReady, pinDataSignature])
+  }, [mapReady, pinDataSignature, discovery, disableAutoFit, userLocation])
 
   // Sync hovered, selected & ripple highlight
   useEffect(() => {
@@ -620,16 +980,11 @@ export function LiveMapCanvas({
         entry.button.classList.toggle('sb-pin-btn--hovered', isHovered && !isSelected)
       }
 
-      entry.marker.getElement().style.zIndex = isSelected || isRippled
-        ? '45'
-        : isHovered
-          ? '35'
-          : entry.isToday
-            ? '20'
-            : '10'
+      entry.marker.getElement().style.zIndex =
+        isSelected || isRippled ? '45' : isHovered ? '35' : entry.isToday ? '20' : '10'
     }
 
-    if (map && selectedId) {
+    if (!discovery && map && selectedId) {
       const target = markersRef.current.get(selectedId)
       if (target) {
         const lngLat = target.marker.getLngLat()
@@ -637,12 +992,25 @@ export function LiveMapCanvas({
         map.easeTo({
           center: [lngLat.lng, lngLat.lat],
           zoom: Math.max(map.getZoom(), 13.2),
-          padding: getCameraPadding(),
+          padding: getCameraPadding(map, discovery),
           duration: 400,
         })
       }
     }
-  }, [selectedId, hoveredId, rippledId, mode])
+  }, [selectedId, hoveredId, rippledId, mode, discovery])
+
+  const selection = listings.find((item) => item.id === selectedId)
+  const lat = selection?.latitude
+  const lng = selection?.longitude
+  useEffect(() => {
+    if (!readyMap || lat === undefined || lng === undefined) return
+    readyMap.easeTo({
+      center: [lng, lat],
+      zoom: Math.max(readyMap.getZoom(), 13.2),
+      ...getCameraFocus(readyMap, true, true),
+      duration: 400,
+    })
+  }, [readyMap, lat, lng, selectedId])
 
   // Corridor quick-jump flyTo
   useEffect(() => {
@@ -652,10 +1020,10 @@ export function LiveMapCanvas({
     map.flyTo({
       center: [flyToTarget.lng, flyToTarget.lat],
       zoom: flyToTarget.zoom,
-      padding: getCameraPadding(),
+      ...getCameraFocus(map, discovery),
       duration: 650,
     })
-  }, [mapReady, flyToTarget])
+  }, [mapReady, flyToTarget, discovery])
 
   // User GPS pulsing dot + flyTo on Near Me click
   useEffect(() => {
@@ -678,11 +1046,28 @@ export function LiveMapCanvas({
       map.flyTo({
         center: [userLocation.lng, userLocation.lat],
         zoom: 13.4,
-        padding: getCameraPadding(),
+        ...getCameraFocus(map, discovery),
         duration: 700,
       })
     }
-  }, [mapReady, userLocation, flyToUserKey])
+  }, [mapReady, userLocation, flyToUserKey, discovery])
+
+  if (mapError && discovery) {
+    return (
+      <div className={`relative h-full w-full overflow-hidden ${className}`}>
+        <VenueFallback
+          listings={listings}
+          mode={mode}
+          selectedId={selectedId}
+          onSelect={onSelect}
+          onRetry={() => {
+            lastFittedIdsRef.current = ''
+            setMapError(null)
+          }}
+        />
+      </div>
+    )
+  }
 
   if (mapError) {
     return (
@@ -706,6 +1091,17 @@ export function LiveMapCanvas({
   return (
     <div className={`relative h-full w-full overflow-hidden bg-[#F7F7F5] ${className}`}>
       <div ref={containerRef} className="h-full w-full" aria-label="Live fitness map" />
+      {discovery && readyMap && (
+        <DiscoveryPins
+          map={readyMap}
+          listings={listings}
+          mode={mode}
+          selectedId={selectedId}
+          hoveredId={hoveredId}
+          onSelect={onSelect}
+          onHover={onHover}
+        />
+      )}
 
       {!mapReady && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#F7F7F5]/80">

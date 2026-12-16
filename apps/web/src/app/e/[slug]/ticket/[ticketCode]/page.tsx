@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowUpRight, Calendar, Clock, MapPin, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Check, Clock, MapPin, ShieldCheck, X } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import {
   computeCancelCutoffState,
@@ -10,8 +9,10 @@ import {
   getAppBaseUrl,
 } from '@/lib/hosted-events'
 import { getWaitlistPosition, reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
-import { SiteHeader } from '@/components/directory/SiteHeader'
-import { SiteFooter } from '@/components/directory/SiteFooter'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
+import { isPosterCover } from '@/lib/poster-studio'
+import { GuestHeader } from '@/components/events/GuestHeader'
+import { EventCoverVisual } from '@/components/events/EventCoverVisual'
 import { TicketQrCard } from '@/components/events/TicketQrCard'
 import { SessionFeedbackCard } from '@/components/events/SessionFeedbackCard'
 import { HostLoginForm } from '@/components/host/HostLoginForm'
@@ -49,8 +50,12 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
     notFound()
   }
 
-  // Reconcile expired holds/offers so waitlisted or offered guests always see live truth
-  if (['WAITLISTED', 'OFFERED', 'PENDING_PAYMENT'].includes(rsvp.status)) {
+  // Opening a historical receipt should never backfill a waitlist.
+  if (
+    ['WAITLISTED', 'OFFERED', 'PENDING_PAYMENT'].includes(rsvp.status) &&
+    rsvp.hostedEvent.status === 'PUBLISHED' &&
+    !hasHostedEventEnded(rsvp.hostedEvent)
+  ) {
     await reconcileAndBackfillEvent(rsvp.hostedEventId, getAppBaseUrl())
     const fresh = await prisma.eventRsvp.findUnique({
       where: { ticketCode },
@@ -66,7 +71,9 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
   }
 
   const waitlistPosition =
-    rsvp.status === 'WAITLISTED'
+    rsvp.status === 'WAITLISTED' &&
+    rsvp.hostedEvent.status === 'PUBLISHED' &&
+    !hasHostedEventEnded(rsvp.hostedEvent)
       ? await getWaitlistPosition(rsvp.hostedEventId, rsvp.createdAt, rsvp.id, rsvp.groupLabel)
       : null
 
@@ -87,135 +94,219 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.locationName} Singapore`)}`
   const qrValue = `${getAppBaseUrl()}/e/${event.slug}/ticket/${rsvp.ticketCode}`
 
+  const isPoster = isPosterCover(event.coverImage)
+  const sessionCancelled = event.status === 'CANCELLED'
+  const now = new Date()
+  const sessionEnded = hasHostedEventEnded(event, now)
+  const held = rsvp.status === 'OFFERED' || rsvp.status === 'PENDING_PAYMENT'
+  const status =
+    held && (!rsvp.expiresAt || rsvp.expiresAt <= now)
+      ? 'EXPIRED'
+      : event.status === 'ARCHIVED' && !sessionEnded && rsvp.status !== 'CANCELLED'
+        ? 'UNAVAILABLE'
+        : rsvp.status
+  const confirmed = !sessionCancelled && status === 'CONFIRMED'
+  const attended = confirmed && Boolean(rsvp.checkedInAt)
+  const canAttend = confirmed && !sessionEnded
+  const inHistory =
+    sessionCancelled || sessionEnded || ['CANCELLED', 'EXPIRED', 'UNAVAILABLE'].includes(status)
+  const passesHref = inHistory
+    ? '/me?view=history'
+    : ['WAITLISTED', 'OFFERED'].includes(status)
+      ? '/me?view=waitlist'
+      : '/me'
+  const currentTitles: Record<string, string> = {
+    CONFIRMED: attended ? 'You’re checked in' : 'You’re in!',
+    WAITLISTED: 'You’re on the waitlist',
+    OFFERED: 'A spot opened up!',
+    PENDING_PAYMENT: 'Confirming payment',
+    EXPIRED: 'Your hold expired',
+    UNAVAILABLE: 'Session unavailable',
+  }
+  const title = sessionCancelled
+    ? 'Session cancelled'
+    : status === 'CANCELLED'
+      ? 'Spot released'
+      : sessionEnded
+        ? attended
+          ? 'You attended'
+          : 'Session ended'
+        : (currentTitles[status] ?? 'Spot released')
+  const StatusIcon =
+    canAttend || attended
+      ? Check
+      : sessionCancelled || ['CANCELLED', 'EXPIRED', 'UNAVAILABLE'].includes(status)
+        ? X
+        : sessionEnded
+          ? CalendarDays
+          : Clock
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#F6F6F5] text-[#0A0A0A]">
-      <SiteHeader />
+    <div className="min-h-screen bg-[#FAF9F6] text-[#0A0A0A]">
+      <GuestHeader backHref={`/e/${event.slug}`} backLabel="Session" passesHref={passesHref} />
 
-      <main className="mx-auto w-full max-w-lg flex-1 px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <Link
-          href={`/e/${event.slug}`}
-          className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-[#525252] transition-colors hover:text-[#0A0A0A]"
+      <main className="mx-auto w-full max-w-[540px] px-[5%] pb-12 pt-6 [overflow-wrap:anywhere] sm:px-6 md:max-w-[990px] md:px-10 md:pb-20 md:pt-10">
+        {/* Session pass */}
+        <h1
+          className="mb-5 flex items-center gap-3 text-[clamp(30px,8.8vw,38px)] font-semibold leading-[1.1] tracking-[-0.055em] md:mb-8 md:gap-4 md:text-[48px]"
+          aria-live="polite"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to event details
-        </Link>
+          <span
+            className={`flex size-9 shrink-0 items-center justify-center rounded-full sm:size-11 ${canAttend || attended ? 'bg-[#F4EB7A]' : 'bg-black/[0.07]'}`}
+          >
+            <StatusIcon className="size-[21px] sm:size-6" strokeWidth={2.4} aria-hidden />
+          </span>
+          {title}
+        </h1>
 
-        <TicketQrCard
-          slug={event.slug}
-          ticketCode={rsvp.ticketCode}
-          status={rsvp.status}
-          attendeeName={rsvp.name}
-          groupLabel={rsvp.groupLabel}
-          qrValue={qrValue}
-          priceCents={event.priceCents}
-          checkedInAt={rsvp.checkedInAt ? rsvp.checkedInAt.toISOString() : null}
-          expiresAt={rsvp.expiresAt ? rsvp.expiresAt.toISOString() : null}
-          waitlistPosition={waitlistPosition}
-          promotedFromWaitlist={Boolean(rsvp.promotedAt)}
-          cancelCutoffHours={event.cancelCutoffHours}
-          isPastCancelCutoff={event.status !== 'CANCELLED' && cutoff.isPastCutoff}
-          refundPending={Boolean(rsvp.refundRequestedAt && !rsvp.refundedAt)}
-          refundStatus={rsvp.stripeRefundStatus}
-        />
-
-        {rsvp.status === 'CONFIRMED' && rsvp.checkedInAt && ownsTicket && (
-          <SessionFeedbackCard
-            slug={event.slug}
-            hostedEventId={event.id}
-            hostId={event.host.id}
-            eventTitle={event.title}
-            hostName={hostName}
-            ticketCode={rsvp.ticketCode}
-            attendeeEmail={rsvp.email}
-            initialFeedback={feedback}
-          />
-        )}
-
-        {rsvp.status === 'CONFIRMED' && rsvp.checkedInAt && !ownsTicket && (
-          <section id="feedback" className="mt-5">
-            <p className="mb-3 text-sm text-[#525252]">
-              Sign in with the email used for this ticket to leave or edit your feedback.
-            </p>
-            <HostLoginForm
-              variant="account"
-              next={`/e/${event.slug}/ticket/${rsvp.ticketCode}#feedback`}
-            />
-          </section>
-        )}
-
-        {/* Event summary card */}
-        <div className="mt-5 rounded-2xl border border-black/10 bg-white p-5">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#737373]">
-            Session details
-          </p>
-          <h1 className="mt-1 text-lg font-semibold tracking-tight text-[#0A0A0A]">
-            {event.title}
-          </h1>
-          <p className="mt-0.5 text-xs text-[#525252]">Hosted by {hostName}</p>
-
-          <dl className="mt-4 space-y-2.5 border-t border-black/10 pt-4 text-sm">
-            <div className="flex items-start gap-2.5">
-              <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-[#525252]" />
-              <div>
-                <p className="font-medium text-[#0A0A0A]">{dateLabel}</p>
-                <p className="flex items-center gap-1 text-xs text-[#525252]">
-                  <Clock className="h-3.5 w-3.5" />
-                  {timeLabel}
+        <div className="grid min-w-0 items-start gap-y-5 md:grid-cols-[minmax(0,1.12fr)_minmax(300px,0.88fr)] md:grid-rows-[auto_1fr] md:gap-x-10 md:gap-y-6 lg:gap-x-14">
+          <section aria-labelledby="ticket-session" className="min-w-0">
+            <div className="flex items-center gap-4 md:block">
+              <div className="size-[78px] shrink-0 overflow-hidden rounded-2xl bg-black/5 sm:size-24 md:aspect-[1.9/1] md:h-auto md:w-full md:rounded-[22px]">
+                {isPoster && (
+                  <EventCoverVisual
+                    coverImage={event.coverImage}
+                    title={event.title}
+                    category={event.category}
+                    size="thumb"
+                    className="md:hidden"
+                  />
+                )}
+                <EventCoverVisual
+                  coverImage={event.coverImage}
+                  title={event.title}
+                  category={event.category}
+                  subtitle={event.locationName}
+                  dateLabel={dateLabel}
+                  size="poster"
+                  className={isPoster ? 'hidden md:flex' : undefined}
+                />
+              </div>
+              <div className="min-w-0 md:mt-5">
+                <h2
+                  id="ticket-session"
+                  className="text-balance text-[23px] font-semibold leading-[1.09] tracking-[-0.042em] sm:text-[27px] md:text-[32px]"
+                >
+                  {event.title}
+                </h2>
+                <p className="mt-1.5 text-[13px] text-[#585953] md:mt-2 md:text-[15px]">
+                  Hosted by {hostName}
                 </p>
               </div>
             </div>
+            <ul className="mt-5 space-y-3 text-[14px] leading-snug md:mt-6 md:space-y-4 md:text-base">
+              <li className="flex items-start gap-3">
+                <CalendarDays className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+                <div>
+                  <p className="font-medium">{dateLabel}</p>
+                  <p className="mt-0.5 text-[#585953]">{timeLabel}</p>
+                </div>
+              </li>
+              <li className="flex items-start gap-3">
+                <MapPin className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+                <div className="min-w-0">
+                  <p className="font-medium">{event.locationName}</p>
+                  {!inHistory && (
+                    <a
+                      href={mapsHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 inline-flex items-center gap-1 text-[13px] font-medium text-[#52534e] underline decoration-black/40 underline-offset-4 hover:text-black md:text-sm"
+                    >
+                      Get directions
+                      <ArrowUpRight className="size-3.5" aria-hidden />
+                    </a>
+                  )}
+                </div>
+              </li>
+            </ul>
+          </section>
 
-            <div className="flex items-start gap-2.5">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#525252]" />
-              <div className="min-w-0">
-                <p className="font-medium text-[#0A0A0A]">{event.locationName}</p>
-                <a
-                  href={mapsHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0A0A0A] underline underline-offset-2"
-                >
-                  Open in Google Maps
-                  <ArrowUpRight className="h-3 w-3" />
-                </a>
+          <div className="min-w-0 md:col-start-2 md:row-span-2 md:row-start-1">
+            <TicketQrCard
+              key={`${status}-${event.startsAt}-${event.endsAt}`}
+              slug={event.slug}
+              ticketCode={rsvp.ticketCode}
+              status={status}
+              sessionCancelled={sessionCancelled}
+              sessionEnded={sessionEnded}
+              timing={{ startsAt: event.startsAt, endsAt: event.endsAt }}
+              attendeeName={rsvp.name}
+              groupLabel={rsvp.groupLabel}
+              qrValue={canAttend ? qrValue : ''}
+              priceCents={rsvp.status === 'CONFIRMED' ? rsvp.amountCents : event.priceCents}
+              checkedInAt={rsvp.checkedInAt ? rsvp.checkedInAt.toISOString() : null}
+              expiresAt={rsvp.expiresAt ? rsvp.expiresAt.toISOString() : null}
+              waitlistPosition={waitlistPosition}
+              promotedFromWaitlist={Boolean(rsvp.promotedAt)}
+              cancelCutoffHours={event.cancelCutoffHours}
+              isPastCancelCutoff={event.status !== 'CANCELLED' && cutoff.isPastCutoff}
+              refundPending={Boolean(rsvp.refundRequestedAt && !rsvp.refundedAt)}
+              refundStatus={rsvp.refundedAt ? 'succeeded' : rsvp.stripeRefundStatus}
+            />
+          </div>
+          <div className="min-w-0 md:col-start-1 md:row-start-2">
+            <dl className="space-y-2.5 border-t border-black/10 pt-4 text-sm">
+              <div className="flex justify-between gap-3">
+                <dt className="text-[#585953]">Guest</dt>
+                <dd className="text-right font-medium">{rsvp.name}</dd>
               </div>
-            </div>
+              {rsvp.groupLabel && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-[#585953]">Group</dt>
+                  <dd className="text-right font-medium">{rsvp.groupLabel}</dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-3">
+                <dt className="text-[#585953]">Ticket price</dt>
+                <dd className="font-medium">{formatSgd(rsvp.amountCents)}</dd>
+              </div>
+              <div className="flex items-start justify-between gap-3 text-[13px] text-[#585953]">
+                <dt className="flex items-start gap-1.5">
+                  <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>
+                    Waiver signed{rsvp.waiverSignedName ? ` by ${rsvp.waiverSignedName}` : ''}
+                  </span>
+                </dt>
+                <dd className="shrink-0">
+                  {rsvp.waiverAcceptedAt.toLocaleDateString('en-SG', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    timeZone: 'Asia/Singapore',
+                  })}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+        <div className="mx-auto max-w-lg">
+          {attended && ownsTicket && (
+            <SessionFeedbackCard
+              slug={event.slug}
+              hostedEventId={event.id}
+              hostId={event.host.id}
+              eventTitle={event.title}
+              hostName={hostName}
+              ticketCode={rsvp.ticketCode}
+              attendeeEmail={rsvp.email}
+              initialFeedback={feedback}
+            />
+          )}
 
-            <div className="flex items-center justify-between border-t border-black/10 pt-3 text-xs text-[#525252]">
-              <span>Attendee</span>
-              <span className="font-semibold text-[#0A0A0A]">{rsvp.name}</span>
-            </div>
-            {rsvp.groupLabel && (
-              <div className="flex items-center justify-between text-xs text-[#525252]">
-                <span>Group</span>
-                <span className="rounded-full bg-[#F6F6F5] px-2.5 py-0.5 font-semibold text-[#0A0A0A]">
-                  {rsvp.groupLabel}
-                </span>
-              </div>
-            )}
-            <div className="flex items-center justify-between text-xs text-[#525252]">
-              <span>Amount</span>
-              <span className="font-semibold text-[#0A0A0A]">{formatSgd(rsvp.amountCents)}</span>
-            </div>
-            <div className="flex items-center justify-between text-xs text-[#525252]">
-              <span className="flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#0A0A0A]" />
-                Waiver signed{rsvp.waiverSignedName ? ` (${rsvp.waiverSignedName})` : ''}
-              </span>
-              <span className="font-mono text-[11px] text-[#0A0A0A]">
-                {rsvp.waiverAcceptedAt.toLocaleDateString('en-SG', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                  timeZone: 'Asia/Singapore',
-                })}
-              </span>
-            </div>
-          </dl>
+          {attended && !ownsTicket && (
+            <section id="feedback" className="mt-5">
+              <p className="mb-3 text-sm text-[#525252]">
+                Sign in with the email used for this ticket to leave or edit your feedback.
+              </p>
+              <HostLoginForm
+                variant="account"
+                next={`/e/${event.slug}/ticket/${rsvp.ticketCode}#feedback`}
+              />
+            </section>
+          )}
         </div>
       </main>
-
-      <SiteFooter />
     </div>
   )
 }

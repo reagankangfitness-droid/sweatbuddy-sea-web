@@ -1,4 +1,5 @@
 import type { DirectoryCommunity } from '@/lib/directory'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 import {
   normalizeCategorySlug,
   REGION_BY_SLUG,
@@ -137,6 +138,12 @@ export interface LiveMapEvent {
   endTime?: string
   timeLabel: string
   startsAtIso: string
+  endsAtIso?: string | null
+  approximateLocation?: boolean
+  soloFriendly?: boolean
+  paceOrLevel?: string | null
+  hostHandle?: string | null
+  groupCount?: number
   place: string
   note?: string
   latitude: number
@@ -179,6 +186,11 @@ export interface RawUpcomingHostedEvent {
   capacity: number | null
   priceCents: number
   hostName: string
+  hostHandle?: string | null
+  groupCount?: number
+  allGroupsFull?: boolean
+  status?: string
+  listedOnMap?: boolean
   confirmedCount: number
   pendingCount: number
   offeredCount: number
@@ -298,19 +310,24 @@ function sgWeekday(ms: number): number {
   return new Date(ms + SG_OFFSET_MS).getUTCDay()
 }
 
-export function getEventTimeInfo(startsAtIso: string, nowMs: number) {
+export function getEventTimeInfo(
+  startsAtIso: string,
+  nowMs: number,
+  endsAtIso?: string | null,
+) {
   const startMs = new Date(startsAtIso).getTime()
   const diffMs = startMs - nowMs
-  const diffMin = Math.round(diffMs / 60_000)
+  const diffMin = Math.ceil(diffMs / 60_000)
 
   const todayDate = sgIsoDate(nowMs)
   const tomorrowDate = sgIsoDate(nowMs + 24 * 60 * 60 * 1000)
   const eventDate = sgIsoDate(startMs)
   const weekday = sgWeekday(startMs)
 
-  const isHappeningNow = diffMin <= 15 && diffMin >= -60
-  const isStartingSoon = diffMin > 15 && diffMin <= 180
-  const isToday = eventDate === todayDate
+  const ended = hasHostedEventEnded({ startsAt: startsAtIso, endsAt: endsAtIso }, new Date(nowMs))
+  const isHappeningNow = diffMs <= 0 && !ended
+  const isStartingSoon = diffMs > 0 && diffMin <= 180
+  const isToday = eventDate === todayDate || isHappeningNow
   const isTomorrow = eventDate === tomorrowDate
   const isWeekend = weekday === 0 || weekday === 6
 
@@ -357,7 +374,7 @@ export function getEventTimeInfo(startsAtIso: string, nowMs: number) {
   }
 
   return {
-    isLivePulse: isHappeningNow || isStartingSoon || isToday,
+    isLivePulse: !ended && (isHappeningNow || isStartingSoon || isToday),
     isHappeningNow,
     isToday,
     isTomorrow,
@@ -372,9 +389,10 @@ export function matchesTimeFilter(
   startsAtIso: string,
   filter: LiveTimeFilter,
   nowMs: number,
+  endsAtIso?: string | null,
 ): boolean {
   if (filter === 'all') return true
-  const info = getEventTimeInfo(startsAtIso, nowMs)
+  const info = getEventTimeInfo(startsAtIso, nowMs, endsAtIso)
   if (filter === 'today') return info.isToday
   if (filter === 'tomorrow') return info.isTomorrow
   if (filter === 'weekend') return info.isWeekend
@@ -390,6 +408,15 @@ function sgPartsFromDate(date: Date): { isoDate: string; hhmm: string } {
   }
 }
 
+// Directory times are local clock values. A finish after midnight belongs to the next day.
+function directoryEnd(occurrence: SessionOccurrence): Date | null {
+  if (!occurrence.end || occurrence.end === occurrence.start) return null
+  const end = new Date(`${occurrence.date}T${occurrence.end}:00+08:00`)
+  if (!Number.isFinite(end.getTime())) return null
+  if (end < occurrence.startsAt) end.setUTCDate(end.getUTCDate() + 1)
+  return end
+}
+
 /**
  * Merge upcoming directory sessions + standalone hosted events into one clean,
  * chronologically ordered LiveMapEvent list for the homepage Live Radar.
@@ -398,6 +425,7 @@ export function buildLiveMapEvents(params: {
   occurrences: SessionOccurrence[]
   communities: DirectoryCommunity[]
   hostedEvents: RawUpcomingHostedEvent[]
+  now?: Date
   pulsesByKey?: Record<string, LivePulseSummary>
   beaconsByKey?: Record<string, LiveStatusBeacon>
 }): LiveMapEvent[] {
@@ -410,6 +438,8 @@ export function buildLiveMapEvents(params: {
     // Linked sessions are rendered from their canonical hosted event below. This
     // keeps host edits, exact pins and host weather updates on one identity.
     if (occ.hostedEventId || occ.hostedEventSlug) continue
+    const endsAt = directoryEnd(occ)
+    if (params.now && hasHostedEventEnded({ startsAt: occ.startsAt, endsAt }, params.now)) continue
     const club = communityBySlug.get(occ.slug)
 
     // Skip occurrences belonging to inactive/hidden communities unless it's an external one-off with hostName
@@ -439,6 +469,9 @@ export function buildLiveMapEvents(params: {
       endTime: occ.end,
       timeLabel: formatSessionTime(occ.start, occ.end),
       startsAtIso: occ.startsAt.toISOString(),
+      endsAtIso: endsAt?.toISOString() ?? null,
+      soloFriendly: club?.soloFriendly,
+      paceOrLevel: club?.paceOrLevel ?? null,
       place: occ.place || club?.meetingPoint || club?.usualArea || 'Singapore',
       note: occ.note,
       latitude: coords.latitude,
@@ -463,6 +496,8 @@ export function buildLiveMapEvents(params: {
 
   // Published hosted events are the source of truth for every native session.
   for (const hosted of hostedEvents) {
+    if (hosted.listedOnMap === false || (hosted.status && hosted.status !== 'PUBLISHED')) continue
+    if (params.now && hasHostedEventEnded(hosted, params.now)) continue
     const club = hosted.communitySlug ? communityBySlug.get(hosted.communitySlug) : undefined
     const startParts = sgPartsFromDate(hosted.startsAt)
     const endParts = hosted.endsAt ? sgPartsFromDate(hosted.endsAt) : null
@@ -504,6 +539,7 @@ export function buildLiveMapEvents(params: {
     events.push({
       id: hostedKey,
       source: 'hosted',
+      approximateLocation: !hasExactCoords,
       title: hosted.title,
       clubName: club?.name || hosted.hostName,
       clubSlug: club?.slug ?? null,
@@ -513,6 +549,11 @@ export function buildLiveMapEvents(params: {
       endTime: endParts?.hhmm,
       timeLabel: formatSessionTime(startParts.hhmm, endParts?.hhmm),
       startsAtIso: hosted.startsAt.toISOString(),
+      endsAtIso: hosted.endsAt?.toISOString() ?? null,
+      soloFriendly: hosted.soloFriendly,
+      paceOrLevel: hosted.paceOrLevel ?? null,
+      hostHandle: hosted.hostHandle ?? null,
+      groupCount: hosted.groupCount ?? 0,
       place: hosted.locationName,
       note: noteParts.length > 0 ? noteParts.join(' · ') : undefined,
       latitude: coords.latitude,
@@ -521,9 +562,10 @@ export function buildLiveMapEvents(params: {
       hostedEventSlug: hosted.slug,
       priceCents: hosted.priceCents,
       capacity: hosted.capacity,
-      spotsLeft,
+      // The global count can overstate availability for a particular pace group.
+      spotsLeft: hosted.groupCount ? null : spotsLeft,
       waitlistCount: hosted.waitlistCount,
-      isFull: spotsLeft === 0,
+      isFull: spotsLeft === 0 || Boolean(hosted.allGroupsFull),
       externalUrl: null,
       joinPlatform: 'sweatbuddies',
       isOneOff: true,

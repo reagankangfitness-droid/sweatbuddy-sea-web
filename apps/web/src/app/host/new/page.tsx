@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
 import { prisma } from '@/lib/prisma'
 import { getCommunityBySlug } from '@/lib/directory'
 import { getCurrentHost } from '@/lib/host-auth'
 import { getClubClaimStatus } from '@/lib/host-onboarding'
 import { findHostSessionTemplate, getTemplateSessionDate } from '@/lib/host-session-templates'
+import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 import { getOwnedCommunityOptions } from '@/lib/community-ownership'
 import {
   DEFAULT_WAIVER_TEXT,
@@ -31,14 +32,83 @@ function sgDateString(date: Date): string {
   return extractSgDateAndTimes(date).date
 }
 
-// Same weekday as the previous session, always at least a week later and never in the past.
-function nextSameWeekdayDate(lastStartsAt: Date): string {
-  const earliest = getTemplateSessionDate()
-  let cursor = lastStartsAt.getTime() + 7 * 24 * 60 * 60 * 1000
-  for (let i = 0; i < 260 && sgDateString(new Date(cursor)) < earliest; i += 1) {
-    cursor += 7 * 24 * 60 * 60 * 1000
+const hourMs = 60 * 60 * 1000
+const weekMs = 7 * 24 * hourMs
+
+// Keep the Singapore weekday and time, even when repeating an old archive.
+function nextSameWeekdayStart(lastStartsAt: Date): Date {
+  const gapMs = Date.parse(getTemplateSessionDate()) - Date.parse(sgDateString(lastStartsAt))
+  const weeks = Math.max(1, Math.ceil(gapMs / weekMs))
+  return new Date(lastStartsAt.getTime() + weeks * weekMs)
+}
+
+async function nextAvailableDate(source: { hostId: string; startsAt: Date; endsAt: Date | null }) {
+  const first = nextSameWeekdayStart(source.startsAt)
+  const duration =
+    source.endsAt && source.endsAt > source.startsAt
+      ? source.endsAt.getTime() - source.startsAt.getTime()
+      : hourMs
+  const schedule = await getPublishedTimes(source.hostId, first)
+  let candidate = first.getTime()
+  // The schedule is chronological. Back-to-back sessions are fine. When a session
+  // spans multiple weeks, jump to the first matching weekday at or after its end.
+  for (const slot of schedule) {
+    const start = slot.startsAt.getTime()
+    if (start >= candidate + duration) break
+    const end = slot.endsAt?.getTime() ?? start + hourMs
+    if (end > candidate) candidate += Math.ceil((end - candidate) / weekMs) * weekMs
   }
-  return sgDateString(new Date(cursor))
+  return sgDateString(new Date(candidate))
+}
+
+// A repeat starts a new session. Read only editable session details, never attendance or receipts.
+async function getRepeatSource(id: string, hostId: string) {
+  return prisma.hostedEvent.findFirst({
+    where: { id, hostId, status: { in: ['PUBLISHED', 'ARCHIVED'] } },
+    select: {
+      id: true,
+      hostId: true,
+      status: true,
+      title: true,
+      description: true,
+      category: true,
+      communitySlug: true,
+      startsAt: true,
+      endsAt: true,
+      locationName: true,
+      locationUrl: true,
+      routeUrl: true,
+      latitude: true,
+      longitude: true,
+      coverImage: true,
+      listedOnMap: true,
+      sweatTags: true,
+      paceOrLevel: true,
+      wetWeatherPlan: true,
+      soloFriendly: true,
+      requireEmergencyContact: true,
+      cancelCutoffHours: true,
+      groupBuckets: true,
+      capacity: true,
+      priceCents: true,
+      waiverText: true,
+    },
+  })
+}
+
+async function getPublishedTimes(hostId: string, first: Date) {
+  return prisma.hostedEvent.findMany({
+    where: {
+      hostId,
+      status: 'PUBLISHED',
+      OR: [
+        { endsAt: { gt: first } },
+        { endsAt: null, startsAt: { gt: new Date(first.getTime() - hourMs) } },
+      ],
+    },
+    orderBy: { startsAt: 'asc' },
+    select: { startsAt: true, endsAt: true },
+  })
 }
 
 interface PageProps {
@@ -50,15 +120,21 @@ interface PageProps {
     club?: string
     fresh?: string
     setup?: string
+    repeat?: string | string[]
   }>
 }
 
 export default async function HostNewEventPage({ searchParams }: PageProps) {
   const [host, query] = await Promise.all([getCurrentHost(), searchParams])
-  const fromSetup = query.setup === '1'
-  const preset = findHostSessionTemplate(query.vibe)
+  const repeatId = query.repeat
+  if (repeatId !== undefined) {
+    if (typeof repeatId !== 'string' || !/^[a-zA-Z0-9_-]{1,160}$/.test(repeatId)) notFound()
+    if (!host) redirect(`/host?next=${encodeURIComponent(`/host/new?repeat=${repeatId}`)}`)
+  }
+  const fromSetup = !repeatId && query.setup === '1'
+  const preset = repeatId ? undefined : findHostSessionTemplate(query.vibe)
   const clubSlug =
-    typeof query.club === 'string' && query.club.length <= 160 ? query.club.trim() : ''
+    !repeatId && typeof query.club === 'string' && query.club.length <= 160 ? query.club.trim() : ''
   const setupParams = new URLSearchParams()
   if (clubSlug) setupParams.set('club', clubSlug)
   setupParams.set('step', 'session')
@@ -79,11 +155,29 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
 
   // Returning hosts start from their most recent session unless they chose a template or club.
   const lastEvent =
-    host && !fromSetup && !preset && !linkedClub && query.fresh !== '1'
-      ? await prisma.hostedEvent
-          .findFirst({ where: { hostId: host.id }, orderBy: { startsAt: 'desc' } })
-          .catch(() => null)
-      : null
+    repeatId && host
+      ? await getRepeatSource(repeatId, host.id)
+      : host && !fromSetup && !preset && !linkedClub && query.fresh !== '1'
+        ? await prisma.hostedEvent
+            .findFirst({ where: { hostId: host.id }, orderBy: { startsAt: 'desc' } })
+            .catch(() => null)
+        : null
+
+  if (
+    repeatId &&
+    (!lastEvent ||
+      lastEvent.id !== repeatId ||
+      lastEvent.hostId !== host?.id ||
+      !['PUBLISHED', 'ARCHIVED'].includes(lastEvent.status) ||
+      !hasHostedEventEnded(lastEvent))
+  )
+    notFound()
+
+  const communitySlug =
+    communities.find((community) => community.slug === lastEvent?.communitySlug)?.slug ??
+    linkedClub?.slug ??
+    ''
+  const recapHref = repeatId ? `/host/events/${repeatId}/recap` : null
 
   // A club can host more than one activity. Keep the chosen activity's image and pace.
   const clubActivity =
@@ -95,6 +189,11 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
     clubActivity?.coverImage ||
     preset?.image ||
     getDefaultCoverForCategory(initialCategory)
+  const initialDate = !lastEvent
+    ? getTemplateSessionDate(preset?.id)
+    : repeatId
+      ? await nextAvailableDate(lastEvent)
+      : sgDateString(nextSameWeekdayStart(lastEvent.startsAt))
   const lastTimes = lastEvent ? extractSgDateAndTimes(lastEvent.startsAt, lastEvent.endsAt) : null
 
   return (
@@ -105,15 +204,21 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
           className="mx-auto grid min-h-14 w-full max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-[5%] sm:min-h-[68px] sm:px-[4.4%]"
         >
           <Link
-            href={fromSetup ? setupHref : host ? '/host' : '/'}
+            href={recapHref ?? (fromSetup ? setupHref : host ? '/host' : '/')}
             aria-label={
-              fromSetup ? 'Back to organiser setup' : host ? 'My sessions' : 'Back to home'
+              recapHref
+                ? 'Back to session recap'
+                : fromSetup
+                  ? 'Back to organiser setup'
+                  : host
+                    ? 'My sessions'
+                    : 'Back to home'
             }
             className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm font-medium hover:underline"
           >
             <ArrowLeft className="size-[18px]" aria-hidden />
             <span className="hidden sm:inline">
-              {fromSetup ? 'Setup' : host ? 'My sessions' : 'Home'}
+              {recapHref ? 'Session recap' : fromSetup ? 'Setup' : host ? 'My sessions' : 'Home'}
             </span>
             <span className="sm:hidden">Back</span>
           </Link>
@@ -159,33 +264,31 @@ export default async function HostNewEventPage({ searchParams }: PageProps) {
 
         <LumaEventComposer
           key={
-            fromSetup
-              ? JSON.stringify([host?.id, setupHref, linkedClub?.slug])
-              : query.fresh === '1'
-                ? 'fresh'
-                : (preset?.id ?? 'prefilled')
+            repeatId
+              ? JSON.stringify(['repeat', host?.id, repeatId, communitySlug])
+              : fromSetup
+                ? JSON.stringify([host?.id, setupHref, linkedClub?.slug])
+                : query.fresh === '1'
+                  ? 'fresh'
+                  : (preset?.id ?? 'prefilled')
           }
           setup={fromSetup ? { clubSlug, claimPending } : undefined}
           templateId={preset?.id}
           mode="create"
-          host={host}
+          host={
+            host && { id: host.id, email: host.email, name: host.name, clubName: host.clubName }
+          }
           communities={communities}
-          autoPublish={!fromSetup && query.autopublish === '1'}
-          publishId={query.draft}
-          freshStart={!fromSetup && query.fresh === '1'}
-          prefillFrom={lastEvent ? { title: lastEvent.title } : undefined}
+          autoPublish={!repeatId && !fromSetup && query.autopublish === '1'}
+          publishId={repeatId ? undefined : query.draft}
+          freshStart={!repeatId && !fromSetup && query.fresh === '1'}
+          prefillFrom={lastEvent ? { title: lastEvent.title, repeatId } : undefined}
           initialValues={{
             title: lastEvent?.title ?? preset?.title ?? '',
             description: lastEvent?.description ?? '',
             category: initialCategory,
-            communitySlug: communities.some(
-              (community) => community.slug === lastEvent?.communitySlug,
-            )
-              ? lastEvent!.communitySlug!
-              : (linkedClub?.slug ?? ''),
-            date: lastEvent
-              ? nextSameWeekdayDate(lastEvent.startsAt)
-              : getTemplateSessionDate(preset?.id),
+            communitySlug,
+            date: initialDate,
             startTime: lastTimes?.startTime ?? preset?.startTime ?? '07:30',
             endTime: lastTimes?.endTime ?? preset?.endTime ?? '09:00',
             locationName:

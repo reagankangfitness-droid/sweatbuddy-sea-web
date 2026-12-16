@@ -205,29 +205,36 @@ function PassActions({
     <>
       {qr && <QuickPass ticket={ticket} now={now} origin={origin} compact={compact} />}
       {attended && (
+        <>
+          <Link href={path} prefetch={false} className={primary}>
+            View recap
+          </Link>
+          <Link
+            href={path + '#feedback'}
+            prefetch={false}
+            className="inline-flex min-h-11 items-center gap-1 px-1 text-[14px] font-medium hover:underline"
+          >
+            {ticket.hasFeedback ? 'View feedback' : 'Leave feedback'}
+          </Link>
+        </>
+      )}
+      {!attended && (
         <Link
-          href={path + '#feedback'}
+          href={path}
           prefetch={false}
-          className={ticket.hasFeedback ? secondary : primary}
+          aria-label={action + ' for ' + ticket.event.title}
+          className={
+            waiting
+              ? primary + ' w-full sm:w-auto'
+              : compact
+                ? 'inline-flex min-h-11 items-center justify-center gap-1 px-2 text-[14px] font-medium hover:underline'
+                : secondary + (!qr ? ' w-full' : '')
+          }
         >
-          {ticket.hasFeedback ? 'View feedback' : 'Leave feedback'}
+          {action}
+          {(waiting || compact || !qr) && <ChevronRight className="size-4" aria-hidden />}
         </Link>
       )}
-      <Link
-        href={path}
-        prefetch={false}
-        aria-label={action + ' for ' + ticket.event.title}
-        className={
-          waiting
-            ? primary + ' w-full sm:w-auto'
-            : compact || attended
-              ? 'inline-flex min-h-11 items-center justify-center gap-1 px-2 text-[14px] font-medium hover:underline'
-              : secondary + (!qr ? ' w-full' : '')
-        }
-      >
-        {action}
-        {(waiting || compact || !qr) && <ChevronRight className="size-4" aria-hidden />}
-      </Link>
     </>
   )
 }

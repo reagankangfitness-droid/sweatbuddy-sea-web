@@ -4116,12 +4116,25 @@ model HostedEvent {
   blasts            HostEventBlast[]
   directorySessions DirectorySession[]
   feedbacks         EventFeedback[]
+  recapPhoto        EventRecapPhoto?
   safetyReports     SafetyReport[]
 
   @@index([hostId, startsAt])
   @@index([status, startsAt])
   @@index([seriesId])
   @@map("hosted_events")
+}
+
+// Kept out of public covers and ordinary event queries. The event owns one
+// replaceable group photo, available only through authenticated image routes.
+model EventRecapPhoto {
+  hostedEventId String   @id @map("hosted_event_id")
+  jpeg          Bytes
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  hostedEvent HostedEvent @relation(fields: [hostedEventId], references: [id], onDelete: Cascade)
+
+  @@map("event_recap_photos")
 }
 
 model EventRsvp {

@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
   account: vi.fn(),
   rsvp: vi.fn(),
   feedback: vi.fn(),
+  photo: vi.fn(),
+  next: vi.fn(),
   cutoff: vi.fn(),
   reconcile: vi.fn(),
   position: vi.fn(),
@@ -11,6 +13,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/prisma', () => ({
   prisma: { eventRsvp: { findUnique: mocks.rsvp }, eventFeedback: { findUnique: mocks.feedback } },
 }))
+vi.mock('@/lib/recap-next', () => ({ getRecapNext: mocks.next }))
+vi.mock('@/lib/recap-photo', () => ({ hasRecapPhoto: mocks.photo }))
 vi.mock('@/lib/host-auth', () => ({ getCurrentHost: mocks.account }))
 vi.mock('@/lib/hosted-events', () => ({
   computeCancelCutoffState: mocks.cutoff,
@@ -36,6 +40,8 @@ beforeEach(() => {
   vi.resetAllMocks()
   mocks.cutoff.mockReturnValue({ isPastCutoff: false })
   mocks.account.mockResolvedValue(null)
+  mocks.photo.mockResolvedValue(false)
+  mocks.next.mockResolvedValue(null)
   mocks.rsvp.mockResolvedValue({
     id: 'rsvp-1',
     ticketCode: 'SB-ROSTER',
@@ -83,6 +89,51 @@ describe('ticket feedback privacy', () => {
     expect(mocks.feedback).toHaveBeenCalledWith(
       expect.objectContaining({ where: { rsvpId: 'rsvp-1' } }),
     )
+  })
+})
+
+describe('post-session recaps', () => {
+  async function pastTicket() {
+    const ticket = await mocks.rsvp()
+    ticket.hostedEvent.startsAt = new Date(Date.now() - 7200_000)
+    mocks.photo.mockResolvedValue(true)
+    mocks.next.mockResolvedValue({ passHref: '/e/next/ticket/SB-PRIVATE-NEXT' })
+    return ticket
+  }
+  it('only includes the group photo and next pass for the verified checked-in owner', async () => {
+    await pastTicket()
+    for (const viewer of [null, { email: 'other@example.com' }]) {
+      mocks.account.mockResolvedValue(viewer)
+      const output = serialize(await TicketPage(context))
+      expect(output).not.toContain('SB-PRIVATE-NEXT')
+      expect(output).not.toContain('PRIVATE-ATTENDEE-NOTE')
+      expect(output).not.toContain('"hasPhoto":true')
+    }
+    expect(mocks.photo).not.toHaveBeenCalled()
+    expect(mocks.next).not.toHaveBeenCalled()
+    mocks.account.mockResolvedValue({ email: 'GUEST@example.com' })
+    const output = serialize(await TicketPage(context))
+    expect(output).toContain('SB-PRIVATE-NEXT')
+    expect(output).toContain('"hasPhoto":true')
+    expect(mocks.photo).toHaveBeenCalledWith('event-1')
+    expect(mocks.next).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'event-1' }),
+      'guest@example.com',
+    )
+  })
+  it('keeps recap data off live, cancelled and unchecked passes', async () => {
+    mocks.account.mockResolvedValue({ email: 'guest@example.com' })
+    await TicketPage(context)
+    const ticket = await pastTicket()
+    mocks.rsvp.mockResolvedValue({ ...ticket, checkedInAt: null })
+    await TicketPage(context)
+    mocks.rsvp.mockResolvedValue({
+      ...ticket,
+      hostedEvent: { ...ticket.hostedEvent, status: 'CANCELLED' },
+    })
+    await TicketPage(context)
+    expect(mocks.photo).not.toHaveBeenCalled()
+    expect(mocks.next).not.toHaveBeenCalled()
   })
 })
 

@@ -22,14 +22,18 @@ export const metadata: Metadata = {
 }
 
 interface PageProps {
-  searchParams: Promise<{ next?: string; error?: string }>
+  searchParams: Promise<{ next?: string; error?: string; view?: string }>
 }
 
 export default async function HostDashboardPage({ searchParams }: PageProps) {
   const [host, query] = await Promise.all([getCurrentHost(), searchParams])
 
   if (!host) {
-    const safeNext = query.next?.startsWith('/host') ? query.next : '/host'
+    const safeNext = query.next?.startsWith('/host')
+      ? query.next
+      : query.view === 'past'
+        ? '/host?view=past'
+        : '/host'
     return (
       <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
         <HostWorkspaceHeader />
@@ -79,6 +83,7 @@ export default async function HostDashboardPage({ searchParams }: PageProps) {
     getLatestSetupClub(host.email).catch(() => null),
   ])
 
+  const initialView = query.view === 'past' || query.view === 'cancelled' ? query.view : 'upcoming'
   const summaries = events.map((event): HostSessionSummary => {
     const view = sessionView(event, now)
     return {
@@ -102,7 +107,12 @@ export default async function HostDashboardPage({ searchParams }: PageProps) {
     <div className="min-h-screen bg-[#FAF9F6] text-[#0A0A0A]">
       <HostWorkspaceHeader host={host} />
       <main className="mx-auto w-full max-w-[640px] px-[5%] pb-16 pt-5 sm:px-6 sm:pt-8 lg:max-w-[1120px] lg:px-10 lg:pt-9">
-        <HostSessions sessions={summaries} latestClub={latestClub} />
+        <HostSessions
+          key={initialView}
+          initialView={initialView}
+          sessions={summaries}
+          latestClub={latestClub}
+        />
       </main>
     </div>
   )

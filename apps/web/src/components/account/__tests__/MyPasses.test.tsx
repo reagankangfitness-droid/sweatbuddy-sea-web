@@ -155,6 +155,10 @@ describe('My passes', () => {
       ],
       'history',
     )
+    const recaps = [...mount.querySelectorAll('a')].filter(
+      (link) => link.textContent === 'View recap',
+    )
+    expect(recaps.map((link) => link.getAttribute('href'))).toEqual(['/e/past/ticket/SB-past'])
     const links = mount.querySelectorAll('a[href$="#feedback"]')
     expect(links).toHaveLength(1)
     expect(links[0].getAttribute('href')).toBe('/e/past/ticket/SB-past#feedback')

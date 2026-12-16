@@ -11,10 +11,11 @@ interface Props {
     email: string
   } | null
   roster?: boolean
+  pastSessions?: boolean
   backToClub?: string
 }
 
-export function HostWorkspaceHeader({ host, roster = false, backToClub }: Props) {
+export function HostWorkspaceHeader({ host, roster = false, pastSessions, backToClub }: Props) {
   const display = host?.clubName || host?.name || host?.email || ''
   const initials = display
     .split(/\s+/)
@@ -30,12 +31,18 @@ export function HostWorkspaceHeader({ host, roster = false, backToClub }: Props)
       >
         <Link
           href={
-            backToClub ? '/communities/' + encodeURIComponent(backToClub) : roster ? '/host' : '/'
+            backToClub
+              ? '/communities/' + encodeURIComponent(backToClub)
+              : pastSessions
+                ? '/host?view=past'
+                : roster
+                  ? '/host'
+                  : '/'
           }
           className="inline-flex min-h-11 items-center gap-1.5 justify-self-start text-[13px] font-medium hover:underline sm:text-sm"
         >
           <ArrowLeft className="size-4 shrink-0" aria-hidden />
-          {backToClub ? 'Club' : roster ? 'Sessions' : 'Home'}
+          {backToClub ? 'Club' : roster || pastSessions ? 'Sessions' : 'Home'}
         </Link>
         <Link
           href="/"

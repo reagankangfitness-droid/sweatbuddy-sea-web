@@ -105,8 +105,8 @@ interface LumaEventComposerProps {
   setup?: { clubSlug: string; claimPending: boolean }
   /** Ignore and clear any locally saved draft (used by "Start fresh"). */
   freshStart?: boolean
-  /** Set when the form was pre-filled from the host's most recent session. */
-  prefillFrom?: { title: string }
+  /** A specific repeat is isolated from the default most-recent-session prefill. */
+  prefillFrom?: { title: string; repeatId?: string }
 }
 
 export interface SavedDraftPayload {
@@ -154,10 +154,12 @@ export function LumaEventComposer({
   prefillFrom,
 }: LumaEventComposerProps) {
   const router = useRouter()
+  const repeatId = prefillFrom?.repeatId
   // Keep an unrelated draft intact, including when a first session is published.
   // Separate pending and approved drafts so a reload never silently switches affiliation.
-  const draftStorageKey =
-    setup && host
+  const draftStorageKey = repeatId
+    ? `${DRAFT_STORAGE_KEY}:repeat:${JSON.stringify([host?.id, repeatId, initialValues.communitySlug])}`
+    : setup && host
       ? `${DRAFT_STORAGE_KEY}:setup:${JSON.stringify([host.id, setup.clubSlug, initialValues.communitySlug, templateId])}`
       : DRAFT_STORAGE_KEY
   const [draftState, setDraftState] = useState<
@@ -503,8 +505,9 @@ export function LumaEventComposer({
     }
   }, [draft, draftState, draftStorageKey, mode])
 
-  const setupClub = setup && communities.find((club) => club.slug === draft.communitySlug)
-  const unavailableClub = setup && draft.communitySlug && !setupClub
+  const setupClub =
+    (setup || repeatId) && communities.find((club) => club.slug === draft.communitySlug)
+  const unavailableClub = (setup || repeatId) && draft.communitySlug && !setupClub
 
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -699,7 +702,11 @@ export function LumaEventComposer({
             tabIndex={-1}
             className="text-[clamp(25px,7vw,32px)] font-semibold leading-[1.12] tracking-[-0.055em] outline-none sm:text-[38px] lg:text-[44px]"
           >
-            {reviewing ? 'Review your session' : 'Create a session'}
+            {reviewing
+              ? 'Review your session'
+              : repeatId
+                ? 'Plan another session'
+                : 'Create a session'}
           </h1>
           {reviewing ? (
             <button
@@ -760,20 +767,38 @@ export function LumaEventComposer({
         </>
       ) : (
         <form onSubmit={handleFormSubmit} noValidate>
-          {isCreate && prefillFrom && draftState?.status === 'ready' && !draftState.restored && (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/10 bg-white px-4 py-3 text-sm">
-              <span>
-                Based on your last session, <strong>“{prefillFrom.title}”</strong>.
+          {isCreate && repeatId && (
+            <div className="mb-5 flex items-start gap-2.5 text-[14px] leading-snug text-[#52534D] [overflow-wrap:anywhere] sm:items-center">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#F4EB7A] text-black">
+                <Repeat className="size-4" aria-hidden />
               </span>
-              <button
-                type="button"
-                onClick={() => router.push('/host/new?fresh=1')}
-                className="font-medium underline underline-offset-4"
-              >
-                Start fresh
-              </button>
+              <p>
+                {draftState?.status === 'ready' && draftState.restored
+                  ? 'Your saved draft'
+                  : 'New draft'}{' '}
+                from <strong className="font-semibold text-[#11120F]">{prefillFrom?.title}</strong>.
+                Edit any detail before you publish.
+              </p>
             </div>
           )}
+          {isCreate &&
+            !repeatId &&
+            prefillFrom &&
+            draftState?.status === 'ready' &&
+            !draftState.restored && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-black/10 bg-white px-4 py-3 text-sm">
+                <span>
+                  Based on your last session, <strong>“{prefillFrom.title}”</strong>.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => router.push('/host/new?fresh=1')}
+                  className="font-medium underline underline-offset-4"
+                >
+                  Start fresh
+                </button>
+              </div>
+            )}
           <div className="grid items-start gap-5 sm:gap-6 lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)] lg:gap-x-12 lg:gap-y-5">
             <div className="min-w-0">
               <SessionCover

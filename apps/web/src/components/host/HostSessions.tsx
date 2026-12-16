@@ -26,16 +26,22 @@ const views = [
 ] as const
 
 function BookingSummary({ session: s }: { session: HostSessionSummary }) {
-  const parts = [
-    s.view !== 'cancelled' &&
-      `${s.confirmed}${s.capacity === null ? '' : ' / ' + s.capacity} booked`,
-    (s.checkedIn > 0 || s.view === 'past') && `${s.checkedIn} checked in`,
+  const upcoming = [
+    `${s.confirmed}${s.capacity === null ? '' : ' / ' + s.capacity} booked`,
+    s.checkedIn > 0 && `${s.checkedIn} checked in`,
     s.waiting > 0 && `${s.waiting} waiting`,
     s.held > 0 && `${s.held} held`,
   ]
+  const attendance = s.confirmed
+    ? `${s.checkedIn} of ${s.confirmed} checked in`
+    : 'No confirmed bookings'
   return (
     <p className="mt-1.5 text-balance text-[13px] leading-snug text-[#555650]">
-      {s.view === 'cancelled' ? 'Cancelled' : parts.filter(Boolean).join(' · ')}
+      {s.view === 'cancelled'
+        ? 'Cancelled'
+        : s.view === 'past'
+          ? attendance
+          : upcoming.filter(Boolean).join(' · ')}
     </p>
   )
 }
@@ -152,7 +158,8 @@ function FeaturedSession({ session: s }: { session: HostSessionSummary }) {
 }
 
 function SessionRow({ session: s }: { session: HostSessionSummary }) {
-  const href = `/host/events/${s.id}`
+  const past = s.view === 'past'
+  const href = `/host/events/${s.id}` + (past ? '/recap' : '')
   return (
     <li className="flex items-center gap-3 py-4 lg:gap-5 lg:py-5">
       <div className="size-[68px] shrink-0 overflow-hidden rounded-2xl bg-black/5 max-[360px]:size-14 sm:size-20 lg:aspect-[1.45/1] lg:h-[82px] lg:w-auto">
@@ -180,16 +187,21 @@ function SessionRow({ session: s }: { session: HostSessionSummary }) {
         <div className="lg:hidden">
           <BookingSummary session={s} />
         </div>
+        {past && (
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold lg:hidden">
+            View recap <ArrowRight aria-hidden className="size-3.5" />
+          </span>
+        )}
       </Link>
       <div className="hidden w-[230px] shrink-0 lg:block">
         <BookingSummary session={s} />
       </div>
       <Link
         href={href}
-        aria-label={`Manage guests for ${s.title}`}
+        aria-label={(past ? 'View recap for ' : 'Manage guests for ') + s.title}
         className="hidden min-h-11 items-center gap-1 rounded-full border border-black/20 px-4 text-sm font-medium hover:border-black lg:inline-flex"
       >
-        Guest list
+        {past ? 'View recap' : 'Guest list'}
         <ChevronRight className="size-4" aria-hidden />
       </Link>
       <div className="-mr-2">
@@ -202,11 +214,13 @@ function SessionRow({ session: s }: { session: HostSessionSummary }) {
 export function HostSessions({
   sessions,
   latestClub,
+  initialView = 'upcoming',
 }: {
+  initialView?: HostSessionView
   sessions: HostSessionSummary[]
   latestClub?: { slug: string; name: string; status: 'pending' | 'approved' } | null
 }) {
-  const [view, setView] = useState<HostSessionView>('upcoming')
+  const [view, setView] = useState<HostSessionView>(initialView)
   const [search, setSearch] = useState('')
   const [searching, setSearching] = useState(false)
   const term = search.trim().toLowerCase()
@@ -299,6 +313,10 @@ export function HostSessions({
                   aria-pressed={view === t.key}
                   onClick={() => {
                     setView(t.key)
+                    const url = new URL(window.location.href)
+                    if (t.key === 'upcoming') url.searchParams.delete('view')
+                    else url.searchParams.set('view', t.key)
+                    window.history.replaceState(null, '', url)
                     setSearch('')
                   }}
                   className="relative -mb-px flex h-12 items-center gap-1.5 border-b-2 border-transparent text-[13px] font-medium text-[#63645D] hover:text-black aria-pressed:border-black aria-pressed:text-black max-[355px]:text-xs sm:gap-2 sm:text-[15px]"
@@ -356,7 +374,9 @@ export function HostSessions({
                   Coming up
                 </h2>
               )}
-              <ul className="divide-y divide-black/10 border-y border-black/10">
+              <ul
+                className={`divide-y divide-black/10 border-b border-black/10 ${next || searching ? 'border-t' : ''}`}
+              >
                 {rows.map((s) => (
                   <SessionRow key={s.id} session={s} />
                 ))}

@@ -13,6 +13,8 @@ import {
   type PublicHostedEventBeacon,
 } from '@/lib/hosted-events'
 import { reconcileAndBackfillEvent } from '@/lib/hosted-event-waitlist'
+import { RecapPhotoEditor } from '@/components/host/RecapPhotoEditor'
+import { canShowRecap, hasRecapPhoto } from '@/lib/recap-photo'
 import { SessionInvite } from '@/components/host/SessionInvite'
 import { hasHostedEventEnded } from '@/lib/hosted-event-time'
 import { invitationFromEvent } from '@/lib/session-invitation'
@@ -198,6 +200,8 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
   })
 
   const { dateLabel, timeLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
+  const showRecap = canShowRecap(event)
+  const hasPhoto = showRecap ? await hasRecapPhoto(event.id) : false
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#0A0A0A]">
@@ -240,6 +244,7 @@ export default async function HostEventRosterPage({ params, searchParams }: Page
             <SessionMenu id={event.id} slug={event.slug} title={event.title} />
           </div>
         </div>
+        {showRecap && <RecapPhotoEditor eventId={event.id} hasPhoto={hasPhoto} />}
         <EventRosterClient
           eventId={event.id}
           slug={event.slug}

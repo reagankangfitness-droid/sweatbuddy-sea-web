@@ -1,6 +1,8 @@
 import { count, duration as formatDuration, monthLabel } from './passport-format'
 import { EVENT_TIMEZONE } from '@/lib/event-dates'
 
+const CARD_DOMAIN = 'sweatbuddies.co'
+
 /** Only these aggregate values may be drawn or passed to the device's share sheet. */
 export type ShareTotals = {
   role: 'attended' | 'hosted'
@@ -32,8 +34,7 @@ export function shareCopy({ role, month, minutes, sessions, clubs, people }: Sha
     duration,
     period,
     dateMark,
-    description:
-      'SweatBuddies IRL Passport · ' + period + '. ' + label + ' · ' + duration + '. ' + message,
+    description: `SweatBuddies IRL Passport · ${period}. ${label} · ${duration}. ${message} ${CARD_DOMAIN}`,
   }
 }
 
@@ -129,10 +130,12 @@ export async function renderShareCard(copy: ReturnType<typeof shareCopy>): Promi
   ctx.moveTo(18, 199)
   ctx.lineTo(342, 199)
   ctx.stroke()
-  ctx.font = '550 13px ' + family
-  ctx.fillText('IRL Passport', 18, 231)
+  ctx.font = '500 12px ' + family
+  ctx.fillText('IRL Passport · ' + copy.period, 18, 230, 200)
   ctx.textAlign = 'right'
-  ctx.fillText(copy.period, 342, 231)
+  ctx.fillStyle = '#185239'
+  ctx.font = '600 13px ' + family
+  ctx.fillText(CARD_DOMAIN, 342, 230, 112)
   return new Promise((resolve, reject) => {
     canvas.toBlob((png) => (png ? resolve(png) : reject(new Error('PNG unavailable'))), 'image/png')
   })

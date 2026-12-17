@@ -103,6 +103,7 @@ describe('PassportShare', () => {
     expect(image.src).toBe(link.href)
     expect(link.download).toBe('irl-passport-attended-2026-12.png')
     expect(image.alt).toContain('Estimated time together')
+    expect(image.alt).toContain('sweatbuddies.co')
     await click('Share image')
     expect(share).toHaveBeenCalledWith({ files: [makeURL.mock.calls[0][0]] })
     await click('Close')
@@ -115,6 +116,7 @@ describe('PassportShare', () => {
     })
     await render(hosted)
     await click('Share')
+    expect(document.querySelector('img')?.alt).toContain('sweatbuddies.co')
     expect(document.querySelector('a[download]')?.getAttribute('download')).toBe(
       'irl-passport-hosted-2026-11.png',
     )

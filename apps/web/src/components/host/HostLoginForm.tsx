@@ -26,6 +26,9 @@ export function HostLoginForm({
   )
   const [sentEmail, setSentEmail] = useState<string | null>(null)
   const [devLoginUrl, setDevLoginUrl] = useState<string | null>(null)
+  const [path, query] = next.split('?')
+  const passport = variant === 'passes' && path === '/me/passport'
+  const hostedPassport = passport && new URLSearchParams(query).get('view') === 'hosted'
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -92,7 +95,9 @@ export function HostLoginForm({
           Check your inbox
         </h2>
         <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">
-          We sent a 1-tap sign-in link to{' '}
+          {passport
+            ? 'We sent your IRL Passport sign-in link to'
+            : 'We sent a 1-tap sign-in link to'}{' '}
           <span className="font-medium text-[#0A0A0A]">{sentEmail}</span>. Valid for 20 minutes.
         </p>
 
@@ -126,7 +131,7 @@ export function HostLoginForm({
     return (
       <form onSubmit={handleSubmit} noValidate className="mt-6">
         <label htmlFor="pass-email" className="text-sm font-semibold">
-          {variant === 'organiser' ? 'Organiser email' : 'Booking email'}
+          {variant === 'organiser' || hostedPassport ? 'Organiser email' : 'Booking email'}
         </label>
         <input
           id="pass-email"
@@ -158,7 +163,9 @@ export function HostLoginForm({
           {!submitting && <ArrowRight aria-hidden className="size-[18px]" />}
         </button>
         <p className="mt-3 text-sm text-[#5D5F58]">
-          We&apos;ll email you a 1-tap sign-in link. No password needed.
+          {passport
+            ? 'We’ll email you a link to open your private IRL Passport.'
+            : "We'll email you a 1-tap sign-in link. No password needed."}
         </p>
       </form>
     )

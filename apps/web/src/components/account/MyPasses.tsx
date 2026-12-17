@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { PassportLink } from '@/components/passport/PassportLink'
 import { ArrowRight, Check, Clock3, History, RefreshCw, Ticket } from 'lucide-react'
 import type { MyTicketItem } from '@/lib/my-passes'
 import { groupPasses, offerDeadline, passPath, type PassView } from '@/lib/pass-state'
@@ -182,6 +183,9 @@ export function MyPasses({ tickets, serverNowMs, qrOrigin, initialView }: Props)
         )}
         {featured && (
           <FeaturedPass key={featured.ticket.id} pass={featured} now={now} origin={qrOrigin} />
+        )}
+        {view !== 'waitlist' && (
+          <PassportLink role="attended" className={featured ? 'mt-5 md:mt-7' : ''} />
         )}
         {sections.map(
           ({ label, items }) =>

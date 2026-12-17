@@ -33,6 +33,18 @@ export default async function RecapPage({ params }: { params: Promise<{ id: stri
       category: true,
       communitySlug: true,
       seriesId: true,
+      // Keep personal contact details out of the recap while excluding the host's own check-in.
+      _count: {
+        select: {
+          rsvps: {
+            where: {
+              status: 'CONFIRMED',
+              checkedInAt: { not: null, lte: new Date() },
+              NOT: { email: { equals: host.email.trim(), mode: 'insensitive' } },
+            },
+          },
+        },
+      },
     },
   })
   if (!event) notFound()
@@ -46,7 +58,13 @@ export default async function RecapPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#11120F]">
       <HostWorkspaceHeader host={host} pastSessions />
-      <HostSessionRecap event={event} stats={stats} hasPhoto={hasPhoto} next={next} />
+      <HostSessionRecap
+        passportEligible={event._count.rsvps > 0}
+        event={event}
+        stats={stats}
+        hasPhoto={hasPhoto}
+        next={next}
+      />
     </div>
   )
 }

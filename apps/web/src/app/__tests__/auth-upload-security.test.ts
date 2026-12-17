@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { HostLoginForm } from '@/components/host/HostLoginForm'
 import { POST as adminLogin } from '@/app/api/admin/login/route'
 import { POST as requestLink } from '@/app/api/host/auth/request/route'
 import { POST as uploadCover } from '@/app/api/host/upload-cover/route'
@@ -10,13 +13,14 @@ const mocks = vi.hoisted(() => ({
   limit: vi.fn(),
   host: vi.fn(),
   send: vi.fn(),
+  sign: vi.fn(() => 'signed-test-link'),
   upload: vi.fn(),
   verifyPassword: vi.fn(),
 }))
 vi.mock('@/lib/rate-limit', () => ({ checkApiRateLimit: mocks.limit }))
 vi.mock('@/lib/host-auth', () => ({
   getCurrentHost: mocks.host,
-  createHostMagicToken: () => 'signed-test-link',
+  createHostMagicToken: mocks.sign,
   sanitizeAccountNextPath: (next?: string) => next ?? '/host/new',
 }))
 vi.mock('@/lib/email', () => ({ sendEmail: mocks.send }))
@@ -127,6 +131,40 @@ describe('authentication and upload access controls', () => {
     expect(email.text).toContain('waitlist')
     expect(email.text).toContain('20 minutes')
     expect(email.text).not.toContain('host workspace')
+  })
+
+  it.each([
+    ['/me/passport', 'Booking email', 'session stamps'],
+    ['/me/passport?stamp=event-1', 'Booking email', 'session stamps'],
+    ['/me/passport?month=2026-12&view=hosted&stamp=event-2', 'Organiser email', 'host stamps'],
+  ])(
+    'uses passport sign-in copy and preserves the return path for %s',
+    async (next, label, detail) => {
+      const form = renderToStaticMarkup(createElement(HostLoginForm, { variant: 'passes', next }))
+      expect(form).toContain(label)
+      expect(form).toContain('private IRL Passport')
+      expect((await requestLink(linkRequest(next))).status).toBe(200)
+      expect(mocks.sign).toHaveBeenCalledWith(expect.objectContaining({ next }))
+      expect(mocks.send).toHaveBeenCalledOnce()
+      const email = mocks.send.mock.calls[0][0]
+      expect(email.subject).toBe('Open your SweatBuddies IRL Passport')
+      expect(email.html).toContain('Open my IRL Passport')
+      for (const body of [email.html, email.text]) {
+        expect(body).toContain(detail)
+        expect(body).toContain('20 minutes')
+        expect(body).toContain('https://www.sweatbuddies.co/host/verify?token=signed-test-link')
+        expect(body).not.toContain('host workspace')
+        expect(body).not.toContain('event-')
+      }
+    },
+  )
+
+  it('keeps the default host sign-in copy for a regular workspace link', async () => {
+    await requestLink(linkRequest('/host?view=past'))
+    const email = mocks.send.mock.calls[0][0]
+    expect(email.subject).toBe('Sign in to SweatBuddies Host')
+    expect(email.text).toContain('host workspace')
+    expect(email.html).not.toContain('IRL Passport')
   })
 
   it('uses a safe production fallback and rejects insecure configured email origins', () => {

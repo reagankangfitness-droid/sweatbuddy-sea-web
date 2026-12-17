@@ -1,5 +1,13 @@
 import Link from 'next/link'
-import { ArrowLeft, ChevronDown, CircleUserRound, Globe, Ticket, UsersRound } from 'lucide-react'
+import {
+  ArrowLeft,
+  BookOpen,
+  ChevronDown,
+  CircleUserRound,
+  Globe,
+  Ticket,
+  UsersRound,
+} from 'lucide-react'
 import { HostSignOutButton } from './HostSignOutButton'
 import { WorkspaceMenu } from './WorkspaceMenu'
 
@@ -86,6 +94,10 @@ export function HostWorkspaceHeader({ host, roster = false, pastSessions, backTo
               <Link href="/me?tab=profile">
                 <CircleUserRound className="size-4" aria-hidden />
                 Edit profile
+              </Link>
+              <Link href="/me/passport?view=hosted" prefetch={false}>
+                <BookOpen className="size-4" aria-hidden />
+                IRL Passport
               </Link>
               <Link href="/me">
                 <Ticket className="size-4" aria-hidden />

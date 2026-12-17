@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import { PassportLink } from '@/components/passport/PassportLink'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   ArrowRight,
@@ -24,6 +25,7 @@ import type { RecapNext } from '@/lib/recap-next'
 type RecapProps = {
   session: {
     attendanceLabel: string
+    passportStart?: string
     category: string
     coverImage: string | null
     dateLabel: string
@@ -255,6 +257,18 @@ export function SessionRecap({ session, feedback, next, hasPhoto, children }: Re
           with {feedback.hostName}
         </p>
         <GroupPhoto session={session} feedback={feedback} hasPhoto={hasPhoto} />
+        {session.passportStart && (
+          <PassportLink
+            role="attended"
+            className="mt-4"
+            stamp={{
+              id: feedback.hostedEventId,
+              category: session.category,
+              title: feedback.eventTitle,
+              startsAt: session.passportStart,
+            }}
+          />
+        )}
       </div>
       <div className="min-w-0 lg:pt-9">
         <SessionFeedbackCard {...feedback} onSaved={setAgain} />

@@ -226,6 +226,8 @@ export default async function TicketConfirmationPage({ params }: PageProps) {
         <SessionRecap
           session={{
             attendanceLabel: title,
+            passportStart:
+              account?.id === event.host.id ? undefined : new Date(event.startsAt).toISOString(),
             dateLabel,
             timeLabel,
             locationName: event.locationName,

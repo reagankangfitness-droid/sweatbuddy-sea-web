@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { PassportLink } from '@/components/passport/PassportLink'
 import { ArrowRight, CheckCircle2, ChevronRight, Repeat2, Send } from 'lucide-react'
 import { RecapPhotoEditor } from './RecapPhotoEditor'
 import { EventCoverVisual } from '@/components/events/EventCoverVisual'
@@ -7,6 +8,7 @@ import type { HostRecapNext } from '@/lib/recap-next'
 import { formatSgEventDateTime } from '@/lib/hosted-events'
 
 interface Props {
+  passportEligible: boolean
   event: {
     id: string
     startsAt: Date
@@ -178,7 +180,7 @@ function NextSteps({ next, id }: { next: HostRecapNext | null; id: string }) {
   )
 }
 
-export function HostSessionRecap({ event, stats, hasPhoto, next }: Props) {
+export function HostSessionRecap({ passportEligible, event, stats, hasPhoto, next }: Props) {
   const { dateLabel } = formatSgEventDateTime(event.startsAt, event.endsAt)
   return (
     <main className="mx-auto grid w-full max-w-[610px] grid-cols-[minmax(0,1fr)] items-start px-[5%] pb-10 pt-5 [overflow-wrap:anywhere] sm:px-8 sm:pt-8 lg:max-w-[1200px] lg:grid-cols-[minmax(0,1.23fr)_minmax(0,1fr)] lg:gap-x-[clamp(48px,6vw,92px)] lg:px-12 lg:pt-[clamp(36px,6vh,72px)]">
@@ -216,6 +218,18 @@ export function HostSessionRecap({ event, stats, hasPhoto, next }: Props) {
             Guest list <ArrowRight className="size-[17px]" aria-hidden />
           </Link>
         </div>
+        {passportEligible && stats.attended > 0 && (
+          <PassportLink
+            role="hosted"
+            className="mt-4"
+            stamp={{
+              id: event.id,
+              category: event.category,
+              title: event.title,
+              startsAt: event.startsAt.toISOString(),
+            }}
+          />
+        )}
       </div>
       <div className="min-w-0 pt-5 sm:pt-7 lg:pt-9">
         <Feedback stats={stats} />

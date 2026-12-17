@@ -14,6 +14,7 @@ export function MobileBottomNav() {
     pathname === '/' ||
     pathname === '/map' ||
     pathname === '/me' ||
+    pathname === '/me/passport' ||
     pathname === '/saved' ||
     pathname === '/host' ||
     HIDDEN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix))

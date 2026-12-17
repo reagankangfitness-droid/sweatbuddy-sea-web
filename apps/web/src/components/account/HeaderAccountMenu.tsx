@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   ArrowRight,
+  BookOpen,
   Calendar,
   CheckCircle2,
   ExternalLink,
@@ -362,6 +363,15 @@ export function HeaderAccountMenu({ variant = 'light' }: HeaderAccountMenuProps)
             >
               <Ticket className="h-4 w-4 text-[#525252]" />
               My passes
+            </Link>
+            <Link
+              href="/me/passport"
+              prefetch={false}
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[#0A0A0A] transition-colors hover:bg-[#F6F6F5]"
+            >
+              <BookOpen className="h-4 w-4 text-[#525252]" aria-hidden />
+              IRL Passport
             </Link>
             <Link
               href="/host"

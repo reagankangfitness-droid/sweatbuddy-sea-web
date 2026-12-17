@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import {
   ArrowLeft,
+  BookOpen,
   Bookmark,
   CalendarDays,
   ChevronDown,
@@ -13,7 +14,19 @@ import { WorkspaceMenu } from '@/components/host/WorkspaceMenu'
 
 type Account = { name: string | null; email: string; clubName: string | null }
 
-export function PassHeader({ account }: { account?: Account | null }) {
+export function PassHeader({
+  account,
+  passportBack,
+}: {
+  account?: Account | null
+  passportBack?: 'attended' | 'hosted'
+}) {
+  const back =
+    passportBack === 'attended'
+      ? { href: '/me?view=history', label: 'Passes' }
+      : passportBack === 'hosted'
+        ? { href: '/host?view=past', label: 'Sessions' }
+        : { href: '/map', label: 'Explore' }
   const name = account?.name || account?.clubName || account?.email.split('@')[0] || ''
   const initials = name
     .trim()
@@ -29,11 +42,11 @@ export function PassHeader({ account }: { account?: Account | null }) {
         className="mx-auto grid min-h-[60px] max-w-[1440px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-[5%] text-[13px] font-medium sm:min-h-[72px] sm:px-[4.4%] sm:text-sm"
       >
         <Link
-          href="/map"
+          href={back.href}
           className="inline-flex min-h-11 items-center gap-1.5 justify-self-start hover:underline"
         >
           <ArrowLeft className="size-4 shrink-0" aria-hidden />
-          Explore
+          {back.label}
         </Link>
         <Link
           href="/"
@@ -65,6 +78,10 @@ export function PassHeader({ account }: { account?: Account | null }) {
               <Link href="/me">
                 <Ticket className="size-4" aria-hidden />
                 My passes
+              </Link>
+              <Link href="/me/passport" prefetch={false}>
+                <BookOpen className="size-4" aria-hidden />
+                IRL Passport
               </Link>
               <Link href="/saved">
                 <Bookmark className="size-4" aria-hidden />

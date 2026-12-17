@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { PassportLink } from '@/components/passport/PassportLink'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -366,6 +367,7 @@ export function HostSessions({
               />
             </div>
           )}
+          {view === 'past' && !searching && <PassportLink role="hosted" className="mb-5" />}
           {next && <FeaturedSession session={next} />}
           {rows.length > 0 && (
             <section className={next ? 'mt-8 lg:mt-10' : ''}>
@@ -406,6 +408,7 @@ export function HostSessions({
               ) : null}
             </div>
           )}
+          {view === 'upcoming' && !searching && <PassportLink role="hosted" className="mt-6" />}
           <section aria-labelledby="history" className="mt-9 lg:mt-12">
             <h2
               id="history"

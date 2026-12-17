@@ -63,13 +63,7 @@ export async function POST(request: NextRequest) {
     ? `Hi ${escapeHtml(parsed.data.name.trim())},`
     : 'Hi there,'
 
-  const publishing = nextPath.startsWith('/host/new?autopublish=1&draft=')
-  const passes =
-    nextPath === '/me' || nextPath.startsWith('/me?view=') || nextPath.startsWith('/e/')
-  const passesMessage =
-    'Open this link to see your QR passes, waitlist and past sessions. The link expires in 20 minutes.'
-  const publishMessage =
-    'Open this link in the same browser and on the same device where you reviewed your draft. It will sign you in and publish the session you reviewed. The link expires in 20 minutes.'
+  const copy = signInCopy(nextPath)
 
   const html = `<!doctype html>
 <html>
@@ -78,17 +72,17 @@ export async function POST(request: NextRequest) {
       <tr>
         <td style="padding:28px 28px 20px;background:#000000;border-bottom:1px solid rgba(255,255,255,0.1);">
           <p style="margin:0 0 8px;font-size:11px;letter-spacing:0.12em;text-transform:lowercase;color:#F4EB7A;font-family:monospace;">sweatbuddies</p>
-          <h1 style="margin:0;font-size:22px;line-height:1.25;letter-spacing:-0.02em;color:#F4EB7A;">${publishing ? 'Publish your session' : 'Your sign-in link'}</h1>
+          <h1 style="margin:0;font-size:22px;line-height:1.25;letter-spacing:-0.02em;color:#F4EB7A;">${copy.heading}</h1>
         </td>
       </tr>
       <tr>
         <td style="padding:24px 28px 28px;">
           <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#262626;">${greetingName}</p>
           <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#404040;">
-            ${publishing ? publishMessage : passes ? passesMessage : 'Tap the button below to open your SweatBuddies passes, hosted events, and check-in roster. This link expires in 20 minutes.'}
+            ${copy.message}
           </p>
           <a href="${escapeHtml(verifyUrl)}" style="display:inline-block;padding:12px 24px;background:#F4EB7A;color:#000000;text-decoration:none;border-radius:999px;font-size:14px;font-weight:700;">
-            ${publishing ? 'Sign in and publish' : passes ? 'Open my passes' : 'Sign in to SweatBuddies'}
+            ${copy.button}
           </a>
           <p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#737373;">
             If you didn't request this link, you can safely ignore this email.
@@ -100,17 +94,9 @@ export async function POST(request: NextRequest) {
 </html>`
 
   const text = [
-    publishing
-      ? 'Publish your SweatBuddies session'
-      : passes
-        ? 'Your SweatBuddies passes'
-        : 'SweatBuddies Host Sign-In',
+    copy.textTitle,
     '',
-    publishing
-      ? publishMessage
-      : passes
-        ? passesMessage
-        : 'Use this link to sign in to your SweatBuddies host workspace. It expires in 20 minutes.',
+    copy.textMessage ?? copy.message,
     verifyUrl,
     '',
     'If you did not request this link, you can safely ignore this email.',
@@ -118,11 +104,7 @@ export async function POST(request: NextRequest) {
 
   const emailResult = await sendEmail({
     to: email,
-    subject: publishing
-      ? 'Publish your SweatBuddies session'
-      : passes
-        ? 'Open your SweatBuddies passes'
-        : 'Sign in to SweatBuddies Host',
+    subject: copy.subject,
     html,
     text,
     tags: [{ name: 'type', value: 'host_magic_link' }],
@@ -148,4 +130,50 @@ export async function POST(request: NextRequest) {
     emailSent: emailResult.success,
     ...(isDev ? { devLoginUrl: verifyUrl } : {}),
   })
+}
+
+function signInCopy(nextPath: string) {
+  const [path, query] = nextPath.split('?')
+  if (path === '/me/passport') {
+    const hosted = new URLSearchParams(query).get('view') === 'hosted'
+    return {
+      subject: 'Open your SweatBuddies IRL Passport',
+      heading: 'Your IRL Passport',
+      textTitle: 'Your SweatBuddies IRL Passport',
+      button: 'Open my IRL Passport',
+      message: hosted
+        ? 'Sign in to see your host stamps, hosting hours and returning guests. This link expires in 20 minutes.'
+        : 'Sign in to see your session stamps and time spent together. This link expires in 20 minutes.',
+    }
+  }
+  if (nextPath.startsWith('/host/new?autopublish=1&draft=')) {
+    return {
+      subject: 'Publish your SweatBuddies session',
+      heading: 'Publish your session',
+      textTitle: 'Publish your SweatBuddies session',
+      button: 'Sign in and publish',
+      message:
+        'Open this link in the same browser and on the same device where you reviewed your draft. It will sign you in and publish the session you reviewed. The link expires in 20 minutes.',
+    }
+  }
+  if (nextPath === '/me' || nextPath.startsWith('/me?view=') || nextPath.startsWith('/e/')) {
+    return {
+      subject: 'Open your SweatBuddies passes',
+      heading: 'Your sign-in link',
+      textTitle: 'Your SweatBuddies passes',
+      button: 'Open my passes',
+      message:
+        'Open this link to see your QR passes, waitlist and past sessions. The link expires in 20 minutes.',
+    }
+  }
+  return {
+    subject: 'Sign in to SweatBuddies Host',
+    heading: 'Your sign-in link',
+    textTitle: 'SweatBuddies Host Sign-In',
+    button: 'Sign in to SweatBuddies',
+    message:
+      'Tap the button below to open your SweatBuddies passes, hosted events, and check-in roster. This link expires in 20 minutes.',
+    textMessage:
+      'Use this link to sign in to your SweatBuddies host workspace. It expires in 20 minutes.',
+  }
 }

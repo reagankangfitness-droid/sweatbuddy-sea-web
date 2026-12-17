@@ -36,6 +36,7 @@ const host = {
 }
 const event = {
   id: 'run-1',
+  _count: { rsvps: 4 },
   hostId: host.id,
   status: 'PUBLISHED',
   startsAt: new Date('2020-01-01T00:00:00Z'),
@@ -144,6 +145,17 @@ describe('organiser session recap', () => {
         category: true,
         communitySlug: true,
         seriesId: true,
+        _count: {
+          select: {
+            rsvps: {
+              where: {
+                status: 'CONFIRMED',
+                checkedInAt: { not: null, lte: expect.any(Date) },
+                NOT: { email: { equals: host.email, mode: 'insensitive' } },
+              },
+            },
+          },
+        },
       },
     })
     expect(lookups.attendance).toHaveBeenCalledExactlyOnceWith({
@@ -162,6 +174,9 @@ describe('organiser session recap', () => {
     expect(main.querySelector('img[alt="Group photo"]')?.getAttribute('src')).toBe(
       '/api/host/events/run-1/recap-photo',
     )
+    expect(Array.from(main.querySelectorAll('a'), (a) => a.getAttribute('href'))).toContain(
+      '/me/passport?view=hosted&stamp=run-1',
+    )
     expect(main.textContent).toContain('4 of 5 checked in')
     expect(main.textContent).toContain('67%')
     expect(main.textContent).toContain('2 of 3 said yes')
@@ -174,6 +189,12 @@ describe('organiser session recap', () => {
     expect(href(page, 'Plan another session')).toBe('/host/new?repeat=run-1')
   })
 
+  it('does not offer a stamp if the only check-in belongs to the organiser', async () => {
+    lookups.event.mockResolvedValue({ ...event, _count: { rsvps: 0 } })
+    lookups.attendance.mockResolvedValue([{ ...confirmed, email: host.email, feedback: null }])
+    const page = await render()
+    expect(page.querySelector('a[href*="stamp="]')).toBeNull()
+  })
   it.each([0, 1, 2])('withholds both tags and ratings for %i replies', async (count) => {
     lookups.attendance.mockResolvedValue([
       ...replies.slice(0, count),

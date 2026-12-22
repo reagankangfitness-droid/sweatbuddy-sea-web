@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { revalidatePath } from 'next/cache'
+import { monitorCurationImport } from '@/lib/curation-imports'
 import { isValidCronSecret } from '@/lib/cron-auth'
 import { syncPlatformEvents } from '@/lib/ingest/sync-platforms'
 
@@ -17,10 +18,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const dryRun = request.nextUrl.searchParams.get('dry') === '1' || process.env.INGEST_EVENTS_LIVE !== '1'
+  const dryRun =
+    request.nextUrl.searchParams.get('dry') === '1' || process.env.INGEST_EVENTS_LIVE !== '1'
   const discovery = request.nextUrl.searchParams.get('discover') === '1' ? true : undefined
-  const report = await syncPlatformEvents({ dryRun, discovery })
-  console.info('[ingest-events]', JSON.stringify(report))
-  if (report.changed) revalidatePath('/this-week')
+  const report = await monitorCurationImport('platforms', dryRun, async () => {
+    const result = await syncPlatformEvents({ dryRun, discovery })
+    if (result.changed) revalidatePath('/this-week')
+    return result
+  })
   return NextResponse.json(report)
 }

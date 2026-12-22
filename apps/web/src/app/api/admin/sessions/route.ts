@@ -12,11 +12,12 @@ async function setHostRule(hostName: string, verdict: 'TRUSTED' | 'BLOCKED', sou
   const group = sourceUrl && /meetup\.com/.test(sourceUrl) ? meetupGroupFromUrl(sourceUrl) : null
   const feedKey = group ? `meetup:${group.toLowerCase()}` : null
   const hostKey = hostRuleKey(hostName)
-  await prisma.ingestHostRule.upsert({
-    where: { hostKey },
-    create: { hostKey, hostName: hostName.slice(0, 200), verdict, feedKey },
-    update: { verdict, ...(feedKey ? { feedKey } : {}) },
+  // A second reviewer must explicitly remove an existing decision before changing it.
+  const result = await prisma.ingestHostRule.createMany({
+    data: [{ hostKey, hostName: hostName.slice(0, 200), verdict, feedKey }],
+    skipDuplicates: true,
   })
+  return result.count === 1
 }
 
 async function unauthorized(request: NextRequest) {
@@ -26,7 +27,7 @@ async function unauthorized(request: NextRequest) {
 export async function GET(request: NextRequest) {
   if (await unauthorized(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const sessions = await prisma.directorySession.findMany({
-    where: { status: { in: ['LIVE', 'DRAFT'] } },
+    where: { status: 'LIVE' },
     orderBy: [{ status: 'asc' }, { communitySlug: 'asc' }, { weekday: 'asc' }, { startTime: 'asc' }],
   })
   const hostRules = await prisma.ingestHostRule.findMany({ orderBy: [{ verdict: 'desc' }, { hostName: 'asc' }] }).catch(() => [])
@@ -46,8 +47,6 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ session })
 }
 
-// actions: update | approve | reject | archive | confirm | confirm-all | remove-host-rule
-// approve takes trustHost, reject takes blockHost: a standing decision about an unlisted organiser.
 export async function PATCH(request: NextRequest) {
   if (await unauthorized(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await request.json().catch(() => null)
@@ -72,59 +71,43 @@ export async function PATCH(request: NextRequest) {
   const existing = id ? await prisma.directorySession.findUnique({ where: { id } }) : null
   if (!existing) return NextResponse.json({ error: 'Session not found.' }, { status: 404 })
 
+  if (action === 'trust-host' || action === 'block-host') {
+    const trust = action === 'trust-host'
+    const review = await prisma.curationReview.findUnique({ where: { sessionId: id } })
+    if (existing.communitySlug !== UNLISTED_SLUG || !existing.hostName || existing.hostedEventId ||
+        existing.status !== (trust ? 'LIVE' : 'REJECTED') ||
+        review?.action !== (trust ? 'APPROVED' : 'REJECTED') ||
+        review.sessionVersion.toISOString() !== body.version || existing.updatedAt.toISOString() !== body.version) {
+      return NextResponse.json({ error: 'Refresh the organiser decision before continuing.' }, { status: 409 })
+    }
+    if (!(await setHostRule(existing.hostName, trust ? 'TRUSTED' : 'BLOCKED', existing.sourceUrl))) {
+      return NextResponse.json({ error: 'This organiser already has a decision. Refresh to see it.' }, { status: 409 })
+    }
+    return NextResponse.json({ ok: true })
+  }
+
+  if (existing.status !== 'LIVE') {
+    return NextResponse.json({ error: 'Review drafts in the curation assistant.' }, { status: 409 })
+  }
   if (action === 'update') {
     const parsed = parseSessionInput({ ...existing, ...(body?.data ?? {}) })
     if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 })
     const session = await prisma.directorySession.update({
-      where: { id },
-      data: { ...parsed.data, confirmedAt: existing.status === 'LIVE' ? new Date() : existing.confirmedAt },
+      where: { id, status: 'LIVE' },
+      data: { ...parsed.data, confirmedAt: new Date() },
     })
     revalidatePath('/this-week')
     return NextResponse.json({ session })
   }
 
-  if (action === 'approve') {
-    if (existing.status !== 'DRAFT') return NextResponse.json({ error: 'Only drafts can be approved.' }, { status: 400 })
-    await prisma.$transaction(async (tx) => {
-      // A RECURRING or ONE_OFF draft with targetId is an edit: retire the session it replaces.
-      if (existing.targetId && existing.kind !== 'CANCELLATION') {
-        await tx.directorySession.updateMany({ where: { id: existing.targetId, status: 'LIVE' }, data: { status: 'ARCHIVED' } })
-      }
-      await tx.directorySession.update({ where: { id }, data: { status: 'LIVE', confirmedAt: new Date() } })
-    })
-    let alsoApproved = 0
-    if (body?.trustHost === true && existing.communitySlug === UNLISTED_SLUG && existing.hostName) {
-      await setHostRule(existing.hostName, 'TRUSTED', existing.sourceUrl)
-      // The organiser's other waiting drafts go live with it.
-      const { count } = await prisma.directorySession.updateMany({
-        where: { communitySlug: UNLISTED_SLUG, hostName: existing.hostName, status: 'DRAFT', kind: 'ONE_OFF', createdBy: 'agent' },
-        data: { status: 'LIVE', confirmedAt: new Date() },
-      })
-      alsoApproved = count
-    }
-    revalidatePath('/this-week')
-    return NextResponse.json({ ok: true, alsoApproved })
-  }
-
-  if (action === 'reject' && body?.blockHost === true && existing.communitySlug === UNLISTED_SLUG && existing.hostName) {
-    await setHostRule(existing.hostName, 'BLOCKED', existing.sourceUrl)
-    const { count } = await prisma.directorySession.updateMany({
-      where: { communitySlug: UNLISTED_SLUG, hostName: existing.hostName, status: 'DRAFT' },
-      data: { status: 'REJECTED' },
-    })
-    revalidatePath('/this-week')
-    return NextResponse.json({ ok: true, alsoRejected: Math.max(0, count - 1) })
-  }
-
-  const statusFor: Record<string, string> = { reject: 'REJECTED', archive: 'ARCHIVED' }
-  if (statusFor[action]) {
-    await prisma.directorySession.update({ where: { id }, data: { status: statusFor[action] } })
+  if (action === 'archive') {
+    await prisma.directorySession.updateMany({ where: { id, status: 'LIVE' }, data: { status: 'ARCHIVED' } })
     revalidatePath('/this-week')
     return NextResponse.json({ ok: true })
   }
 
   if (action === 'confirm') {
-    await prisma.directorySession.update({ where: { id }, data: { confirmedAt: new Date() } })
+    await prisma.directorySession.update({ where: { id, status: 'LIVE' }, data: { confirmedAt: new Date() } })
     revalidatePath('/this-week')
     return NextResponse.json({ ok: true })
   }

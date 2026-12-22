@@ -2,6 +2,7 @@
 // work out which session rows to create, update or retire. No database or network here.
 
 import { WEEKDAYS } from '@/lib/weekly-sessions'
+import { timeConflict } from '@/lib/curation-checks'
 import type { ExtractedCancellation, ExtractedEvent } from './extract-events'
 
 export interface ExistingSession {
@@ -37,6 +38,8 @@ export interface SessionDraft {
 /** Sessions from organisers that are not listed communities all share this slug. */
 export const UNLISTED_SLUG = 'unlisted'
 
+// Re-check ownership at write time in case a curator acted after the import read its snapshot.
+export const mutableImport = { createdBy: 'agent', status: { in: ['LIVE', 'DRAFT'] } }
 
 export interface PublishPlan {
   create: SessionDraft[]
@@ -76,9 +79,20 @@ export function planPublish(args: {
   const plan: PublishPlan = { create: [], update: [], archive: [], skipped: [] }
   const active = (s: ExistingSession) => s.status === 'LIVE' || s.status === 'DRAFT'
 
-  // Rows this same post produced on an earlier run. An edited post updates them in place.
-  const mine = existing.filter(
-    (s) => s.sourceUrl === postUrl && s.createdBy === 'agent' && s.kind === 'ONE_OFF' && active(s),
+  // A proposed change and its published original can share both a source and a slot.
+  // Never treat a pending change as a second event on the next import.
+  const sourceRows = existing.filter((s) => s.sourceUrl === postUrl && s.kind === 'ONE_OFF')
+  const reserved = sourceRows.filter(
+    (s) =>
+      s.status !== 'ARCHIVED' &&
+      (s.createdBy === 'curator' || s.status === 'HELD' || s.status === 'REJECTED' || (s.status === 'DRAFT' && s.targetId)),
+  )
+  const imported = sourceRows.filter((s) => s.createdBy === 'agent' && active(s))
+  const mine = imported.filter((s) => !reserved.includes(s))
+  const pending = new Set(
+    existing
+      .filter((s) => s.kind === 'ONE_OFF' && s.targetId && ['DRAFT', 'HELD', 'REJECTED'].includes(s.status))
+      .map((s) => s.targetId),
   )
   const claimed = new Set<string>()
 
@@ -87,17 +101,25 @@ export function planPublish(args: {
     plan.skipped.push(`"${event.title}" on ${event.eventDate} has already happened`)
     return false
   })
+  const slot = (s: Pick<ExistingSession, 'eventDate' | 'startTime'>) => `${s.eventDate}T${s.startTime}`
+  // A post may carry several events. Only link a moved, conflicting reading if
+  // every other event still matches its original slot.
+  const oldSlots = new Set(mine.map(slot))
+  const incomingSlots = new Set(upcoming.map(slot))
+  const unmatched = mine.filter((s) => !incomingSlots.has(slot(s)))
+  const newSlots = [...incomingSlots].filter((key) => !oldSlots.has(key))
+  let uncertainMove = false
 
   for (const event of upcoming) {
     if (!event.startTime) {
       plan.skipped.push(`"${event.title}" on ${event.eventDate} has no start time in the post`)
       continue
     }
+    const conflict = timeConflict(event.title, event.startTime)
     const draft: SessionDraft = {
       communitySlug,
       kind: 'ONE_OFF',
-      // Auto-publish, except where the model itself was unsure of the details.
-      status: event.confidence === 'low' ? 'DRAFT' : 'LIVE',
+      status: conflict || event.confidence === 'low' ? 'DRAFT' : 'LIVE',
       eventDate: event.eventDate,
       startTime: event.startTime,
       endTime: event.endTime,
@@ -106,18 +128,33 @@ export function planPublish(args: {
       note: eventNote(event),
       targetId: null,
       sourceUrl: postUrl,
-      reason: args.reason ?? `Read from ${postUrl} (confidence: ${event.confidence})`,
+      reason: conflict
+        ? 'The start time in the title disagrees with the schedule. Confirm the correct time with the organiser.'
+        : args.reason ?? `Read from ${postUrl} (confidence: ${event.confidence})`,
       ...args.extra,
     }
 
-    const sameSlot = (s: ExistingSession) => s.eventDate === event.eventDate && s.startTime === event.startTime
+    const sameSlot = (s: Pick<ExistingSession, 'eventDate' | 'startTime'>) => slot(s) === slot(event)
+    if (plan.create.some(sameSlot) || plan.update.some((change) => sameSlot(change.data))) continue
     const exact = mine.find((s) => !claimed.has(s.id) && sameSlot(s))
-    // One row before and one event now: the organiser changed the date or time.
-    const moved = !exact && mine.length === 1 && upcoming.length === 1 && !claimed.has(mine[0].id) ? mine[0] : null
+    const canLinkMove = conflict || (mine.length === 1 && upcoming.length === 1)
+    const moved = canLinkMove && unmatched.length === 1 && newSlots.length === 1 ? unmatched[0] : null
     const previous = exact ?? moved
+    if (conflict && previous?.status !== 'LIVE') uncertainMove = true
+    // A time change cannot bypass an earlier review. In a multi-event post, keep
+    // unrelated, identifiable slots editable without guessing which event moved.
+    if (reserved.some(sameSlot) || (!exact && reserved.length > 0) || (previous && pending.has(previous.id))) {
+      if (previous) claimed.add(previous.id)
+      plan.skipped.push(`"${event.title}" has an existing review for this source`)
+      continue
+    }
     if (previous) {
       claimed.add(previous.id)
-      // Keep an admin's approval of a draft, and never demote a row that is already live.
+      if (conflict && previous.status === 'LIVE') {
+        plan.create.push({ ...draft, targetId: previous.id })
+        continue
+      }
+      // A low confidence reading alone should not demote a live event.
       plan.update.push({ id: previous.id, data: { ...draft, status: previous.status === 'LIVE' ? 'LIVE' : draft.status } })
       continue
     }
@@ -143,8 +180,10 @@ export function planPublish(args: {
     plan.create.push(draft)
   }
 
-  // Events the post no longer mentions.
-  for (const stale of mine) {
+  // Retire dropped events, but never guess which live event an ambiguous edit replaced.
+  for (const stale of imported) {
+    if (upcoming.length && (pending.has(stale.id) || reserved.includes(stale))) continue
+    if (uncertainMove && stale.status === 'LIVE') continue
     if (!claimed.has(stale.id) && (stale.eventDate ?? '') >= today) plan.archive.push(stale.id)
   }
 

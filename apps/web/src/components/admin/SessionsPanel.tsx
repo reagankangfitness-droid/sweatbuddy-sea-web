@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowUpRight, Check, CheckCheck, Pencil, Plus, X } from 'lucide-react'
+import { CheckCheck, Pencil, Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { DirectoryCommunity } from '@/lib/directory'
 import { formatSessionTime } from '@/lib/weekly-sessions'
@@ -100,7 +100,6 @@ export function SessionsPanel({ communities }: { communities: DirectoryCommunity
     void load()
   }
 
-  const drafts = rows.filter((r) => r.status === 'DRAFT')
   const live = rows.filter((r) => r.status === 'LIVE')
   const order = (r: SessionRow) => `${r.kind === 'RECURRING' ? DAYS.indexOf(r.weekday ?? '') : 9}|${r.eventDate ?? ''}|${r.startTime ?? ''}`
   const liveByClub = [...live]
@@ -112,96 +111,12 @@ export function SessionsPanel({ communities }: { communities: DirectoryCommunity
 
   return (
     <section className="mt-6 space-y-6">
-      {/* Drafts awaiting approval */}
-      <div className="rounded-2xl border border-black/10 bg-white p-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold tracking-tight">Drafts to review ({drafts.length})</h2>
-          <p className="text-xs text-[#737373]">From the nightly import and the weekly research agent. Unknown organisers get one draft each; nothing here goes live until you approve.</p>
-        </div>
-        <div className="mt-4 space-y-3">
-          {drafts.map((d) => {
-            const target = d.targetId ? byId.get(d.targetId) : undefined
-            const label =
-              d.kind === 'CANCELLATION' ? 'Cancel one date' : target ? 'Change' : d.kind === 'ONE_OFF' ? 'One-off event' : 'New weekly session'
-            return (
-              <div key={d.id} className="rounded-xl border border-black/10 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-[#737373]">{label}</p>
-                    <p className="font-semibold">
-                      {nameOf.get(d.communitySlug) ?? (d.hostName ? `${d.hostName} (not listed${d.category ? `, ${d.category}` : ''})` : d.communitySlug)}
-                    </p>
-                    {d.kind === 'CANCELLATION' ? (
-                      <p className="text-sm text-[#404040]">
-                        {target ? `${target.title}, ${when(target)}` : 'Session'} → cancelled on {d.eventDate}
-                      </p>
-                    ) : (
-                      <>
-                        {target && (
-                          <p className="text-sm text-[#737373] line-through">
-                            {when(target)} · {target.title} · {target.place}
-                          </p>
-                        )}
-                        <p className="text-sm text-[#404040]">
-                          {when(d)} · {d.title} · {d.place}
-                          {d.note ? ` · ${d.note}` : ''}
-                          {d.pausedUntil ? ` · paused until ${d.pausedUntil}` : ''}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                  {d.sourceUrl && (
-                    <a href={d.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold underline">
-                      Source <ArrowUpRight className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-                {d.reason && <p className="mt-2 whitespace-pre-line text-xs text-[#525252]">{d.reason}</p>}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => patch({ action: 'approve', id: d.id }, 'Approved and live')} className="inline-flex items-center gap-1 rounded-full bg-[#0A0A0A] px-3.5 py-1.5 text-xs font-semibold text-white">
-                    <Check className="h-3.5 w-3.5" /> Approve
-                  </button>
-                  <button type="button" onClick={() => setForm({ ...d })} className="rounded-full border border-black/15 px-3.5 py-1.5 text-xs font-semibold">
-                    Edit first
-                  </button>
-                  <button type="button" onClick={() => patch({ action: 'reject', id: d.id }, 'Rejected')} className="rounded-full border border-black/15 px-3.5 py-1.5 text-xs font-semibold text-[#525252]">
-                    Reject
-                  </button>
-                  {d.communitySlug === 'unlisted' && d.hostName && d.kind === 'ONE_OFF' && (
-                    <>
-                      <span className="mx-1 hidden h-6 w-px self-center bg-black/10 sm:block" />
-                      <button
-                        type="button"
-                        title="Approve this and publish this organiser's later sessions without review"
-                        onClick={() => patch({ action: 'approve', id: d.id, trustHost: true }, `Approved. ${d.hostName} is now trusted`)}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#0A0A0A] px-3.5 py-1.5 text-xs font-semibold"
-                      >
-                        <CheckCheck className="h-3.5 w-3.5" /> Approve + trust host
-                      </button>
-                      <button
-                        type="button"
-                        title="Reject this and never draft this organiser's sessions again"
-                        onClick={() => patch({ action: 'reject', id: d.id, blockHost: true }, `Rejected. ${d.hostName} is now blocked`)}
-                        className="rounded-full border border-black/15 px-3.5 py-1.5 text-xs font-semibold text-[#525252]"
-                      >
-                        Reject + block host
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-          {!loading && drafts.length === 0 && <p className="py-6 text-center text-xs text-[#737373]">No drafts waiting.</p>}
-        </div>
-      </div>
-
       {/* Standing decisions about organisers that are not listed communities */}
       {hostRules.length > 0 && (
         <div className="rounded-2xl border border-black/10 bg-white p-6">
           <h2 className="text-base font-semibold tracking-tight">Host decisions ({hostRules.length})</h2>
           <p className="mt-1 text-xs text-[#737373]">
-            Trusted hosts publish fitness-titled sessions without review. Blocked hosts never reach the drafts above. Remove a decision to review that host case by case again.
+            Trusted hosts publish fitness-titled sessions without review. Blocked hosts are excluded from new imports. Remove a decision to review that host case by case again.
           </p>
           <ul className="mt-3 divide-y divide-black/5">
             {hostRules.map((rule) => (
@@ -344,7 +259,7 @@ export function SessionsPanel({ communities }: { communities: DirectoryCommunity
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setForm(null)} className="rounded-full border border-black/15 px-4 py-2 text-xs font-semibold">Cancel</button>
-              <button type="button" onClick={save} className="rounded-full bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-white">Save</button>
+              <button type="button" onClick={save} className="rounded-full bg-[#0A0A0A] px-4 py-2 text-xs font-semibold text-white">{form.id ? 'Publish changes' : 'Publish session'}</button>
             </div>
           </div>
         </div>

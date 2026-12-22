@@ -13,7 +13,7 @@ import { prisma } from '@/lib/prisma'
 import { sgToday } from '@/lib/weekly-sessions'
 import { curationBar, hostRuleKey } from './curation-bar'
 import { categoryOf, indexCommunities, matchCommunity, type ListedCommunity } from './match'
-import { planPublish, UNLISTED_SLUG, type ExistingSession } from './publish-plan'
+import { mutableImport, planPublish, UNLISTED_SLUG, type ExistingSession } from './publish-plan'
 import { searchEventbrite, withEventbriteDetails } from './sources/eventbrite'
 import { readLumaCalendar, readLumaSingapore } from './sources/luma'
 import { readMeetupGroup, searchMeetup } from './sources/meetup'
@@ -205,16 +205,21 @@ export async function syncPlatformEvents(
     }
 
     const communitySlug = community?.slug ?? UNLISTED_SLUG
-    const existing: ExistingSession[] = (
-      await prisma.directorySession.findMany({ where: { communitySlug }, select: SESSION_SELECT })
-    )
-      // Unlisted organisers share one slug, so compare an event only with the same organiser's rows.
-      .filter((row) => community || row.hostName === event.hostName)
+    // A reviewed URL stays protected even when the organiser changes their display name.
+    const existing: ExistingSession[] = await prisma.directorySession.findMany({
+      where: {
+        OR: [
+          community ? { communitySlug } : { communitySlug, hostName: event.hostName },
+          { sourceUrl: event.url, createdBy: 'curator' },
+        ],
+      },
+      select: SESSION_SELECT,
+    })
 
     if (!community && !trusted && event.hostName) {
       const hostKey = hostRuleKey(event.hostName)
       const alreadyOurs = existing.some((row) => row.sourceUrl === event.url)
-      const waiting = draftedHosts.has(hostKey) || existing.some((row) => row.status === 'DRAFT' && row.createdBy === 'agent')
+      const waiting = draftedHosts.has(hostKey) || existing.some((row) => row.status === 'DRAFT' || row.status === 'HELD')
       if (!alreadyOurs && waiting) {
         report.skipped.push(`${line}: this organiser already has a draft waiting for review`)
         continue
@@ -251,7 +256,7 @@ export async function syncPlatformEvents(
         ? `Listed on ${event.source}${community ? '' : ` by trusted organiser "${event.hostName}"`}: ${event.url}`
         : community || trusted
           ? `Listed on ${event.source} by ${community?.name ?? event.hostName}, but the title does not clearly name a fitness session. Check before approving: ${event.url}`
-          : `Found on ${event.source} from "${event.hostName}", which is not a listed community. Bar: a named crew, repeatable, open to a stranger showing up alone, the activity is the point.${caution ? ` ${caution}` : ''} "Approve + trust host" publishes this organiser's later sessions without review; "Reject + block host" stops them appearing here.`,
+          : `Found on ${event.source} from "${event.hostName}", an unlisted organiser. Confirm this is a repeatable group activity that someone can join alone.${caution ? ` ${caution}` : ''}`,
     })
 
     for (const draft of plan.create) (draft.status === 'LIVE' ? report.live : report.drafts).push(line)
@@ -272,12 +277,12 @@ export async function syncPlatformEvents(
         prisma.directorySession.create({ data: { ...draft, createdBy: 'agent', confirmedAt: draft.status === 'LIVE' ? confirmedAt : null } }),
       ),
       ...plan.update.map((change) =>
-        prisma.directorySession.update({
-          where: { id: change.id },
+        prisma.directorySession.updateMany({
+          where: { id: change.id, ...mutableImport },
           data: { ...change.data, confirmedAt: change.data.status === 'LIVE' ? confirmedAt : null },
         }),
       ),
-      prisma.directorySession.updateMany({ where: { id: { in: plan.archive } }, data: { status: 'ARCHIVED' } }),
+      prisma.directorySession.updateMany({ where: { id: { in: plan.archive }, ...mutableImport }, data: { status: 'ARCHIVED' } }),
     ])
     report.changed = true
   }
@@ -292,9 +297,8 @@ export async function syncPlatformEvents(
     const published = await prisma.directorySession.findMany({
       where: {
         communitySlug: community.slug,
-        createdBy: 'agent',
+        ...mutableImport,
         kind: 'ONE_OFF',
-        status: { in: ['LIVE', 'DRAFT'] },
         eventDate: { gte: today },
         sourceUrl: { contains: SOURCE_DOMAINS[listing.source] },
       },
@@ -303,7 +307,7 @@ export async function syncPlatformEvents(
     const gone = published.filter((row) => row.sourceUrl && !stillListed.has(row.sourceUrl) && !handled.has(row.sourceUrl))
     for (const row of gone) report.retired.push(`${row.eventDate} ${row.title} · ${community.name} (${row.sourceUrl}): no longer on ${listing.source}`)
     if (dryRun || gone.length === 0) continue
-    await prisma.directorySession.updateMany({ where: { id: { in: gone.map((row) => row.id) } }, data: { status: 'ARCHIVED' } })
+    await prisma.directorySession.updateMany({ where: { id: { in: gone.map((row) => row.id) }, ...mutableImport }, data: { status: 'ARCHIVED' } })
     report.changed = true
   }
 
@@ -311,7 +315,7 @@ export async function syncPlatformEvents(
   //    drafts from blocked organisers or outside the curation bar leave the review queue.
   //    Sessions the admin approved are never touched by the bar.
   const agentRows = await prisma.directorySession.findMany({
-    where: { createdBy: 'agent', kind: 'ONE_OFF', status: { in: ['LIVE', 'DRAFT'] }, eventDate: { gte: today } },
+    where: { ...mutableImport, kind: 'ONE_OFF', eventDate: { gte: today } },
     select: { id: true, sourceUrl: true, title: true, eventDate: true, status: true, communitySlug: true, hostName: true, note: true },
   })
   const stale: { id: string; line: string }[] = []
@@ -335,7 +339,7 @@ export async function syncPlatformEvents(
   }
   for (const row of stale) report.retired.push(row.line)
   if (!dryRun && stale.length > 0) {
-    await prisma.directorySession.updateMany({ where: { id: { in: stale.map((row) => row.id) } }, data: { status: 'ARCHIVED' } })
+    await prisma.directorySession.updateMany({ where: { id: { in: stale.map((row) => row.id) }, ...mutableImport }, data: { status: 'ARCHIVED' } })
     report.changed = true
   }
 

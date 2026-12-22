@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { DirectoryCommunity } from '@/lib/directory'
+import { CurationAssistant } from '@/components/admin/CurationAssistant'
 import { SessionsPanel } from '@/components/admin/SessionsPanel'
 import {
   TrustSafetyPanel,
@@ -206,8 +207,8 @@ export function AdminWorkspace({
   initialHosts?: AdminHostTrustItem[]
 }) {
   const router = useRouter()
-  const [tab, setTab] = useState<'communities' | 'sessions' | 'import' | 'inbox' | 'safety'>(
-    'communities',
+  const [tab, setTab] = useState<'curation' | 'communities' | 'sessions' | 'import' | 'inbox' | 'safety'>(
+    'curation',
   )
   const [communities, setCommunities] = useState(initialCommunities)
   const [nominations, setNominations] = useState(initialNominations)
@@ -402,10 +403,8 @@ export function AdminWorkspace({
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <Link href="/" className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0A0A0A] text-xs font-bold text-white">
-                S.
-              </span>
-              <span className="text-sm font-semibold tracking-tight">SweatBuddies Admin</span>
+              <span className="text-[22px] font-bold tracking-[-.075em]">sweat<i className="font-normal">buddies</i></span>
+              <span className="ml-1 border-l border-black/15 pl-3 text-xs font-semibold text-neutral-600">Admin</span>
             </Link>
             <span className="hidden rounded-full bg-[#F6F6F5] px-2.5 py-0.5 font-mono text-[11px] text-[#525252] sm:inline-flex">
               {communities.filter((c) => c.isActive).length} live / {communities.length} total
@@ -415,7 +414,7 @@ export function AdminWorkspace({
           <div className="flex items-center gap-2">
             <Link
               href="/"
-              className="inline-flex items-center gap-1 rounded-full border border-black/15 px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A]"
+              className="hidden items-center gap-1 rounded-full border border-black/15 px-3.5 py-1.5 text-xs font-semibold text-[#0A0A0A] hover:border-[#0A0A0A] sm:inline-flex"
             >
               View live site
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -432,10 +431,32 @@ export function AdminWorkspace({
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
         {/* Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="inline-flex rounded-full border border-black/10 bg-white p-1">
+          <select
+            aria-label="Admin section"
+            value={tab}
+            onChange={(event) => setTab(event.target.value as typeof tab)}
+            className="max-w-full rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium md:hidden"
+          >
+            <option value="curation">Curation</option>
+            <option value="communities">Communities ({communities.length})</option>
+            <option value="sessions">Live schedule</option>
+            <option value="import">Bulk import</option>
+            <option value="inbox">Inbox ({inboxCount})</option>
+            <option value="safety">Trust &amp; Safety ({openSafetyCount})</option>
+          </select>
+          <div className="hidden max-w-full overflow-x-auto whitespace-nowrap rounded-full border border-black/10 bg-white p-1 md:inline-flex">
+            <button
+              type="button"
+              onClick={() => setTab('curation')}
+              className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+                tab === 'curation' ? 'bg-[#0A0A0A] text-white' : 'text-[#525252] hover:text-[#0A0A0A]'
+              }`}
+            >
+              Curation
+            </button>
             <button
               type="button"
               onClick={() => setTab('communities')}
@@ -457,7 +478,7 @@ export function AdminWorkspace({
               }`}
             >
               <CalendarDays className="h-3.5 w-3.5" />
-              This week
+              Live schedule
             </button>
             <button
               type="button"
@@ -522,6 +543,8 @@ export function AdminWorkspace({
             </button>
           )}
         </div>
+
+        {tab === 'curation' && <CurationAssistant communities={communities} />}
 
         {tab === 'sessions' && (
           <SessionsPanel

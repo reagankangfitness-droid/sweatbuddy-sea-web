@@ -4010,6 +4010,32 @@ model DirectorySession {
   @@map("directory_sessions")
 }
 
+// Private metadata stays separate from the directory rows used by public pages.
+model CurationReview {
+  sessionId        String    @id
+  action           String    @db.VarChar(20)
+  verificationNote String?   @db.Text
+  sessionVersion   DateTime
+  targetVersion    DateTime?
+  reviewedAt       DateTime  @default(now()) @updatedAt
+
+  @@index([action, reviewedAt])
+  @@map("curation_reviews")
+}
+
+model CurationImportRun {
+  id         String    @id @default(cuid())
+  source     String    @db.VarChar(20)
+  status     String    @db.VarChar(20)
+  dryRun     Boolean   @default(false)
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  summary    Json?
+
+  @@index([source, startedAt])
+  @@map("curation_import_runs")
+}
+
 // The admin's standing decision about an organiser that is not a listed community.
 // TRUSTED: its fitness-titled events publish without review. BLOCKED: its events are never drafted again.
 model IngestHostRule {

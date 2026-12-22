@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
     }
     const duplicate = await prisma.directorySession.findFirst({
       where: {
-        status: 'DRAFT',
+        status: { in: ['DRAFT', 'HELD', 'REJECTED'] },
         communitySlug: d.communitySlug,
         kind: d.kind,
         weekday: d.weekday,

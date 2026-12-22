@@ -115,6 +115,60 @@ describe('publish plan', () => {
     expect(plan([event({ eventDate: '2026-12-05' })]).create).toHaveLength(0)
   })
 
+  it('holds a title conflict as a draft even with high confidence', () => {
+    const conflict = event({ title: 'SGCHILLS 5PM - 7PM', startTime: '19:00' })
+    const first = plan([conflict])
+    expect(first.create).toMatchObject([{ status: 'DRAFT', targetId: null }])
+    expect(first.create[0].reason).toContain('start time')
+    const repeated = plan([conflict], [row({ ...first.create[0] })])
+    expect(repeated.create).toEqual([])
+    expect(repeated.update).toMatchObject([{ id: 'row1', data: { status: 'DRAFT' } }])
+  })
+
+  it.each(['17:30', '19:00'])('links a conflicting edit at %s once and leaves the live row alone', (startTime) => {
+    const conflict = event({ title: 'Evening run 5pm', startTime })
+    const first = plan([conflict], [row()])
+    expect(first).toMatchObject({ create: [{ status: 'DRAFT', targetId: 'row1' }], update: [], archive: [] })
+    expect(plan([conflict, conflict], [row()]).create).toEqual(first.create)
+    const pending = row({ ...first.create[0], id: 'proposal' })
+    const again = plan([conflict], [pending, row()])
+    expect(again).toMatchObject({ create: [], update: [], archive: [] })
+    expect(plan([], [row(), pending]).archive).toEqual(['row1', 'proposal'])
+  })
+
+  it.each(['HELD', 'REJECTED', 'DRAFT', 'LIVE'])('respects a curator’s %s decision even if the time changes', (status) => {
+    const reviewed = row({ status, createdBy: 'curator' })
+    for (const startTime of ['17:30', '18:15']) {
+      expect(plan([event({ startTime })], [reviewed])).toMatchObject({ create: [], update: [], archive: [] })
+    }
+    expect(plan([], [reviewed]).archive).toEqual([])
+  })
+
+  it('keeps a held revision intact while updating other events from the same post', () => {
+    const held = row({ id: 'proposal', status: 'HELD', createdBy: 'curator', targetId: 'row1', startTime: '18:00' })
+    const other = row({ id: 'other', startTime: '20:00' })
+    const result = plan([event({ startTime: '18:00' }), event({ startTime: '20:00' })], [row(), held, other])
+    expect(result).toMatchObject({ create: [], update: [{ id: 'other' }], archive: [] })
+  })
+
+  it('leaves a live slot in place when one of several events moves to a conflicting time', () => {
+    const conflict = event({ startTime: '19:00', title: 'Social run at 5pm' })
+    const other = row({ id: 'other', startTime: '20:00' })
+    const result = plan([conflict, event({ startTime: '20:00' })], [row(), other])
+    expect(result).toMatchObject({
+      create: [{ status: 'DRAFT', targetId: 'row1' }],
+      update: [{ id: 'other' }],
+      archive: [],
+    })
+  })
+
+  it('does not pick an arbitrary original or retire live slots on ambiguous time conflicts', () => {
+    const conflict = event({ startTime: '19:00', title: 'Social run at 5pm' })
+    const other = row({ id: 'other', startTime: '20:00' })
+    const result = plan([conflict], [row(), other])
+    expect(result).toMatchObject({ create: [{ status: 'DRAFT', targetId: null }], update: [], archive: [] })
+  })
+
   it('is idempotent: the same post updates its own row instead of duplicating', () => {
     const result = plan([event()], [row()])
     expect(result.create).toHaveLength(0)

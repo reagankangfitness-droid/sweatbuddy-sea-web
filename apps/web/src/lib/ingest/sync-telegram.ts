@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { sgToday } from '@/lib/weekly-sessions'
 import { eventSignal } from './event-filter'
 import { extractEvents, ExtractionRefused } from './extract-events'
-import { planPublish, type ExistingSession } from './publish-plan'
+import { mutableImport, planPublish, type ExistingSession } from './publish-plan'
 import { fetchTelegramChannel, telegramHandleFromUrl, type TelegramPost } from './telegram-preview'
 
 // Each extraction is a paid model call; a run never makes more than this many.
@@ -91,13 +91,13 @@ export async function syncTelegramEvents(options: { dryRun?: boolean; now?: Date
       for (const row of seen) {
         if (row.outcome !== 'PUBLISHED' || row.messageId < oldestVisible || visible.has(row.messageId)) continue
         const orphaned = await prisma.directorySession.findMany({
-          where: { sourceUrl: row.postUrl, createdBy: 'agent', status: { in: ['LIVE', 'DRAFT'] }, eventDate: { gte: today } },
+          where: { sourceUrl: row.postUrl, ...mutableImport, eventDate: { gte: today } },
           select: { id: true },
         })
         entry.notes.push(`${row.postUrl} was deleted; retiring ${orphaned.length} session(s)`)
         entry.archived += orphaned.length
         if (dryRun) continue
-        await prisma.directorySession.updateMany({ where: { id: { in: orphaned.map((s) => s.id) } }, data: { status: 'ARCHIVED' } })
+        await prisma.directorySession.updateMany({ where: { id: { in: orphaned.map((s) => s.id) }, ...mutableImport }, data: { status: 'ARCHIVED' } })
         await prisma.ingestedPost.update({ where: { id: row.id }, data: { outcome: 'DELETED' } })
         if (orphaned.length) report.changed = true
       }
@@ -178,12 +178,12 @@ export async function syncTelegramEvents(options: { dryRun?: boolean; now?: Date
                 }),
               ),
               ...plan.update.map((change) =>
-                prisma.directorySession.update({
-                  where: { id: change.id },
+                prisma.directorySession.updateMany({
+                  where: { id: change.id, ...mutableImport },
                   data: { ...change.data, confirmedAt: change.data.status === 'LIVE' ? confirmedAt : null },
                 }),
               ),
-              prisma.directorySession.updateMany({ where: { id: { in: plan.archive } }, data: { status: 'ARCHIVED' } }),
+              prisma.directorySession.updateMany({ where: { id: { in: plan.archive }, ...mutableImport }, data: { status: 'ARCHIVED' } }),
             ])
           }
           const wrote = plan.create.length + plan.update.length + plan.archive.length

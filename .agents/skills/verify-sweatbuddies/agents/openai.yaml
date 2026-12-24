@@ -1,0 +1,4 @@
+interface:
+  display_name: "SweatBuddies verification"
+  short_description: "Check real SweatBuddies flows on desktop and mobile"
+  default_prompt: "Use $verify-sweatbuddies to check the affected journeys and show which steps passed or need attention."

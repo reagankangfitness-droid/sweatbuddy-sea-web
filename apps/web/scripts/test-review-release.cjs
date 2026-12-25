@@ -30,6 +30,15 @@ function run(dir, scenario) {
     fs.writeFileSync(join(web, '.gitattributes'), 'version.txt binary\n')
   if (scenario === 'stage')
     fs.writeFileSync(join(web, '.gitattributes'), 'version.txt export-ignore\n')
+  let previous
+  if (scenario === 'lost migration') {
+    const migrations = join(web, 'prisma/migrations')
+    fs.mkdirSync(migrations, { recursive: true })
+    fs.writeFileSync(join(migrations, 'migration.sql'), 'test fixture')
+    previous = commit('prior attempt')
+    fs.unlinkSync(join(migrations, 'migration.sql'))
+    git('add', '-u')
+  }
   const head = commit('candidate')
   if (scenario === 'branch switched') {
     git('branch', '-M', 'intended')
@@ -107,9 +116,13 @@ function run(dir, scenario) {
     const deployment = ${JSON.stringify(deployment)}
     const staged = ${JSON.stringify(staged)}
     if (args.includes('api')) {
-      if (args.includes('/v6/deployments?target=production&limit=1&projectId=prj_test')) {
-        const uid = scenario === 'superseded' ? 'dpl_newer' : staged.id
-        console.log(JSON.stringify({deployments:[{uid, state:'READY'}]}))
+      if (args.includes('/v6/deployments?target=production&limit=100&projectId=prj_test')) {
+        const rows = [{uid:deployment.id, state:'READY'}]
+        if (scenario === 'running') rows.unshift({uid:'dpl_active', state:'BUILDING'})
+        if (scenario === 'lost migration') rows.unshift({uid:'dpl_other', state:'ERROR',meta:{gitCommitSha:'${previous}'}})
+        if (['promote','switch','superseded'].includes(scenario) || fs.existsSync(__dirname+'/ready')) rows.unshift({uid:staged.id,state:'READY'})
+        if (scenario === 'superseded') rows.unshift({uid:'dpl_newer',state:'READY'})
+        console.log(JSON.stringify({deployments:rows}))
         process.exit(0)
       }
       if (args.includes('/v2/deployments/dpl_candidate/aliases')) {
@@ -203,6 +216,8 @@ function run(dir, scenario) {
     switch: 'alias',
     stage: 'stage',
     'block stage': 'stage',
+    running: 'stage',
+    'lost migration': 'stage',
     promote: 'promote',
     superseded: 'promote',
     'alias retry': 'alias',
@@ -236,6 +251,8 @@ function run(dir, scenario) {
     'rebuild',
   ].includes(scenario)
   assert.equal(result.status === 0, shouldPass, result.stdout + result.stderr)
+  if (scenario === 'running') assert.match(result.stderr, /still running/)
+  if (scenario === 'lost migration') assert.match(result.stderr, /potentially applied/)
   if (scenario === 'branch switched') assert.match(result.stderr, /push destination/)
   if (scenario === 'migration failed') assert.ok(!fs.existsSync(record))
   if (scenario === 'stage') {
@@ -300,6 +317,8 @@ for (const scenario of [
   'stale target',
   'stage',
   'block stage',
+  'running',
+  'lost migration',
   'locked',
   'rebuild',
   'wrong rebuild',

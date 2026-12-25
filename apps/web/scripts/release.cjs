@@ -52,17 +52,46 @@ function assertPrimary(expected) {
   }
 }
 
-// Production builds apply their migrations before readiness. Any later build,
-// including a failed one, may already have changed the schema.
-function assertLatest(target) {
-  if (!target.project) throw new Error('Cannot identify the production project.')
+// Even a failed build can have applied a migration. Inspect the attempts
+// since the live release and preserve their migrations in the next snapshot.
+function checkBuilds(live, head, target = null) {
+  if (!live.project) throw new Error('Cannot identify the production project.')
   const { deployments } = vercelRead(
-    '/v6/deployments?target=production&limit=1&projectId=' + encodeURIComponent(target.project),
+    '/v6/deployments?target=production&limit=100&projectId=' + encodeURIComponent(live.project),
   )
-  if (deployments?.[0]?.uid !== target.id || deployments[0].state !== 'READY') {
-    throw new Error(
-      'A different production build may have run migrations. Verify the schema and restage.',
-    )
+  if (target && (deployments[0]?.uid !== target.id || deployments[0]?.state !== 'READY')) {
+    throw new Error('A newer production build exists. Check the schema and restage.')
+  }
+  if (deployments.some((d) => !['READY', 'ERROR', 'CANCELED'].includes(d.state))) {
+    throw new Error('An earlier production build is still running. Wait for it to finish.')
+  }
+  const index = deployments.findIndex((d) => d.uid === live.id)
+  if (index < 0) throw new Error('Cannot establish the production build history.')
+  const versions = new Set([live.sha])
+  for (const build of deployments.slice(0, index)) {
+    if (build.uid === target?.id) continue
+    const sha = build.meta?.gitCommitSha || build.meta?.githubCommitSha || build.gitSource?.sha
+    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('An earlier build has no known source commit.')
+    versions.add(sha)
+  }
+  for (const sha of versions) {
+    if (
+      sha !== head &&
+      git(
+        'diff',
+        '--no-renames',
+        '--name-only',
+        '--diff-filter=DMT',
+        sha,
+        head,
+        '--',
+        'apps/web/prisma/migrations',
+      )
+    ) {
+      throw new Error(
+        'This release removes or edits a potentially applied migration. Reconcile the schema first.',
+      )
+    }
   }
 }
 
@@ -75,7 +104,7 @@ function updateAliases(live, target) {
   const attached = new Set(aliases.map((row) => row.alias))
   // A retry may repair secondary domains only. Never switch the primary back.
   if (live.id !== target.id) {
-    assertLatest(target)
+    checkBuilds(live, target.sha, target)
     assertPrimary(live)
     vercel(root, 'alias', 'set', target.id, domain)
   }
@@ -100,7 +129,7 @@ function main(action) {
   })
 
   if (action === 'promote') {
-    assertLatest(target)
+    checkBuilds(live, target.sha, target)
     assertPrimary(live)
     return vercel(root, 'promote', target.id, '--json')
   }
@@ -108,6 +137,7 @@ function main(action) {
 
   // Build from the reviewed Git objects, even if the original checkout changes later.
   const build = withSnapshot(head, (source) => {
+    checkBuilds(live, head)
     // Retire the previous build before any new production side effect, even on failure.
     rmSync(stagingRecord(), { force: true })
     if (destination) push(head, destination)
@@ -136,7 +166,7 @@ function main(action) {
   if (ready.id !== id || ready.sha !== head || ready.base !== live.id) {
     throw new Error('The built deployment does not match this review.')
   }
-  assertLatest(ready)
+  checkBuilds(live, head, ready)
   assertPrimary(live)
   writeFileSync(stagingRecord(), JSON.stringify({ id, sha: head, base: live.id }), {
     mode: 0o600,

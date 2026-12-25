@@ -59,7 +59,11 @@ the current live release. If the primary domain already serves that exact
 deployment, rerunning the alias command only repairs outstanding domains.
 The latest staged build supersedes earlier ones because production builds can
 run migrations. Promotion compares the local record and Vercel's latest
-production build. Check any out-of-band database changes separately.
+production build. The release also checks for active builds and for migrations
+removed or edited since earlier attempts, including failed builds. This is a
+history check. Verify actual schema compatibility before schema changes or
+after any direct database operation. Use backward-compatible migrations
+that keep the live app working while a candidate awaits approval.
 The existing production build command in both Vercel configurations runs
 \`npm run db:migrate:deploy\` before Next.js. All standard release paths rely
 on that step so every migration attempt has a deployment record. Do not

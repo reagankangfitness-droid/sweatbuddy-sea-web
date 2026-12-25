@@ -1,6 +1,6 @@
 const { execFileSync } = require('node:child_process')
 const path = require('node:path')
-const { mkdirSync, rmdirSync, writeFileSync } = require('node:fs')
+const { mkdirSync, rmdirSync, writeFileSync, rmSync } = require('node:fs')
 const {
   verify,
   stagingRecord,
@@ -52,6 +52,20 @@ function assertPrimary(expected) {
   }
 }
 
+// Production builds apply their migrations before readiness. Any later build,
+// including a failed one, may already have changed the schema.
+function assertLatest(target) {
+  if (!target.project) throw new Error('Cannot identify the production project.')
+  const { deployments } = vercelRead(
+    '/v6/deployments?target=production&limit=1&projectId=' + encodeURIComponent(target.project),
+  )
+  if (deployments?.[0]?.uid !== target.id || deployments[0].state !== 'READY') {
+    throw new Error(
+      'A different production build may have run migrations. Verify the schema and restage.',
+    )
+  }
+}
+
 function updateAliases(live, target) {
   // Query the target once. A missing or legacy secondary domain can still be assigned.
   const { aliases } = vercelRead('/v2/deployments/' + target.id + '/aliases')
@@ -61,6 +75,7 @@ function updateAliases(live, target) {
   const attached = new Set(aliases.map((row) => row.alias))
   // A retry may repair secondary domains only. Never switch the primary back.
   if (live.id !== target.id) {
+    assertLatest(target)
     assertPrimary(live)
     vercel(root, 'alias', 'set', target.id, domain)
   }
@@ -85,6 +100,7 @@ function main(action) {
   })
 
   if (action === 'promote') {
+    assertLatest(target)
     assertPrimary(live)
     return vercel(root, 'promote', target.id, '--json')
   }
@@ -94,6 +110,8 @@ function main(action) {
   const build = withSnapshot(head, (source) => {
     const stage = action === 'stage'
     const web = path.join(source, 'apps/web')
+    // Retire the previous build before any new production side effect, even on failure.
+    rmSync(stagingRecord(), { force: true })
     if (destination) push(head, destination)
     if (!stage) {
       assertPrimary(live)
@@ -127,8 +145,12 @@ function main(action) {
   if (ready.id !== id || ready.sha !== head || ready.base !== live.id) {
     throw new Error('The built deployment does not match this review.')
   }
+  assertLatest(ready)
   assertPrimary(live)
-  writeFileSync(stagingRecord(id), JSON.stringify(ready), { mode: 0o600, flag: 'wx' })
+  writeFileSync(stagingRecord(), JSON.stringify({ id, sha: head, base: live.id }), {
+    mode: 0o600,
+    flag: 'wx',
+  })
   if (action !== 'stage') vercel(root, 'promote', id, '--json')
 }
 

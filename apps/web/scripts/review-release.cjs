@@ -70,19 +70,19 @@ function deployment(host) {
   ) {
     throw new Error('Expected a ready SweatBuddies production deployment with a Git commit.')
   }
-  return { id: data.id, sha, base: data.meta?.sweatbuddiesReviewBase }
+  return { id: data.id, sha, base: data.meta?.sweatbuddiesReviewBase, project: data.projectId }
 }
 
 // Keep the result of our own build outside the release files. Metadata alone
 // cannot prove that the supplied URL is the artifact this checkout built.
-function stagingRecord(id) {
-  return path.resolve(root, git('rev-parse', '--git-common-dir'), 'sweatbuddies-' + id + '.json')
+function stagingRecord() {
+  return path.resolve(root, git('rev-parse', '--git-common-dir'), 'sweatbuddies-staged.json')
 }
 
 function checkRecord(target, live, head) {
   let saved
   try {
-    saved = JSON.parse(readFileSync(stagingRecord(target.id), 'utf8'))
+    saved = JSON.parse(readFileSync(stagingRecord(), 'utf8'))
   } catch {
     throw new Error('No local staging record. Use the checkout that created this deployment.')
   }

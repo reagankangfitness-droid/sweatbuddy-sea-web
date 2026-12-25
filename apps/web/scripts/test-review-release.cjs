@@ -55,6 +55,7 @@ function run(dir, scenario) {
   const target = 'sweatbuddy-example.vercel.app'
   const deployment = {
     id: 'dpl_example',
+    projectId: 'prj_test',
     name: 'sweatbuddy',
     target: 'production',
     readyState: 'READY',
@@ -73,11 +74,16 @@ function run(dir, scenario) {
     },
   }
   if (scenario === 'conflicting target') staged.gitSource = { sha: live }
-  const record = join(repo, '.git', 'sweatbuddies-dpl_candidate.json')
+  const record = join(repo, '.git', 'sweatbuddies-staged.json')
   if (
-    ['promote', 'switch', 'valid target', 'conflicting target', 'different target'].includes(
-      scenario,
-    )
+    [
+      'promote',
+      'superseded',
+      'switch',
+      'valid target',
+      'conflicting target',
+      'different target',
+    ].includes(scenario)
   ) {
     fs.writeFileSync(
       record,
@@ -88,6 +94,8 @@ function run(dir, scenario) {
       }),
     )
   }
+  if (['stage', 'migration failed'].includes(scenario))
+    fs.writeFileSync(record, '{"id":"dpl_earlier"}')
   const actions = join(bin, 'actions')
   fs.writeFileSync(actions, '')
   const tool = (name, body) => {
@@ -108,6 +116,11 @@ function run(dir, scenario) {
     const deployment = ${JSON.stringify(deployment)}
     const staged = ${JSON.stringify(staged)}
     if (args.includes('api')) {
+      if (args.includes('/v6/deployments?target=production&limit=1&projectId=prj_test')) {
+        const uid = scenario === 'superseded' ? 'dpl_newer' : staged.id
+        console.log(JSON.stringify({deployments:[{uid, state:'READY'}]}))
+        process.exit(0)
+      }
       if (args.includes('/v2/deployments/dpl_candidate/aliases')) {
         fs.writeFileSync(__dirname + '/checked-aliases', 'yes')
         console.log(JSON.stringify({aliases: [{alias: 'sweatbuddy.vercel.app'}]}))
@@ -199,6 +212,7 @@ function run(dir, scenario) {
     stage: 'stage',
     'block stage': 'stage',
     promote: 'promote',
+    superseded: 'promote',
     'alias retry': 'alias',
     'alias drift': 'alias',
   }[scenario]
@@ -231,6 +245,7 @@ function run(dir, scenario) {
   ].includes(scenario)
   assert.equal(result.status === 0, shouldPass, result.stdout + result.stderr)
   if (scenario === 'branch switched') assert.match(result.stderr, /push destination/)
+  if (scenario === 'migration failed') assert.ok(!fs.existsSync(record))
   if (scenario === 'stage') {
     assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8')), {
       id: staged.id,
@@ -301,6 +316,7 @@ for (const scenario of [
   'migration failed',
   'switch',
   'promote',
+  'superseded',
   'alias retry',
   'alias drift',
 ]) {

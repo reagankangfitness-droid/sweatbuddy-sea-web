@@ -57,6 +57,9 @@ commands also run the check. The push variant needs a matching upstream
 branch on origin. Promotion accepts the immutable deployment built against
 the current live release. If the primary domain already serves that exact
 deployment, rerunning the alias command only repairs outstanding domains.
+The latest staged build supersedes earlier ones because production builds can
+run migrations. Promotion compares the local record and Vercel's latest
+production build. Check any out-of-band database changes separately.
 Every build waits for readiness without moving traffic. Direct releases then
 verify the deployment ID and commit and confirm the previous release is still
 live before promotion. Local worktrees share a release lock. Coordinate with

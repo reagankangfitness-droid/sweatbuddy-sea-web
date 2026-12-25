@@ -64,6 +64,13 @@ removed or edited since earlier attempts, including failed builds. This is a
 history check. Verify actual schema compatibility before schema changes or
 after any direct database operation. Use backward-compatible migrations
 that keep the live app working while a candidate awaits approval.
+
+If a failed build's migration must be corrected, first verify the actual
+schema and Prisma migration history. Only after confirming that the failed
+attempt left no applied changes, supply its deployment ID in
+`SB_CONFIRMED_ROLLBACKS` for the recovery commands. A comma-separated list
+can cover several verified attempts. This never exempts a ready build.
+Clear the variable after recovery.
 The existing production build command in both Vercel configurations runs
 \`npm run db:migrate:deploy\` before Next.js. All standard release paths rely
 on that step so every migration attempt has a deployment record. Do not

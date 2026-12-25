@@ -56,9 +56,20 @@ function assertPrimary(expected) {
 // since the live release and preserve their migrations in the next snapshot.
 function checkBuilds(live, head, target = null) {
   if (!live.project) throw new Error('Cannot identify the production project.')
-  const { deployments } = vercelRead(
-    '/v6/deployments?target=production&limit=100&projectId=' + encodeURIComponent(live.project),
-  )
+  const endpoint =
+    '/v6/deployments?target=production&limit=100&projectId=' + encodeURIComponent(live.project)
+  const deployments = []
+  let cursor = null
+  do {
+    const page = vercelRead(endpoint + (cursor ? '&until=' + cursor : ''))
+    deployments.push(...page.deployments)
+    if (page.deployments.some((build) => build.uid === live.id)) break
+    const next = page.pagination?.next
+    if (!Number.isSafeInteger(next) || next <= 0 || (cursor && next >= cursor)) {
+      throw new Error('Cannot establish the production build history.')
+    }
+    cursor = next
+  } while (cursor)
   if (target && (deployments[0]?.uid !== target.id || deployments[0]?.state !== 'READY')) {
     throw new Error('A newer production build exists. Check the schema and restage.')
   }
@@ -67,9 +78,16 @@ function checkBuilds(live, head, target = null) {
   }
   const index = deployments.findIndex((d) => d.uid === live.id)
   if (index < 0) throw new Error('Cannot establish the production build history.')
+  // An explicit operator confirmation applies only to named failed attempts.
+  // Never exempt the running version or any build that reached readiness.
+  const rolledBack = new Set((process.env.SB_CONFIRMED_ROLLBACKS || '').split(',').filter(Boolean))
   const versions = new Set([live.sha])
   for (const build of deployments.slice(0, index)) {
     if (build.uid === target?.id) continue
+    if (['ERROR', 'CANCELED'].includes(build.state) && rolledBack.has(build.uid)) {
+      console.log('Using confirmed migration rollback for failed build', build.uid)
+      continue
+    }
     const sha = build.meta?.gitCommitSha || build.meta?.githubCommitSha || build.gitSource?.sha
     if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('An earlier build has no known source commit.')
     versions.add(sha)

@@ -31,7 +31,7 @@ function run(dir, scenario) {
   if (scenario === 'stage')
     fs.writeFileSync(join(web, '.gitattributes'), 'version.txt export-ignore\n')
   let previous
-  if (scenario === 'lost migration') {
+  if (['lost migration', 'rolled back', 'ready migration'].includes(scenario)) {
     const migrations = join(web, 'prisma/migrations')
     fs.mkdirSync(migrations, { recursive: true })
     fs.writeFileSync(join(migrations, 'migration.sql'), 'test fixture')
@@ -116,13 +116,18 @@ function run(dir, scenario) {
     const deployment = ${JSON.stringify(deployment)}
     const staged = ${JSON.stringify(staged)}
     if (args.includes('api')) {
+      if (args.includes('/v6/deployments?target=production&limit=100&projectId=prj_test&until=123')) {
+        console.log(JSON.stringify({deployments:[{uid:deployment.id,state:'READY'}]}))
+        process.exit(0)
+      }
       if (args.includes('/v6/deployments?target=production&limit=100&projectId=prj_test')) {
         const rows = [{uid:deployment.id, state:'READY'}]
         if (scenario === 'running') rows.unshift({uid:'dpl_active', state:'BUILDING'})
-        if (scenario === 'lost migration') rows.unshift({uid:'dpl_other', state:'ERROR',meta:{gitCommitSha:'${previous}'}})
+        if (['lost migration','rolled back','ready migration'].includes(scenario)) rows.unshift({uid:'dpl_other', state:scenario==='ready migration'?'READY':'ERROR',meta:{gitCommitSha:'${previous}'}})
         if (['promote','switch','superseded'].includes(scenario) || fs.existsSync(__dirname+'/ready')) rows.unshift({uid:staged.id,state:'READY'})
         if (scenario === 'superseded') rows.unshift({uid:'dpl_newer',state:'READY'})
-        console.log(JSON.stringify({deployments:rows}))
+        if (scenario === 'paged') rows.splice(-1,1,{uid:'dpl_prior',state:'READY',meta:deployment.meta})
+        console.log(JSON.stringify({deployments:rows,pagination:{next:123}}))
         process.exit(0)
       }
       if (args.includes('/v2/deployments/dpl_candidate/aliases')) {
@@ -216,6 +221,9 @@ function run(dir, scenario) {
     switch: 'alias',
     stage: 'stage',
     'block stage': 'stage',
+    paged: 'stage',
+    'rolled back': 'stage',
+    'ready migration': 'stage',
     running: 'stage',
     'lost migration': 'stage',
     promote: 'promote',
@@ -230,6 +238,9 @@ function run(dir, scenario) {
     cwd: web,
     env: {
       ...env,
+      SB_CONFIRMED_ROLLBACKS: ['rolled back', 'ready migration'].includes(scenario)
+        ? 'dpl_other'
+        : '',
       DATABASE_URL: 'fake',
       DIRECT_URL: 'fake',
       VERCEL_TOKEN: 'fake',
@@ -243,6 +254,8 @@ function run(dir, scenario) {
   const shouldPass = [
     'pass',
     'valid target',
+    'paged',
+    'rolled back',
     'stage',
     'promote',
     'alias retry',
@@ -264,6 +277,8 @@ function run(dir, scenario) {
   }
   const expectedActions =
     {
+      paged: 'deploy\n',
+      'rolled back': 'deploy\n',
       direct: 'deploy\npromote\n',
       'build drift': 'deploy\n',
       rebuild: 'deploy\n',
@@ -318,6 +333,9 @@ for (const scenario of [
   'stage',
   'block stage',
   'running',
+  'paged',
+  'rolled back',
+  'ready migration',
   'lost migration',
   'locked',
   'rebuild',

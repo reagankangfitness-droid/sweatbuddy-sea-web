@@ -33,11 +33,11 @@
     "ensure:clean": "node -e \"const cp=require('node:child_process'); const status=cp.execSync('git status --porcelain',{encoding:'utf8'}); if (status.trim()) { console.error('Refusing to deploy: git working tree has uncommitted changes. Commit or stash first.'); process.exit(1); }\"",
     "review:release": "node scripts/review-release.cjs",
     "test:release-review": "node --test scripts/test-review-release.cjs",
-    "deploy:stage": "npm run review:release && cd ../.. && npx --yes vercel@69.2.0 deploy --scope reagankangfitness-droids-projects --project sweatbuddy --prod --skip-domain --json",
-    "deploy:promote": "npm run review:release -- --check-target && cd ../.. && npx --yes vercel@69.2.0 promote \"$VERCEL_DEPLOYMENT_URL\" --scope reagankangfitness-droids-projects --json",
-    "deploy": "npm run ensure:clean && npm run review:release && npx --yes vercel@69.2.0 link --yes --scope reagankangfitness-droids-projects --project sweatbuddy && git push && npm run db:migrate:deploy && npx --yes vercel@69.2.0 --prod",
-    "deploy:prod": "npm run ensure:clean && npm run review:release && npx --yes vercel@69.2.0 link --yes --scope reagankangfitness-droids-projects --project sweatbuddy && npm run db:migrate:deploy && npx --yes vercel@69.2.0 --prod",
-    "deploy:alias:prod": "npm run review:release -- --check-target && npx --yes vercel@69.2.0 alias set \"$VERCEL_DEPLOYMENT_URL\" www.sweatbuddies.co && npx --yes vercel@69.2.0 alias set \"$VERCEL_DEPLOYMENT_URL\" sweatbuddies.co && npx --yes vercel@69.2.0 alias set \"$VERCEL_DEPLOYMENT_URL\" sweatbuddy.vercel.app"
+    "deploy:stage": "node scripts/release.cjs stage",
+    "deploy:promote": "node scripts/release.cjs promote",
+    "deploy": "node scripts/release.cjs push",
+    "deploy:prod": "node scripts/release.cjs prod",
+    "deploy:alias:prod": "node scripts/release.cjs alias"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

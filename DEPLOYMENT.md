@@ -47,8 +47,12 @@ For an authorised release, use these commands from `apps/web` in order.
    `npm run deploy:promote`. It checks the staged commit against the clean
    checkout and repeats the review against the current live version.
 
-The direct deploy and alias scripts also run the review. Commands run
-directly through Vercel or its dashboard bypass the check. Keep production
+Builds use a fresh snapshot of the reviewed commit. The direct deploy
+commands also run the check. The push variant needs a matching upstream
+branch on origin. Promotion accepts the immutable deployment built against
+the current live release. If the primary domain already serves that exact
+deployment, rerunning the alias command only repairs outstanding domains.
+Direct Vercel commands and dashboard actions bypass the check. Keep production
 changes on the reviewed path. A review never grants release approval.
 
 Production requires the existing database, Stripe, host-session, email, and cron

@@ -12,7 +12,9 @@ function run(dir, scenario) {
   fs.mkdirSync(join(web, 'scripts'), { recursive: true })
   fs.mkdirSync(bin)
   fs.symlinkSync(process.execPath, join(bin, 'node'))
-  const env = { HOME: dir, PATH: `${bin}:/usr/bin:/bin`, TMPDIR: dir }
+  fs.symlinkSync('/usr/bin/git', join(bin, 'git'))
+  fs.symlinkSync('/usr/bin/tar', join(bin, 'tar'))
+  const env = { HOME: dir, PATH: bin, TMPDIR: dir, GIT_ALLOW_PROTOCOL: '' }
   const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim()
   const commit = (label) => {
     fs.writeFileSync(join(web, 'version.txt'), label)
@@ -21,7 +23,9 @@ function run(dir, scenario) {
     return git('rev-parse', 'HEAD')
   }
   git('init', '-q')
-  fs.copyFileSync(join(__dirname, 'review-release.cjs'), join(web, 'scripts/review-release.cjs'))
+  for (const file of ['review-release.cjs', 'release.cjs']) {
+    fs.copyFileSync(join(__dirname, file), join(web, 'scripts', file))
+  }
   const live = commit('live')
   const head = commit('candidate')
   if (scenario === 'dirty') fs.writeFileSync(join(web, 'untracked.txt'), 'extra')
@@ -35,6 +39,17 @@ function run(dir, scenario) {
     url: 'sweatbuddy-live.vercel.app',
     meta: { gitCommitSha: scenario === 'invalid base' ? 'unknown' : live },
   }
+  const staged = {
+    ...deployment,
+    id: 'dpl_candidate',
+    url: target,
+    meta: {
+      gitCommitSha: scenario === 'wrong target' ? live : head,
+      sweatbuddiesReviewBase: scenario === 'stale target' ? 'dpl_old' : 'dpl_example',
+    },
+  }
+  const actions = join(bin, 'actions')
+  fs.writeFileSync(actions, '')
   const tool = (name, body) => {
     fs.writeFileSync(
       join(bin, name),
@@ -49,17 +64,35 @@ function run(dir, scenario) {
   tool(
     'npx',
     `
-    if (!args.includes('api')) process.exit(9)
     const deployment = ${JSON.stringify(deployment)}
-    if (args.includes('/v13/deployments/${target}')) {
-      deployment.id = 'dpl_candidate'
-      deployment.url = '${target}'
-      if (scenario === 'valid target') deployment.meta.gitCommitSha = '${head}'
-    } else if (scenario === 'live moved' && fs.existsSync(__dirname + '/reviewed')) {
-      deployment.meta.gitCommitSha = '${head}'
-      deployment.id = 'dpl_replaced'
+    const staged = ${JSON.stringify(staged)}
+    if (args.includes('api')) {
+      const host = args.find(arg => arg.startsWith('/v13/deployments/')).split('/').pop()
+      const linked = scenario === 'alias retry' && ['www.sweatbuddies.co', 'sweatbuddy.vercel.app'].includes(host)
+      if (scenario === 'live moved' && fs.existsSync(__dirname + '/reviewed')) {
+        deployment.meta.gitCommitSha = '${head}'
+        deployment.id = 'dpl_replaced'
+      }
+      console.log(JSON.stringify(host === staged.url || linked ? staged : deployment))
+      process.exit(0)
     }
-    console.log(JSON.stringify(deployment))
+    const command = args.find(arg => ['deploy', 'promote', 'alias'].includes(arg))
+    fs.appendFileSync(__dirname + '/actions', (command || 'unexpected') + '\\n')
+    const assert = require('node:assert/strict')
+    if (command === 'deploy') {
+      fs.writeFileSync(${JSON.stringify(join(web, 'version.txt'))}, 'changed during deployment')
+      assert.equal(fs.readFileSync('apps/web/version.txt', 'utf8'), 'candidate')
+      for (const flag of ['--prod', '--skip-domain', 'gitCommitSha=${head}', 'sweatbuddiesReviewBase=dpl_example']) {
+        assert.ok(args.includes(flag), flag)
+      }
+    } else if (command === 'promote') {
+      assert.equal(args[args.indexOf('promote') + 1], staged.id)
+    } else if (command === 'alias') {
+      assert.equal(args[args.indexOf('alias') + 1], 'set')
+      assert.equal(args[args.indexOf('alias') + 2], staged.id)
+      assert.equal(args[args.indexOf('alias') + 3], 'sweatbuddies.co')
+    } else process.exit(9)
+    console.log(JSON.stringify({ deployment: staged }))
   `,
   )
   tool(
@@ -67,7 +100,7 @@ function run(dir, scenario) {
     `
     if (!args.includes('read-only') || process.env.DATABASE_URL ||
         process.env.DIRECT_URL || process.env.VERCEL_TOKEN) process.exit(8)
-    fs.writeFileSync(__dirname + '/reviewed', 'yes')
+    fs.appendFileSync(__dirname + '/reviewed', 'yes')
     if (scenario === 'failed CLI') process.exit(1)
     if (scenario === 'missing') process.exit(0)
     if (scenario === 'edited') fs.appendFileSync(${JSON.stringify(join(web, 'version.txt'))}, '!')
@@ -77,15 +110,21 @@ function run(dir, scenario) {
         'commit', '--allow-empty', '-qm', 'moved'
       ])
     }
-    const outcome = ['block', 'incomplete'].includes(scenario) ? scenario : 'pass'
-    const findings = ['block', 'contradiction'].includes(scenario) ? ['A concrete regression'] : []
+    const outcome = scenario.startsWith('block') ? 'block' : scenario === 'incomplete' ? scenario : 'pass'
+    const findings = outcome === 'block' || scenario === 'contradiction' ? ['A concrete regression'] : []
     const result = JSON.stringify({ outcome, summary: 'Reviewed', findings })
     const index = args.findIndex(arg => arg === '-o' || arg === '--output-last-message')
     fs.writeFileSync(args[index + 1], scenario === 'malformed' ? '{' : result)
   `,
   )
 
-  const args = ['scripts/review-release.cjs']
+  const command = {
+    stage: 'stage',
+    'block stage': 'stage',
+    promote: 'promote',
+    'alias retry': 'alias',
+  }[scenario]
+  const args = command ? ['scripts/release.cjs', command] : ['scripts/review-release.cjs']
   if (scenario.endsWith('target')) args.push('--check-target')
   const result = spawnSync(process.execPath, args, {
     cwd: web,
@@ -101,12 +140,15 @@ function run(dir, scenario) {
   })
   if (result.error) throw result.error
   assert.equal(result.signal, null)
-  const shouldPass = ['pass', 'valid target'].includes(scenario)
+  const shouldPass = ['pass', 'valid target', 'stage', 'promote', 'alias retry'].includes(scenario)
   assert.equal(result.status === 0, shouldPass, result.stdout + result.stderr)
-  if (scenario !== 'wrong target') {
-    const expected = !['dirty', 'invalid base'].includes(scenario)
-    assert.equal(fs.existsSync(join(bin, 'reviewed')), expected, result.stdout + result.stderr)
-  }
+  const expectedActions =
+    { stage: 'deploy\n', promote: 'promote\n', 'alias retry': 'alias\n' }[scenario] ?? ''
+  assert.equal(fs.readFileSync(actions, 'utf8'), expectedActions)
+  const skip = ['dirty', 'invalid base', 'wrong target', 'stale target', 'alias retry']
+  const reviewed = join(bin, 'reviewed')
+  const reviews = fs.existsSync(reviewed) ? fs.readFileSync(reviewed, 'utf8') : ''
+  assert.equal(reviews, skip.includes(scenario) ? '' : 'yes', result.stdout + result.stderr)
 }
 
 for (const scenario of [
@@ -124,6 +166,11 @@ for (const scenario of [
   'live moved',
   'valid target',
   'wrong target',
+  'stale target',
+  'stage',
+  'block stage',
+  'promote',
+  'alias retry',
 ]) {
   test(`release review — ${scenario}`, () => {
     const dir = fs.mkdtempSync(join(tmpdir(), 'review-test-'))
@@ -135,18 +182,15 @@ for (const scenario of [
   })
 }
 
-test('every release command reviews before any external action', () => {
+test('all release entry points use the reviewed release script', () => {
   const { scripts } = require('../package.json')
   assert.equal(scripts['review:release'], 'node scripts/review-release.cjs')
-  for (const [name, command] of Object.entries(scripts)) {
-    if (name !== 'deploy' && !name.startsWith('deploy:')) continue
-    const gate = ['deploy:promote', 'deploy:alias:prod'].includes(name)
-      ? 'npm run review:release -- --check-target'
-      : 'npm run review:release'
-    const steps = command.split(' && ')
-    if (steps[0] === 'npm run ensure:clean') steps.shift()
-    assert.equal(steps[0], gate, name)
-    assert.ok(steps.length > 1)
-  }
-  assert.match(scripts['deploy:stage'], /--prod --skip-domain/)
+  const entries = Object.entries(scripts).filter(([name]) => /^deploy(:|$)/.test(name))
+  assert.deepEqual(Object.fromEntries(entries), {
+    deploy: 'node scripts/release.cjs push',
+    'deploy:prod': 'node scripts/release.cjs prod',
+    'deploy:stage': 'node scripts/release.cjs stage',
+    'deploy:promote': 'node scripts/release.cjs promote',
+    'deploy:alias:prod': 'node scripts/release.cjs alias',
+  })
 })

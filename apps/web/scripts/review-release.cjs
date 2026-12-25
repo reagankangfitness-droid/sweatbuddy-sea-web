@@ -6,6 +6,7 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '../../..')
 const scope = 'reagankangfitness-droids-projects'
 const domain = 'www.sweatbuddies.co'
+const aliases = [domain, 'sweatbuddies.co', 'sweatbuddy.vercel.app']
 
 // Keep provider responses, credentials and the diff out of release logs.
 function run(command, args, options = {}) {
@@ -52,16 +53,16 @@ function deployment(host) {
   }
   const sha = data.meta?.gitCommitSha || data.meta?.githubCommitSha || data.gitSource?.sha
   if (
-    !data.id ||
+    !/^dpl_[a-zA-Z0-9]+$/.test(data.id) ||
     data.name !== 'sweatbuddy' ||
     data.target !== 'production' ||
     data.readyState !== 'READY' ||
     !/^[a-f0-9]{40}$/.test(sha) ||
-    (host !== domain && data.url !== host)
+    (!aliases.includes(host) && data.url !== host)
   ) {
     throw new Error('Expected a ready SweatBuddies production deployment with a Git commit.')
   }
-  return { id: data.id, sha }
+  return { id: data.id, sha, base: data.meta?.sweatbuddiesReviewBase }
 }
 
 function targetHost() {
@@ -97,9 +98,23 @@ const instructions = [
   'not possible, return incomplete and explain why. Never include private data in your report.',
 ].join(' ')
 
-function review(base, head) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'sweatbuddies-review-'))
+function withSnapshot(head, callback) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'sweatbuddies-commit-'))
   try {
+    const archive = path.join(dir, 'source.tar')
+    const source = path.join(dir, 'candidate')
+    mkdirSync(source)
+    run('git', ['archive', '--format=tar', '-o', archive, head])
+    run('tar', ['-xf', archive, '-C', source])
+    rmSync(archive)
+    return callback(source, dir)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+function review(base, head) {
+  withSnapshot(head, (_, dir) => {
     // Give the reviewer committed source only, without the checkout's .env or Git history.
     const changes = run('git', [
       'diff',
@@ -113,13 +128,6 @@ function review(base, head) {
     ])
     if (!changes.trim()) throw new Error('There are no code changes to review against production.')
     writeFileSync(path.join(dir, 'changes.patch'), changes)
-    const archive = path.join(dir, 'source.tar')
-    const source = path.join(dir, 'candidate')
-    mkdirSync(source)
-    run('git', ['archive', '--format=tar', '-o', archive, head])
-    run('tar', ['-xf', archive, '-C', source])
-    rmSync(archive)
-
     const output = path.join(dir, 'report.json')
     const format = path.join(dir, 'schema.json')
     writeFileSync(format, JSON.stringify(schema))
@@ -166,19 +174,26 @@ function review(base, head) {
     if (report.outcome !== 'pass' || report.findings.length) {
       throw new Error('Resolve the findings or incomplete review before release.')
     }
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
+  })
 }
 
-function main() {
+function verify({ checkTarget = false, repair = false } = {}) {
   const head = candidate()
   const live = deployment(domain)
-  const target = process.argv.includes('--check-target') ? targetHost() : null
-  if (target && deployment(target).sha !== head) {
+  const target = checkTarget ? deployment(targetHost()) : null
+  if (target && target.sha !== head) {
     throw new Error('Staged deployment does not match this checkout.')
   }
-  if (git('rev-parse', '--verify', live.sha + '^{commit}') !== live.sha) {
+  if (repair && target?.id === live.id && live.sha === head) {
+    console.log('The exact deployment is already live. Checking remaining aliases.')
+    return { head, live, target }
+  }
+  if (target && target.base !== live.id) {
+    throw new Error('Stage a reviewed build against the current production deployment first.')
+  }
+  try {
+    git('cat-file', '-e', live.sha + '^{commit}')
+  } catch {
     throw new Error('Fetch the live commit before reviewing.')
   }
   console.log(`Reviewing production ${live.sha} → candidate ${head}`)
@@ -188,11 +203,16 @@ function main() {
     throw new Error('Production or the checkout changed during review. Review again.')
   }
   console.log('Independent release review passed.')
+  return { head, live, target }
 }
 
-try {
-  main()
-} catch (error) {
-  console.error('Release review stopped.', error.message)
-  process.exitCode = 1
+module.exports = { verify, withSnapshot, git, deployment, aliases, scope, root }
+
+if (require.main === module) {
+  try {
+    verify({ checkTarget: process.argv.includes('--check-target') })
+  } catch (error) {
+    console.error('Release review stopped.', error.message)
+    process.exitCode = 1
+  }
 }

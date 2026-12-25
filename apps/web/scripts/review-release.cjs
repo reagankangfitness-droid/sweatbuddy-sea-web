@@ -6,7 +6,6 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '../../..')
 const scope = 'reagankangfitness-droids-projects'
 const domain = 'www.sweatbuddies.co'
-const aliases = [domain, 'sweatbuddies.co', 'sweatbuddy.vercel.app']
 
 // Keep provider responses, credentials and the diff out of release logs.
 function run(command, args, options = {}) {
@@ -35,22 +34,25 @@ function candidate() {
   return git('rev-parse', '--verify', 'HEAD')
 }
 
-function deployment(host) {
+function vercelRead(endpoint) {
   const response = run('npx', [
     '--yes',
     'vercel@69.2.0',
     'api',
-    '/v13/deployments/' + host,
+    endpoint,
     '--scope',
     scope,
     '--raw',
   ])
-  let data
   try {
-    data = JSON.parse(response)
+    return JSON.parse(response)
   } catch {
     throw new Error('Could not read Vercel deployment details.')
   }
+}
+
+function deployment(host) {
+  const data = vercelRead('/v13/deployments/' + host)
   const sha = data.meta?.gitCommitSha || data.meta?.githubCommitSha || data.gitSource?.sha
   if (
     !/^dpl_[a-zA-Z0-9]+$/.test(data.id) ||
@@ -58,7 +60,7 @@ function deployment(host) {
     data.target !== 'production' ||
     data.readyState !== 'READY' ||
     !/^[a-f0-9]{40}$/.test(sha) ||
-    (!aliases.includes(host) && data.url !== host)
+    (host !== domain && data.url !== host)
   ) {
     throw new Error('Expected a ready SweatBuddies production deployment with a Git commit.')
   }
@@ -206,7 +208,7 @@ function verify({ checkTarget = false, repair = false } = {}) {
   return { head, live, target }
 }
 
-module.exports = { verify, withSnapshot, git, deployment, aliases, scope, root }
+module.exports = { verify, withSnapshot, git, deployment, vercelRead, domain, scope, root }
 
 if (require.main === module) {
   try {

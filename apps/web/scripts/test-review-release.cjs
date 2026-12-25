@@ -26,6 +26,15 @@ function run(dir, scenario) {
   for (const file of ['review-release.cjs', 'release.cjs']) {
     fs.copyFileSync(join(__dirname, file), join(web, 'scripts', file))
   }
+  fs.writeFileSync(
+    join(web, 'scripts/migrate-production.cjs'),
+    `
+    const fs = require('node:fs')
+    if (fs.readFileSync('version.txt', 'utf8') !== 'candidate') process.exit(2)
+    fs.appendFileSync(${JSON.stringify(join(bin, 'actions'))}, 'migrate' + String.fromCharCode(10))
+    if (${JSON.stringify(scenario)} === 'migration failed') process.exit(1)
+  `,
+  )
   const live = commit('live')
   const head = commit('candidate')
   if (scenario === 'dirty') fs.writeFileSync(join(web, 'untracked.txt'), 'extra')
@@ -64,11 +73,19 @@ function run(dir, scenario) {
   tool(
     'npx',
     `
+    const assert = require('node:assert/strict')
     const deployment = ${JSON.stringify(deployment)}
     const staged = ${JSON.stringify(staged)}
     if (args.includes('api')) {
+      if (args.includes('/v2/deployments/dpl_candidate/aliases')) {
+        fs.writeFileSync(__dirname + '/checked-aliases', 'yes')
+        console.log(JSON.stringify({aliases: [{alias: 'sweatbuddy.vercel.app'}]}))
+        process.exit(0)
+      }
       const host = args.find(arg => arg.startsWith('/v13/deployments/')).split('/').pop()
-      const linked = scenario === 'alias retry' && ['www.sweatbuddies.co', 'sweatbuddy.vercel.app'].includes(host)
+      assert.ok([staged.url, 'www.sweatbuddies.co'].includes(host))
+      const drift = scenario === 'alias drift' && fs.existsSync(__dirname + '/checked-aliases')
+      const linked = (scenario.startsWith('alias ') && !drift) || fs.existsSync(__dirname + '/switched')
       if (scenario === 'live moved' && fs.existsSync(__dirname + '/reviewed')) {
         deployment.meta.gitCommitSha = '${head}'
         deployment.id = 'dpl_replaced'
@@ -78,11 +95,11 @@ function run(dir, scenario) {
     }
     const command = args.find(arg => ['deploy', 'promote', 'alias'].includes(arg))
     fs.appendFileSync(__dirname + '/actions', (command || 'unexpected') + '\\n')
-    const assert = require('node:assert/strict')
     if (command === 'deploy') {
       fs.writeFileSync(${JSON.stringify(join(web, 'version.txt'))}, 'changed during deployment')
       assert.equal(fs.readFileSync('apps/web/version.txt', 'utf8'), 'candidate')
-      for (const flag of ['--prod', '--skip-domain', 'gitCommitSha=${head}', 'sweatbuddiesReviewBase=dpl_example']) {
+      assert.equal(args.includes('--skip-domain'), scenario === 'stage')
+      for (const flag of ['--prod', 'gitCommitSha=${head}', 'sweatbuddiesReviewBase=dpl_example']) {
         assert.ok(args.includes(flag), flag)
       }
     } else if (command === 'promote') {
@@ -90,7 +107,10 @@ function run(dir, scenario) {
     } else if (command === 'alias') {
       assert.equal(args[args.indexOf('alias') + 1], 'set')
       assert.equal(args[args.indexOf('alias') + 2], staged.id)
-      assert.equal(args[args.indexOf('alias') + 3], 'sweatbuddies.co')
+      const switched = __dirname + '/switched'
+      const first = scenario === 'switch' && !fs.existsSync(switched)
+      assert.equal(args[args.indexOf('alias') + 3], first ? 'www.sweatbuddies.co' : 'sweatbuddies.co')
+      if (first) fs.writeFileSync(switched, 'yes')
     } else process.exit(9)
     console.log(JSON.stringify({ deployment: staged }))
   `,
@@ -119,10 +139,14 @@ function run(dir, scenario) {
   )
 
   const command = {
+    direct: 'prod',
+    'migration failed': 'prod',
+    switch: 'alias',
     stage: 'stage',
     'block stage': 'stage',
     promote: 'promote',
     'alias retry': 'alias',
+    'alias drift': 'alias',
   }[scenario]
   const args = command ? ['scripts/release.cjs', command] : ['scripts/review-release.cjs']
   if (scenario.endsWith('target')) args.push('--check-target')
@@ -140,12 +164,34 @@ function run(dir, scenario) {
   })
   if (result.error) throw result.error
   assert.equal(result.signal, null)
-  const shouldPass = ['pass', 'valid target', 'stage', 'promote', 'alias retry'].includes(scenario)
+  const shouldPass = [
+    'pass',
+    'valid target',
+    'stage',
+    'promote',
+    'alias retry',
+    'switch',
+    'direct',
+  ].includes(scenario)
   assert.equal(result.status === 0, shouldPass, result.stdout + result.stderr)
   const expectedActions =
-    { stage: 'deploy\n', promote: 'promote\n', 'alias retry': 'alias\n' }[scenario] ?? ''
+    {
+      direct: 'migrate\ndeploy\n',
+      'migration failed': 'migrate\n',
+      switch: 'alias\nalias\n',
+      stage: 'deploy\n',
+      promote: 'promote\n',
+      'alias retry': 'alias\n',
+    }[scenario] ?? ''
   assert.equal(fs.readFileSync(actions, 'utf8'), expectedActions)
-  const skip = ['dirty', 'invalid base', 'wrong target', 'stale target', 'alias retry']
+  const skip = [
+    'dirty',
+    'invalid base',
+    'wrong target',
+    'stale target',
+    'alias retry',
+    'alias drift',
+  ]
   const reviewed = join(bin, 'reviewed')
   const reviews = fs.existsSync(reviewed) ? fs.readFileSync(reviewed, 'utf8') : ''
   assert.equal(reviews, skip.includes(scenario) ? '' : 'yes', result.stdout + result.stderr)
@@ -169,8 +215,12 @@ for (const scenario of [
   'stale target',
   'stage',
   'block stage',
+  'direct',
+  'migration failed',
+  'switch',
   'promote',
   'alias retry',
+  'alias drift',
 ]) {
   test(`release review — ${scenario}`, () => {
     const dir = fs.mkdtempSync(join(tmpdir(), 'review-test-'))

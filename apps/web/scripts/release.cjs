@@ -5,7 +5,8 @@ const {
   withSnapshot,
   git,
   deployment,
-  aliases,
+  domain,
+  vercelRead,
   scope,
   root,
 } = require('./review-release.cjs')
@@ -26,6 +27,33 @@ function push(head) {
   git('push', 'origin', head + ':refs/heads/' + branch)
 }
 
+function updateAliases(live, target) {
+  // Query the target once. A missing or legacy secondary domain can still be assigned.
+  const { aliases } = vercelRead('/v2/deployments/' + target.id + '/aliases')
+  if (!Array.isArray(aliases) || aliases.some((row) => typeof row?.alias !== 'string')) {
+    throw new Error('Could not verify domain assignments.')
+  }
+  const attached = new Set(aliases.map((row) => row.alias))
+  function assertPrimary(expected) {
+    const current = deployment(domain)
+    if (current.id !== expected.id || current.sha !== expected.sha) {
+      throw new Error('The live deployment changed. Stopping domain updates.')
+    }
+  }
+
+  // A retry may repair secondary domains only. Never switch the primary back.
+  if (live.id !== target.id) {
+    assertPrimary(live)
+    vercel(root, 'alias', 'set', target.id, domain)
+  }
+  for (const host of ['sweatbuddies.co', 'sweatbuddy.vercel.app']) {
+    if (attached.has(host)) continue
+    assertPrimary(target)
+    vercel(root, 'alias', 'set', target.id, host)
+  }
+  assertPrimary(target)
+}
+
 function main(action) {
   if (!['stage', 'promote', 'alias', 'push', 'prod'].includes(action)) {
     throw new Error('Unknown release command.')
@@ -36,12 +64,7 @@ function main(action) {
   })
 
   if (action === 'promote') return vercel(root, 'promote', target.id, '--json')
-  if (action === 'alias') {
-    for (const host of aliases) {
-      if (deployment(host).id !== target.id) vercel(root, 'alias', 'set', target.id, host)
-    }
-    return
-  }
+  if (action === 'alias') return updateAliases(live, target)
 
   // Build from the reviewed Git objects, even if the original checkout changes later.
   withSnapshot(head, (source) => {

@@ -21,8 +21,35 @@ npx prisma validate
 npm run build
 ```
 
-Commit the validated changes before using the deployment scripts. `ensure:clean`
-refuses to deploy a dirty working tree.
+Commit the validated changes and use a clean working tree.
+
+## Independent review
+
+Run `npm run review:release` from `apps/web` for a review alone. It reads the
+current production deployment from Vercel and compares its exact Git commit
+with the candidate. The release machine needs signed-in Vercel and Codex
+CLIs and both commits available locally. Fetch missing history if needed.
+A fresh read-only Codex session reviews a temporary copy of the committed
+source and diff. Its environment excludes database and deployment credentials.
+
+The release commands run this check automatically. A serious finding,
+incomplete result, changed checkout or changed production deployment stops
+the command. Fix and commit changes, rerun the relevant tests and try again.
+Run `npm run test:release-review` to test the check with isolated fixtures.
+
+For an authorised release, use these commands from `apps/web` in order.
+
+1. `npm run deploy:stage` starts a production build from the repository root
+   without moving traffic. This build can apply production database migrations.
+2. Wait for readiness. Check the staged URL and the affected journeys before
+   moving traffic. Confirm that the scope still matches the approved release.
+3. Set `VERCEL_DEPLOYMENT_URL` to the exact generated deployment URL and run
+   `npm run deploy:promote`. It checks the staged commit against the clean
+   checkout and repeats the review against the current live version.
+
+The direct deploy and alias scripts also run the review. Commands run
+directly through Vercel or its dashboard bypass the check. Keep production
+changes on the reviewed path. A review never grants release approval.
 
 Production requires the existing database, Stripe, host-session, email, and cron
 credentials. Keep credentials in Vercel environment settings or a protected local

@@ -8,16 +8,15 @@ See the [repository deployment guide](../../DEPLOYMENT.md) for validation,
 migrations, Stripe webhook subscriptions, scheduled operations, and rollout
 verification.
 
-From this directory, verify `.vercel/project.json` identifies `sweatbuddy` before
-publishing. The existing production script links the expected project explicitly:
+Run `npm run review:release` here for an independent check without publishing.
+For an approved deployment, follow the staged release and verification steps
+in the repository guide. Use `npm run deploy:stage` and then, after checking
+the staged site, `npm run deploy:promote` with its exact deployment URL in
+`VERCEL_DEPLOYMENT_URL`. Staging can apply production migrations.
 
-```bash
-npm run deploy:prod
-```
-
-That command publishes production and requires a clean committed working tree and
-production database credentials in the process environment. The Vercel build also
-applies pending production migrations before building the new application.
+The existing direct `npm run deploy:prod` command links the production project,
+runs migrations and publishes immediately after review. It requires production
+database credentials. Verify the intended project before any release.
 
 Keep this directory's `vercel.json` cron entries aligned with the repository-root
 configuration. Check the live health endpoint and protected routes after release.

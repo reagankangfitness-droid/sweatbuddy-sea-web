@@ -60,6 +60,22 @@ function run(dir, scenario) {
       sweatbuddiesReviewBase: scenario === 'stale target' ? 'dpl_old' : 'dpl_example',
     },
   }
+  if (scenario === 'conflicting target') staged.gitSource = { sha: live }
+  const record = join(repo, '.git', 'sweatbuddies-dpl_candidate.json')
+  if (
+    ['promote', 'switch', 'valid target', 'conflicting target', 'different target'].includes(
+      scenario,
+    )
+  ) {
+    fs.writeFileSync(
+      record,
+      JSON.stringify({
+        id: scenario === 'different target' ? 'dpl_other' : staged.id,
+        sha: head,
+        base: deployment.id,
+      }),
+    )
+  }
   const actions = join(bin, 'actions')
   fs.writeFileSync(actions, '')
   const tool = (name, body) => {
@@ -191,6 +207,13 @@ function run(dir, scenario) {
     'rebuild',
   ].includes(scenario)
   assert.equal(result.status === 0, shouldPass, result.stdout + result.stderr)
+  if (scenario === 'stage') {
+    assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8')), {
+      id: staged.id,
+      sha: head,
+      base: deployment.id,
+    })
+  }
   const expectedActions =
     {
       direct: 'migrate\ndeploy\npromote\n',
@@ -210,6 +233,9 @@ function run(dir, scenario) {
     'dirty',
     'invalid base',
     'wrong target',
+    'conflicting target',
+    'unrecorded target',
+    'different target',
     'stale target',
     'alias retry',
     'alias drift',
@@ -234,6 +260,9 @@ for (const scenario of [
   'live moved',
   'valid target',
   'wrong target',
+  'conflicting target',
+  'unrecorded target',
+  'different target',
   'stale target',
   'stage',
   'block stage',

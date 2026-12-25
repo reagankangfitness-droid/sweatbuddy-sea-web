@@ -1,8 +1,9 @@
 const { execFileSync } = require('node:child_process')
 const path = require('node:path')
-const { mkdirSync, rmdirSync } = require('node:fs')
+const { mkdirSync, rmdirSync, writeFileSync } = require('node:fs')
 const {
   verify,
+  stagingRecord,
   withSnapshot,
   git,
   deployment,
@@ -113,6 +114,7 @@ function main(action) {
     throw new Error('The built deployment does not match this review.')
   }
   assertPrimary(live)
+  writeFileSync(stagingRecord(id), JSON.stringify(ready), { mode: 0o600, flag: 'wx' })
   if (action !== 'stage') vercel(root, 'promote', id, '--json')
 }
 

@@ -45,7 +45,10 @@ For an authorised release, use these commands from `apps/web` in order.
    moving traffic. Confirm that the scope still matches the approved release.
 3. Set `VERCEL_DEPLOYMENT_URL` to the exact generated deployment URL and run
    `npm run deploy:promote`. It checks the staged commit against the clean
-   checkout and repeats the review against the current live version.
+   checkout and repeats the review against the current live version. Use the
+   same local repository for staging and promotion. The release command saves
+   the deployment ID, reviewed commit and previous deployment ID under the
+   shared Git directory and checks all three before switching traffic.
 
 Builds use a fresh snapshot of the reviewed commit. The direct deploy
 commands also run the check. The push variant needs a matching upstream

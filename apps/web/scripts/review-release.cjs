@@ -53,7 +53,13 @@ function vercelRead(endpoint) {
 
 function deployment(host) {
   const data = vercelRead('/v13/deployments/' + host)
-  const sha = data.meta?.gitCommitSha || data.meta?.githubCommitSha || data.gitSource?.sha
+  const sources = [data.gitSource?.sha, data.meta?.gitCommitSha, data.meta?.githubCommitSha].filter(
+    (value) => value != null,
+  )
+  const [sha] = sources
+  if (sources.some((value) => value !== sha)) {
+    throw new Error('Deployment source and commit metadata disagree.')
+  }
   if (
     !/^dpl_[a-zA-Z0-9]+$/.test(data.id) ||
     data.name !== 'sweatbuddy' ||
@@ -65,6 +71,24 @@ function deployment(host) {
     throw new Error('Expected a ready SweatBuddies production deployment with a Git commit.')
   }
   return { id: data.id, sha, base: data.meta?.sweatbuddiesReviewBase }
+}
+
+// Keep the result of our own build outside the release files. Metadata alone
+// cannot prove that the supplied URL is the artifact this checkout built.
+function stagingRecord(id) {
+  return path.resolve(root, git('rev-parse', '--git-common-dir'), 'sweatbuddies-' + id + '.json')
+}
+
+function checkRecord(target, live, head) {
+  let saved
+  try {
+    saved = JSON.parse(readFileSync(stagingRecord(target.id), 'utf8'))
+  } catch {
+    throw new Error('No local staging record. Use the checkout that created this deployment.')
+  }
+  if (saved.id !== target.id || saved.sha !== head || saved.base !== live.id) {
+    throw new Error('Staging record does not match the reviewed build.')
+  }
 }
 
 function targetHost() {
@@ -193,6 +217,7 @@ function verify({ checkTarget = false, repair = false, rebuild = false } = {}) {
   if (target && target.base !== live.id) {
     throw new Error('Stage a reviewed build against the current production deployment first.')
   }
+  if (target) checkRecord(target, live, head)
   try {
     git('cat-file', '-e', live.sha + '^{commit}')
   } catch {
@@ -213,7 +238,17 @@ function verify({ checkTarget = false, repair = false, rebuild = false } = {}) {
   return { head, live, target }
 }
 
-module.exports = { verify, withSnapshot, git, deployment, vercelRead, domain, scope, root }
+module.exports = {
+  stagingRecord,
+  verify,
+  withSnapshot,
+  git,
+  deployment,
+  vercelRead,
+  domain,
+  scope,
+  root,
+}
 
 if (require.main === module) {
   try {

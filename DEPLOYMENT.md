@@ -52,6 +52,16 @@ commands also run the check. The push variant needs a matching upstream
 branch on origin. Promotion accepts the immutable deployment built against
 the current live release. If the primary domain already serves that exact
 deployment, rerunning the alias command only repairs outstanding domains.
+Every build waits for readiness without moving traffic. Direct releases then
+verify the deployment ID and commit and confirm the previous release is still
+live before promotion. Local worktrees share a release lock. Coordinate with
+other release machines. If a command is interrupted, check for an active release
+before removing an abandoned `sweatbuddies-release.lock` in the shared Git directory.
+
+For an explicitly requested rebuild of the exact live commit, append
+`-- --rebuild` to the staging and promotion commands. This allows a configuration
+refresh with no code diff. A different commit always requires code review.
+
 Direct Vercel commands and dashboard actions bypass the check. Keep production
 changes on the reviewed path. A review never grants release approval.
 

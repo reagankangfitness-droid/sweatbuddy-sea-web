@@ -60,7 +60,7 @@ function deployment(host) {
     data.target !== 'production' ||
     data.readyState !== 'READY' ||
     !/^[a-f0-9]{40}$/.test(sha) ||
-    (host !== domain && data.url !== host)
+    (host !== domain && data.url !== host && data.id !== host)
   ) {
     throw new Error('Expected a ready SweatBuddies production deployment with a Git commit.')
   }
@@ -179,7 +179,7 @@ function review(base, head) {
   })
 }
 
-function verify({ checkTarget = false, repair = false } = {}) {
+function verify({ checkTarget = false, repair = false, rebuild = false } = {}) {
   const head = candidate()
   const live = deployment(domain)
   const target = checkTarget ? deployment(targetHost()) : null
@@ -199,12 +199,17 @@ function verify({ checkTarget = false, repair = false } = {}) {
     throw new Error('Fetch the live commit before reviewing.')
   }
   console.log(`Reviewing production ${live.sha} → candidate ${head}`)
-  review(live.sha, head)
+  if (rebuild) {
+    if (live.sha !== head) throw new Error('A rebuild must match the exact live commit.')
+    console.log('Same-commit rebuild requested. No source changes to review.')
+  } else {
+    review(live.sha, head)
+  }
   const current = deployment(domain)
   if (current.id !== live.id || current.sha !== live.sha || candidate() !== head) {
     throw new Error('Production or the checkout changed during review. Review again.')
   }
-  console.log('Independent release review passed.')
+  if (!rebuild) console.log('Independent release review passed.')
   return { head, live, target }
 }
 
@@ -212,7 +217,10 @@ module.exports = { verify, withSnapshot, git, deployment, vercelRead, domain, sc
 
 if (require.main === module) {
   try {
-    verify({ checkTarget: process.argv.includes('--check-target') })
+    verify({
+      checkTarget: process.argv.includes('--check-target'),
+      rebuild: process.argv.includes('--rebuild'),
+    })
   } catch (error) {
     console.error('Release review stopped.', error.message)
     process.exitCode = 1

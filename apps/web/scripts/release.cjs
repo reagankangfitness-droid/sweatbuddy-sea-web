@@ -1,5 +1,6 @@
 const { execFileSync } = require('node:child_process')
 const path = require('node:path')
+const { mkdirSync, rmdirSync } = require('node:fs')
 const {
   verify,
   withSnapshot,
@@ -12,10 +13,13 @@ const {
 } = require('./review-release.cjs')
 
 function vercel(cwd, ...args) {
-  execFileSync('npx', ['--yes', 'vercel@69.2.0', ...args, '--scope', scope], {
+  const output = execFileSync('npx', ['--yes', 'vercel@69.2.0', ...args, '--scope', scope], {
     cwd,
-    stdio: 'inherit',
+    stdio: ['inherit', 'pipe', 'inherit'],
+    encoding: 'utf8',
   })
+  process.stdout.write(output)
+  return output
 }
 
 function push(head) {
@@ -27,6 +31,13 @@ function push(head) {
   git('push', 'origin', head + ':refs/heads/' + branch)
 }
 
+function assertPrimary(expected) {
+  const current = deployment(domain)
+  if (current.id !== expected.id || current.sha !== expected.sha) {
+    throw new Error('The live deployment changed. Stopping domain updates.')
+  }
+}
+
 function updateAliases(live, target) {
   // Query the target once. A missing or legacy secondary domain can still be assigned.
   const { aliases } = vercelRead('/v2/deployments/' + target.id + '/aliases')
@@ -34,13 +45,6 @@ function updateAliases(live, target) {
     throw new Error('Could not verify domain assignments.')
   }
   const attached = new Set(aliases.map((row) => row.alias))
-  function assertPrimary(expected) {
-    const current = deployment(domain)
-    if (current.id !== expected.id || current.sha !== expected.sha) {
-      throw new Error('The live deployment changed. Stopping domain updates.')
-    }
-  }
-
   // A retry may repair secondary domains only. Never switch the primary back.
   if (live.id !== target.id) {
     assertPrimary(live)
@@ -58,20 +62,26 @@ function main(action) {
   if (!['stage', 'promote', 'alias', 'push', 'prod'].includes(action)) {
     throw new Error('Unknown release command.')
   }
+  const rebuild = process.argv.includes('--rebuild')
   const { head, live, target } = verify({
+    rebuild,
     checkTarget: action === 'promote' || action === 'alias',
     repair: action === 'alias',
   })
 
-  if (action === 'promote') return vercel(root, 'promote', target.id, '--json')
+  if (action === 'promote') {
+    assertPrimary(live)
+    return vercel(root, 'promote', target.id, '--json')
+  }
   if (action === 'alias') return updateAliases(live, target)
 
   // Build from the reviewed Git objects, even if the original checkout changes later.
-  withSnapshot(head, (source) => {
+  const build = withSnapshot(head, (source) => {
     const stage = action === 'stage'
     const web = path.join(source, 'apps/web')
     if (action === 'push') push(head)
     if (!stage) {
+      assertPrimary(live)
       // Run the committed migration helper and schema using the installed Prisma CLI.
       execFileSync(process.execPath, ['scripts/migrate-production.cjs'], {
         cwd: web,
@@ -79,7 +89,8 @@ function main(action) {
         stdio: 'inherit',
       })
     }
-    vercel(
+    assertPrimary(live)
+    return vercel(
       source,
       'deploy',
       '--project',
@@ -89,13 +100,31 @@ function main(action) {
       'gitCommitSha=' + head,
       '--meta',
       'sweatbuddiesReviewBase=' + live.id,
-      ...(stage ? ['--skip-domain', '--json'] : []),
+      '--skip-domain',
+      '--json',
+      ...(rebuild ? ['--force'] : []),
     )
   })
+  const { id } = JSON.parse(build).deployment
+  if (!/^dpl_[a-zA-Z0-9]+$/.test(id)) throw new Error('Missing deployment identifier.')
+  vercel(root, 'deploy', 'wait', id, '--json')
+  const ready = deployment(id)
+  if (ready.id !== id || ready.sha !== head || ready.base !== live.id) {
+    throw new Error('The built deployment does not match this review.')
+  }
+  assertPrimary(live)
+  if (action !== 'stage') vercel(root, 'promote', id, '--json')
 }
 
 try {
-  main(process.argv[2])
+  // All local worktrees share the same lock, including while a build is running.
+  const lock = path.resolve(root, git('rev-parse', '--git-common-dir'), 'sweatbuddies-release.lock')
+  mkdirSync(lock)
+  try {
+    main(process.argv[2])
+  } finally {
+    rmdirSync(lock)
+  }
 } catch (error) {
   console.error('Release stopped.', error.message)
   process.exitCode = 1

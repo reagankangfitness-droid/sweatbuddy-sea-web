@@ -39,6 +39,7 @@ function run(dir, scenario) {
   const head = commit('candidate')
   if (scenario === 'dirty') fs.writeFileSync(join(web, 'untracked.txt'), 'extra')
 
+  if (scenario === 'locked') fs.mkdirSync(join(repo, '.git', 'sweatbuddies-release.lock'))
   const target = 'sweatbuddy-example.vercel.app'
   const deployment = {
     id: 'dpl_example',
@@ -46,7 +47,9 @@ function run(dir, scenario) {
     target: 'production',
     readyState: 'READY',
     url: 'sweatbuddy-live.vercel.app',
-    meta: { gitCommitSha: scenario === 'invalid base' ? 'unknown' : live },
+    meta: {
+      gitCommitSha: scenario === 'invalid base' ? 'unknown' : scenario === 'rebuild' ? head : live,
+    },
   }
   const staged = {
     ...deployment,
@@ -83,6 +86,7 @@ function run(dir, scenario) {
         process.exit(0)
       }
       const host = args.find(arg => arg.startsWith('/v13/deployments/')).split('/').pop()
+      if (host === staged.id) { console.log(JSON.stringify(staged)); process.exit(0) }
       assert.ok([staged.url, 'www.sweatbuddies.co'].includes(host))
       const drift = scenario === 'alias drift' && fs.existsSync(__dirname + '/checked-aliases')
       const linked = (scenario.startsWith('alias ') && !drift) || fs.existsSync(__dirname + '/switched')
@@ -90,7 +94,13 @@ function run(dir, scenario) {
         deployment.meta.gitCommitSha = '${head}'
         deployment.id = 'dpl_replaced'
       }
+      if (scenario === 'build drift' && fs.existsSync(__dirname + '/ready')) deployment.id = 'dpl_newer'
       console.log(JSON.stringify(host === staged.url || linked ? staged : deployment))
+      process.exit(0)
+    }
+    if (args.includes('wait')) {
+      assert.ok(args.includes(staged.id))
+      fs.writeFileSync(__dirname + '/ready', 'yes')
       process.exit(0)
     }
     const command = args.find(arg => ['deploy', 'promote', 'alias'].includes(arg))
@@ -98,7 +108,8 @@ function run(dir, scenario) {
     if (command === 'deploy') {
       fs.writeFileSync(${JSON.stringify(join(web, 'version.txt'))}, 'changed during deployment')
       assert.equal(fs.readFileSync('apps/web/version.txt', 'utf8'), 'candidate')
-      assert.equal(args.includes('--skip-domain'), scenario === 'stage')
+      assert.ok(args.includes('--skip-domain'))
+      assert.equal(args.includes('--force'), scenario === 'rebuild')
       for (const flag of ['--prod', 'gitCommitSha=${head}', 'sweatbuddiesReviewBase=dpl_example']) {
         assert.ok(args.includes(flag), flag)
       }
@@ -139,6 +150,10 @@ function run(dir, scenario) {
   )
 
   const command = {
+    locked: 'stage',
+    rebuild: 'stage',
+    'wrong rebuild': 'stage',
+    'build drift': 'prod',
     direct: 'prod',
     'migration failed': 'prod',
     switch: 'alias',
@@ -149,6 +164,7 @@ function run(dir, scenario) {
     'alias drift': 'alias',
   }[scenario]
   const args = command ? ['scripts/release.cjs', command] : ['scripts/review-release.cjs']
+  if (scenario.endsWith('rebuild')) args.push('--rebuild')
   if (scenario.endsWith('target')) args.push('--check-target')
   const result = spawnSync(process.execPath, args, {
     cwd: web,
@@ -172,11 +188,14 @@ function run(dir, scenario) {
     'alias retry',
     'switch',
     'direct',
+    'rebuild',
   ].includes(scenario)
   assert.equal(result.status === 0, shouldPass, result.stdout + result.stderr)
   const expectedActions =
     {
-      direct: 'migrate\ndeploy\n',
+      direct: 'migrate\ndeploy\npromote\n',
+      'build drift': 'migrate\ndeploy\n',
+      rebuild: 'deploy\n',
       'migration failed': 'migrate\n',
       switch: 'alias\nalias\n',
       stage: 'deploy\n',
@@ -185,6 +204,9 @@ function run(dir, scenario) {
     }[scenario] ?? ''
   assert.equal(fs.readFileSync(actions, 'utf8'), expectedActions)
   const skip = [
+    'locked',
+    'rebuild',
+    'wrong rebuild',
     'dirty',
     'invalid base',
     'wrong target',
@@ -215,6 +237,10 @@ for (const scenario of [
   'stale target',
   'stage',
   'block stage',
+  'locked',
+  'rebuild',
+  'wrong rebuild',
+  'build drift',
   'direct',
   'migration failed',
   'switch',

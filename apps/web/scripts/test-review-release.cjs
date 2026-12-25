@@ -37,6 +37,15 @@ function run(dir, scenario) {
   )
   const live = commit('live')
   const head = commit('candidate')
+  if (scenario === 'branch switched') {
+    git('branch', '-M', 'intended')
+    git('branch', 'other')
+    git('remote', 'add', 'origin', join(dir, 'offline'))
+    for (const branch of ['intended', 'other']) {
+      git('update-ref', 'refs/remotes/origin/' + branch, live)
+      git('branch', '--set-upstream-to=origin/' + branch, branch)
+    }
+  }
   if (scenario === 'dirty') fs.writeFileSync(join(web, 'untracked.txt'), 'extra')
 
   if (scenario === 'locked') fs.mkdirSync(join(repo, '.git', 'sweatbuddies-release.lock'))
@@ -147,10 +156,20 @@ function run(dir, scenario) {
     `
     if (!args.includes('read-only') || process.env.DATABASE_URL ||
         process.env.DIRECT_URL || process.env.VERCEL_TOKEN) process.exit(8)
+    const patch = fs.readFileSync(0, 'utf8')
+    if (!patch.includes('+candidate') || !patch.includes('-live') || fs.existsSync('candidate/')) process.exit(7)
+    for (const feature of ['shell_tool','unified_exec','apps','plugins','multi_agent','view_image']) {
+      if (args[args.indexOf(feature)-1] !== '--disable') process.exit(7)
+    }
     fs.appendFileSync(__dirname + '/reviewed', 'yes')
     if (scenario === 'failed CLI') process.exit(1)
     if (scenario === 'missing') process.exit(0)
     if (scenario === 'edited') fs.appendFileSync(${JSON.stringify(join(web, 'version.txt'))}, '!')
+    if (scenario === 'branch switched') {
+      require('node:child_process').execFileSync('git', [
+        '-C', ${JSON.stringify(repo)}, 'symbolic-ref', 'HEAD', 'refs/heads/other'
+      ])
+    }
     if (scenario === 'new commit') {
       require('node:child_process').execFileSync('git', [
         '-C', ${JSON.stringify(repo)}, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
@@ -166,6 +185,7 @@ function run(dir, scenario) {
   )
 
   const command = {
+    'branch switched': 'push',
     locked: 'stage',
     rebuild: 'stage',
     'wrong rebuild': 'stage',
@@ -207,6 +227,7 @@ function run(dir, scenario) {
     'rebuild',
   ].includes(scenario)
   assert.equal(result.status === 0, shouldPass, result.stdout + result.stderr)
+  if (scenario === 'branch switched') assert.match(result.stderr, /push destination/)
   if (scenario === 'stage') {
     assert.deepEqual(JSON.parse(fs.readFileSync(record, 'utf8')), {
       id: staged.id,
@@ -257,6 +278,7 @@ for (const scenario of [
   'dirty',
   'edited',
   'new commit',
+  'branch switched',
   'live moved',
   'valid target',
   'wrong target',

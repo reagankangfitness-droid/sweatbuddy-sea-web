@@ -29,8 +29,9 @@ Run `npm run review:release` from `apps/web` for a review alone. It reads the
 current production deployment from Vercel and compares its exact Git commit
 with the candidate. The release machine needs signed-in Vercel and Codex
 CLIs and both commits available locally. Fetch missing history if needed.
-A fresh read-only Codex session reviews a temporary copy of the committed
-source and diff. Its environment excludes database and deployment credentials.
+A fresh read-only Codex session receives the committed diff with surrounding
+code. Shell, file viewing, web search and connected tools are disabled.
+The review command excludes database and deployment credentials.
 
 The release commands run this check automatically. A serious finding,
 incomplete result, changed checkout or changed production deployment stops

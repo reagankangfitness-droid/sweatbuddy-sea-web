@@ -23,13 +23,26 @@ function vercel(cwd, ...args) {
   return output
 }
 
-function push(head) {
+function pushDestination() {
   const branch = git('symbolic-ref', '--short', 'HEAD')
   const upstream = git('rev-parse', '--symbolic-full-name', '@{upstream}')
   if (upstream !== 'refs/remotes/origin/' + branch) {
     throw new Error('Expected a matching branch on origin for the push-and-deploy command.')
   }
-  git('push', 'origin', head + ':refs/heads/' + branch)
+  return { branch, upstream, url: git('remote', 'get-url', '--push', 'origin') }
+}
+
+function push(head, expected) {
+  const current = pushDestination()
+  if (
+    current.branch !== expected.branch ||
+    current.upstream !== expected.upstream ||
+    current.url !== expected.url ||
+    git('rev-parse', 'HEAD') !== head
+  ) {
+    throw new Error('The push destination or reviewed commit changed.')
+  }
+  git('push', 'origin', head + ':refs/heads/' + expected.branch)
 }
 
 function assertPrimary(expected) {
@@ -63,6 +76,7 @@ function main(action) {
   if (!['stage', 'promote', 'alias', 'push', 'prod'].includes(action)) {
     throw new Error('Unknown release command.')
   }
+  const destination = action === 'push' ? pushDestination() : null
   const rebuild = process.argv.includes('--rebuild')
   const { head, live, target } = verify({
     rebuild,
@@ -80,7 +94,7 @@ function main(action) {
   const build = withSnapshot(head, (source) => {
     const stage = action === 'stage'
     const web = path.join(source, 'apps/web')
-    if (action === 'push') push(head)
+    if (destination) push(head, destination)
     if (!stage) {
       assertPrimary(live)
       // Run the committed migration helper and schema using the installed Prisma CLI.

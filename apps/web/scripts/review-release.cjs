@@ -127,12 +127,39 @@ const instructions = [
 function withSnapshot(head, callback) {
   const dir = mkdtempSync(path.join(tmpdir(), 'sweatbuddies-commit-'))
   try {
-    const archive = path.join(dir, 'source.tar')
+    // Read the reviewed tree directly. Archive attributes and checkout filters can
+    // otherwise remove or rewrite committed files, including schema migrations.
     const source = path.join(dir, 'candidate')
     mkdirSync(source)
-    run('git', ['archive', '--format=tar', '-o', archive, head])
-    run('tar', ['-xf', archive, '-C', source])
-    rmSync(archive)
+    const entries = run('git', ['ls-tree', '-rz', head]).split('\0').filter(Boolean)
+    const files = entries.map((line) => {
+      const match = /^(100644|100755) blob ([0-9a-f]{40})\t(.+)$/s.exec(line)
+      if (!match) throw new Error('Release snapshots require regular tracked files.')
+      const [, mode, oid, name] = match
+      const file = path.resolve(source, name)
+      if (!file.startsWith(source + path.sep)) throw new Error('Invalid snapshot path.')
+      return { mode, oid, file }
+    })
+    const blobs = run('git', ['cat-file', '--batch'], {
+      input: files.map(({ oid }) => oid + '\n').join(''),
+      encoding: null,
+      maxBuffer: 256 * 1024 * 1024,
+    })
+    let offset = 0
+    for (const { mode, oid, file } of files) {
+      const newline = blobs.indexOf(10, offset)
+      const [hash, type, size] = blobs.toString('ascii', offset, newline).split(' ')
+      const start = newline + 1
+      const end = start + Number(size)
+      if (hash !== oid || type !== 'blob' || blobs[end] !== 10)
+        throw new Error('Invalid Git snapshot.')
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, blobs.subarray(start, end), {
+        flag: 'wx',
+        mode: mode === '100755' ? 0o755 : 0o644,
+      })
+      offset = end + 1
+    }
     return callback(source)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -143,11 +170,31 @@ function review(base, head) {
   const dir = mkdtempSync(path.join(tmpdir(), 'sweatbuddies-review-'))
   try {
     // The CLI handles login. The reviewer receives only the diff and no file or shell tools.
+    const stats = run('git', [
+      'diff',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-renames',
+      '--numstat',
+      '-z',
+      base,
+      head,
+      '--',
+    ])
+    for (const entry of stats.split('\0')) {
+      if (!entry.startsWith('-\t-\t')) continue
+      const file = entry.slice(4)
+      if (!/^apps\/web\/public\/.+\.(png|jpe?g|webp|gif|avif|ico|woff2?)$/i.test(file)) {
+        throw new Error('Binary source cannot be reviewed. Check the diff and Git attributes.')
+      }
+      console.log('Static asset needs visual verification:', file)
+    }
     const changes = run('git', [
       'diff',
       '--no-ext-diff',
       '--no-textconv',
       '--no-color',
+      '--no-renames',
       '--unified=20',
       base,
       head,

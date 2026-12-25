@@ -31,7 +31,8 @@ with the candidate. The release machine needs signed-in Vercel and Codex
 CLIs and both commits available locally. Fetch missing history if needed.
 A fresh read-only Codex session receives the committed diff with surrounding
 code. Shell, file viewing, web search and connected tools are disabled.
-The review command excludes database and deployment credentials.
+The review command excludes database and deployment credentials. Check
+static images and fonts visually. Binary source changes stop review.
 
 The release commands run this check automatically. A serious finding,
 incomplete result, changed checkout or changed production deployment stops

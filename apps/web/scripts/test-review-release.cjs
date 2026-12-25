@@ -13,7 +13,6 @@ function run(dir, scenario) {
   fs.mkdirSync(bin)
   fs.symlinkSync(process.execPath, join(bin, 'node'))
   fs.symlinkSync('/usr/bin/git', join(bin, 'git'))
-  fs.symlinkSync('/usr/bin/tar', join(bin, 'tar'))
   const env = { HOME: dir, PATH: bin, TMPDIR: dir, GIT_ALLOW_PROTOCOL: '' }
   const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim()
   const commit = (label) => {
@@ -36,6 +35,10 @@ function run(dir, scenario) {
   `,
   )
   const live = commit('live')
+  if (scenario === 'binary source')
+    fs.writeFileSync(join(web, '.gitattributes'), 'version.txt binary\n')
+  if (scenario === 'stage')
+    fs.writeFileSync(join(web, '.gitattributes'), 'version.txt export-ignore\n')
   const head = commit('candidate')
   if (scenario === 'branch switched') {
     git('branch', '-M', 'intended')
@@ -253,6 +256,7 @@ function run(dir, scenario) {
     'wrong rebuild',
     'dirty',
     'invalid base',
+    'binary source',
     'wrong target',
     'conflicting target',
     'unrecorded target',
@@ -275,6 +279,7 @@ for (const scenario of [
   'missing',
   'failed CLI',
   'invalid base',
+  'binary source',
   'dirty',
   'edited',
   'new commit',

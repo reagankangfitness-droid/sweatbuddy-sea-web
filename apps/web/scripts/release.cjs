@@ -108,20 +108,11 @@ function main(action) {
 
   // Build from the reviewed Git objects, even if the original checkout changes later.
   const build = withSnapshot(head, (source) => {
-    const stage = action === 'stage'
-    const web = path.join(source, 'apps/web')
     // Retire the previous build before any new production side effect, even on failure.
     rmSync(stagingRecord(), { force: true })
     if (destination) push(head, destination)
-    if (!stage) {
-      assertPrimary(live)
-      // Run the committed migration helper and schema using the installed Prisma CLI.
-      execFileSync(process.execPath, ['scripts/migrate-production.cjs'], {
-        cwd: web,
-        env: { ...process.env, NODE_PATH: path.join(root, 'apps/web/node_modules') },
-        stdio: 'inherit',
-      })
-    }
+    // Both vercel.json build commands already migrate production. A separate
+    // local migration would be invisible to other machines checking the latest build.
     assertPrimary(live)
     return vercel(
       source,

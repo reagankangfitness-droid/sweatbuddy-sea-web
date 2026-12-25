@@ -25,15 +25,6 @@ function run(dir, scenario) {
   for (const file of ['review-release.cjs', 'release.cjs']) {
     fs.copyFileSync(join(__dirname, file), join(web, 'scripts', file))
   }
-  fs.writeFileSync(
-    join(web, 'scripts/migrate-production.cjs'),
-    `
-    const fs = require('node:fs')
-    if (fs.readFileSync('version.txt', 'utf8') !== 'candidate') process.exit(2)
-    fs.appendFileSync(${JSON.stringify(join(bin, 'actions'))}, 'migrate' + String.fromCharCode(10))
-    if (${JSON.stringify(scenario)} === 'migration failed') process.exit(1)
-  `,
-  )
   const live = commit('live')
   if (scenario === 'binary source')
     fs.writeFileSync(join(web, '.gitattributes'), 'version.txt binary\n')
@@ -141,6 +132,7 @@ function run(dir, scenario) {
     }
     if (args.includes('wait')) {
       assert.ok(args.includes(staged.id))
+      if (scenario === 'migration failed') process.exit(1)
       fs.writeFileSync(__dirname + '/ready', 'yes')
       process.exit(0)
     }
@@ -255,10 +247,10 @@ function run(dir, scenario) {
   }
   const expectedActions =
     {
-      direct: 'migrate\ndeploy\npromote\n',
-      'build drift': 'migrate\ndeploy\n',
+      direct: 'deploy\npromote\n',
+      'build drift': 'deploy\n',
       rebuild: 'deploy\n',
-      'migration failed': 'migrate\n',
+      'migration failed': 'deploy\n',
       switch: 'alias\nalias\n',
       stage: 'deploy\n',
       promote: 'promote\n',
@@ -341,4 +333,13 @@ test('all release entry points use the reviewed release script', () => {
     'deploy:promote': 'node scripts/release.cjs promote',
     'deploy:alias:prod': 'node scripts/release.cjs alias',
   })
+})
+
+test('both production builds run migrations before building the application', () => {
+  for (const config of [require('../vercel.json'), require('../../../vercel.json')]) {
+    assert.match(
+      config.buildCommand,
+      /VERCEL_ENV.*production.*npm run db:migrate:deploy.*next build/,
+    )
+  }
 })

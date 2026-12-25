@@ -15,8 +15,9 @@ the staged site, `npm run deploy:promote` with its exact deployment URL in
 `VERCEL_DEPLOYMENT_URL`. Staging can apply production migrations.
 
 The existing direct `npm run deploy:prod` command targets the production project,
-runs migrations and promotes the verified build automatically. It requires production
-database credentials. Verify the intended project before any release.
+waits for a successful build and promotes it automatically after verification.
+The Vercel production build runs database migrations before building Next.js.
+The release machine needs no production database credentials.
 
 Keep this directory's `vercel.json` cron entries aligned with the repository-root
 configuration. Check the live health endpoint and protected routes after release.
